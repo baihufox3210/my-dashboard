@@ -54,7 +54,6 @@ function HomePage() {
     toggle: toggleMusic,
     changeTrack,
     seek: seekMusicValue,
-    requestAutoplay,
   } = useMusicPlayer()
   const articleListRef = useRef<HTMLDivElement>(null)
   const avatarClicks = useRef({ count: 0, last: 0 })
@@ -65,10 +64,6 @@ function HomePage() {
     fetchArticles().then(setArticles).catch(() => undefined)
     fetchServerStatus().then(setServerStatus).catch(() => undefined)
   }, [])
-
-  useEffect(() => {
-    requestAutoplay()
-  }, [requestAutoplay])
 
   useEffect(() => {
     if (!avatarMessage) return

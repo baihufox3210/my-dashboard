@@ -202,6 +202,14 @@ export function updateFriend(id: string, formData: FormData) {
   return mutate(request<Friend>(`/api/admin/friends/${encodeURIComponent(id)}`, { method: 'PUT', body: formData }), 'friends')
 }
 
+export function updateFriendOrder(ids: string[]) {
+  return mutate(request<Friend[]>('/api/admin/friends/order', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  }), 'friends')
+}
+
 export function deleteFriend(id: string) {
   return mutate(request<void>(`/api/admin/friends/${encodeURIComponent(id)}`, { method: 'DELETE' }), 'friends')
 }

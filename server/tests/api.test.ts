@@ -272,6 +272,24 @@ describe('friends', () => {
     assert.equal(response.status, 400)
     assert.deepEqual(await fs.readdir(process.env.UPLOADS_DIR as string), before)
   })
+
+  test('reorders friends and rejects stale or malformed orders', async () => {
+    const created = []
+    for (const name of ['A', 'B', 'C']) {
+      const response = await api('/api/admin/friends', { method: 'POST', body: form({ name, url: 'https://example.com' }) })
+      assert.equal(response.status, 201)
+      created.push(await response.json() as { id: string })
+    }
+    const current = await (await api('/api/friends')).json() as Array<{ id: string }>
+    const ids = current.map((friend) => friend.id).reverse()
+    const putOrder = (body: unknown) => api('/api/admin/friends/order', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const reordered = await putOrder({ ids })
+    assert.equal(reordered.status, 200)
+    assert.deepEqual((await (await api('/api/friends')).json() as Array<{ id: string }>).map((friend) => friend.id), ids)
+    assert.equal((await putOrder({ ids: ids.slice(1) })).status, 409)
+    assert.equal((await putOrder({ ids: [ids[0], ids[0], ...ids.slice(2)] })).status, 400)
+    for (const friend of created) await api(`/api/admin/friends/${friend.id}`, { method: 'DELETE' })
+  })
 })
 
 describe('analytics', () => {

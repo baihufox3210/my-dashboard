@@ -11,7 +11,6 @@ type MusicPlayerContextValue = {
   toggle: () => void
   changeTrack: (direction: -1 | 1) => void
   seek: (value: number) => void
-  requestAutoplay: () => void
 }
 
 type MusicProgressContextValue = { progress: number; duration: number }
@@ -29,7 +28,6 @@ function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const [duration, setDuration] = useState(0)
   const audioRef = useRef<HTMLAudioElement>(null)
   const shouldPlayRef = useRef(false)
-  const userControlledRef = useRef(false)
 
   useEffect(() => {
     let active = true
@@ -117,7 +115,6 @@ function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const toggle = useCallback(() => {
     const audio = audioRef.current
     if (!audio || !tracks.length) return
-    userControlledRef.current = true
     if (audio.paused) {
       unlock('dj')
       play()
@@ -129,7 +126,6 @@ function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   const changeTrack = useCallback((direction: -1 | 1) => {
     if (!tracks.length) return
-    userControlledRef.current = true
     shouldPlayRef.current = Boolean(audioRef.current && !audioRef.current.paused)
     setCurrentTrackIndex((index) => (index + direction + tracks.length) % tracks.length)
   }, [tracks.length])
@@ -140,15 +136,9 @@ function MusicPlayerProvider({ children }: { children: ReactNode }) {
     setProgress(value)
   }, [])
 
-  const requestAutoplay = useCallback(() => {
-    if (userControlledRef.current) return
-    shouldPlayRef.current = true
-    play()
-  }, [play])
-
   const player = useMemo(
-    () => ({ tracks, currentTrackIndex, isPlaying, toggle, changeTrack, seek, requestAutoplay }),
-    [tracks, currentTrackIndex, isPlaying, toggle, changeTrack, seek, requestAutoplay],
+    () => ({ tracks, currentTrackIndex, isPlaying, toggle, changeTrack, seek }),
+    [tracks, currentTrackIndex, isPlaying, toggle, changeTrack, seek],
   )
   const progressValue = useMemo(() => ({ progress, duration }), [progress, duration])
 
