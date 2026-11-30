@@ -3293,3 +3293,10 @@ html:has(.project-modal-backdrop, .article-reader-backdrop, .image-adjust-backdr
   .about-page .about-biography { contain: size; overflow: hidden; }
   .about-page .about-biography > .markdown-preview { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: .35rem; scrollbar-width: thin; scrollbar-color: var(--theme-line) transparent; }
 }
+
+/* Friend avatar crop: a square preview and adjust viewport that match the public card's picture */
+.file-dropzone.is-avatar.has-image { padding: 14px; }
+.file-dropzone.is-avatar .file-dropzone-preview.is-avatar-preview { width: 9rem; max-width: 100%; aspect-ratio: 1; justify-self: center; border-radius: 1rem; }
+.file-dropzone.is-avatar.has-image .file-position-toggle { width: auto; margin: 0; justify-self: center; }
+.file-dropzone.is-avatar .file-dropzone-copy { justify-items: center; text-align: center; }
+.image-adjust-viewport.is-avatar { width: min(100%, 22rem); aspect-ratio: 1; justify-self: center; border-radius: 1rem; }

@@ -42,7 +42,7 @@ export type HomeProfile = {
 
 export type GuestbookMood = 'wave' | 'heart' | 'laugh' | 'star' | 'coffee'
 export type GuestbookEntry = { id: string; name: string; message: string; mood: GuestbookMood; createdAt: string; ip: string; reply?: string; repliedAt?: string }
-export type Friend = { id: string; name: string; introduction: string; url: string; avatarUrl?: string }
+export type Friend = { id: string; name: string; introduction: string; url: string; avatarUrl?: string; avatarPosition?: string; avatarScale?: number }
 export type Project = { id: string; title: string; summary: string; description: string; category: string; tags: string[]; projectUrl: string; coverImage?: string; coverImagePosition?: string; coverImageScale?: number; documentUrl?: string; documentName?: string; publishedAt: string; updatedAt?: string }
 export type MusicTrack = { id: string; title: string; fileUrl: string; fileName: string; order: number; createdAt: string; fingerprint?: string }
 

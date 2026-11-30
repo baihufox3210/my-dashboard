@@ -266,11 +266,39 @@ test('authenticated JSON writes are not stalled by the write queue', async () =>
 })
 
 describe('friends', () => {
+  test('public reads revalidate with an ETag, admin responses are never stored', async () => {
+    const publicRead = await api('/api/friends')
+    assert.equal(publicRead.headers.get('cache-control'), 'private, no-cache')
+    const etag = publicRead.headers.get('etag')
+    assert.ok(etag)
+    // Node's fetch adds 'Cache-Control: no-cache' by default, which asks for a full body; a browser's revalidation does not.
+    assert.equal((await api('/api/friends', { headers: { 'If-None-Match': etag, 'Cache-Control': 'max-age=0' } })).status, 304)
+    assert.equal((await api('/api/admin/friends')).headers.get('cache-control'), 'no-store')
+  })
+
   test('discards the upload when validation fails', async () => {
     const before = await fs.readdir(process.env.UPLOADS_DIR as string)
     const response = await api('/api/admin/friends', { method: 'POST', body: form({ name: 'Bad', url: 'javascript:alert(1)' }, { avatar: png }) })
     assert.equal(response.status, 400)
     assert.deepEqual(await fs.readdir(process.env.UPLOADS_DIR as string), before)
+  })
+
+  test('stores an avatar crop and rejects invalid crops', async () => {
+    const bad = await api('/api/admin/friends', { method: 'POST', body: form({ name: 'Crop', url: 'https://example.com', avatarPosition: '150% 0%', avatarScale: '1' }, { avatar: png }) })
+    assert.equal(bad.status, 400)
+    const created = await api('/api/admin/friends', { method: 'POST', body: form({ name: 'Crop', url: 'https://example.com', avatarPosition: '20% 80%', avatarScale: '1.5' }, { avatar: png }) })
+    assert.equal(created.status, 201)
+    const friend = await created.json() as { id: string; avatarPosition?: string; avatarScale?: number }
+    assert.equal(friend.avatarPosition, '20% 80%')
+    assert.equal(friend.avatarScale, 1.5)
+    // Changing only the crop on an existing avatar (no new file) is saved too.
+    const edited = await api(`/api/admin/friends/${friend.id}`, { method: 'PUT', body: form({ name: 'Crop', url: 'https://example.com', avatarPosition: '10% 10%', avatarScale: '2' }) })
+    assert.equal(edited.status, 200)
+    const updated = await edited.json() as { avatarUrl?: string; avatarPosition?: string; avatarScale?: number }
+    assert.ok(updated.avatarUrl)
+    assert.equal(updated.avatarPosition, '10% 10%')
+    assert.equal(updated.avatarScale, 2)
+    await api(`/api/admin/friends/${friend.id}`, { method: 'DELETE' })
   })
 
   test('reorders friends and rejects stale or malformed orders', async () => {

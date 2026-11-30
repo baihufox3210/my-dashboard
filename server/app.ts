@@ -61,8 +61,11 @@ export function createApp() {
   })
   app.use(express.json({ limit: '1mb' }))
   app.use(cookieParser())
-  app.use('/api', (_request, response, next) => {
-    response.setHeader('Cache-Control', 'no-store')
+  // Public reads may be kept by the browser but must be revalidated: Express sends an ETag,
+  // so an unchanged response comes back as a 304 with no body. Admin and auth stay uncached.
+  app.use('/api', (request, response, next) => {
+    const isPublicRead = request.method === 'GET' && !request.path.startsWith('/admin') && !request.path.startsWith('/auth')
+    response.setHeader('Cache-Control', isPublicRead ? 'private, no-cache' : 'no-store')
     next()
   })
   // Uploaded files get a random name per upload, so their URLs never change content.

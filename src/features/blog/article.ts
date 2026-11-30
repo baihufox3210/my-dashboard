@@ -141,6 +141,8 @@ export type Friend = {
   introduction: string
   url: string
   avatarUrl?: string
+  avatarPosition?: string
+  avatarScale?: number
 }
 
 export type ServerStatus = {

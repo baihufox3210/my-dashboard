@@ -7,6 +7,8 @@ import { coverImageStyle, prepareImageUpload } from '../features/blog/media'
 type FileDropzoneProps = {
   title: string
   hint?: string
+  // 'cover' is a 4:1 banner; 'avatar' is a square that matches the friend card's picture.
+  shape?: 'cover' | 'avatar'
   file?: File | null
   previewUrl?: string
   imagePosition?: string
@@ -47,6 +49,7 @@ function getOverflow(image: HTMLImageElement, frame: HTMLElement, scale: number)
 function FileDropzone({
   title,
   hint = '點擊選取，或將圖片拖曳至此',
+  shape = 'cover',
   file,
   previewUrl,
   imagePosition = '50% 50%',
@@ -241,7 +244,7 @@ function FileDropzone({
 
   return <>
     <label
-      className={`file-dropzone${dragging ? ' is-dragging' : ''}${imageSrc ? ' has-image' : ''}`}
+      className={`file-dropzone${dragging ? ' is-dragging' : ''}${imageSrc ? ' has-image' : ''}${shape === 'avatar' ? ' is-avatar' : ''}`}
       htmlFor={inputId}
       onDragEnter={(event) => { event.preventDefault(); setDragging(true) }}
       onDragOver={(event) => event.preventDefault()}
@@ -250,16 +253,16 @@ function FileDropzone({
       onContextMenu={(event) => event.preventDefault()}
     >
       <input id={inputId} type="file" accept="image/*,.heic,.heif,.avif" onChange={(event) => { void acceptFiles(event.target.files); event.currentTarget.value = '' }} />
-      {imageSrc && <CoverImage className="file-dropzone-preview" src={imageSrc} position={imagePosition} scale={imageScale} lazy={false} />}
+      {imageSrc && <CoverImage className={shape === 'avatar' ? 'file-dropzone-preview is-avatar-preview' : 'file-dropzone-preview'} src={imageSrc} position={imagePosition} scale={imageScale} lazy={false} />}
       <span className="file-dropzone-copy"><strong>{file?.name || title}</strong><small>{canAdjust ? '開啟調整視窗後拖曳；手機請長按 · ' : ''}{hint}</small></span>
       {canAdjust && <button type="button" className="ui-button ui-button-secondary ui-button-small file-position-toggle" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setAdjustOpen(true) }}>調整圖片位置</button>}
     </label>
     {adjustOpen && imageSrc && createPortal(
       <div className="image-adjust-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) finishAdjustment() }}>
-        <section className="image-adjust-modal" role="dialog" aria-modal="true" aria-label="調整封面圖片">
-          <header><div><strong>調整封面圖片</strong><small>固定寬幅比例（4:1），與卡片顯示完全相同 · 滑鼠拖曳／手機長按 · 滾輪或雙指縮放</small></div><button type="button" aria-label="關閉調整視窗" onClick={finishAdjustment}>×</button></header>
+        <section className="image-adjust-modal" role="dialog" aria-modal="true" aria-label={shape === 'avatar' ? '調整頭像' : '調整封面圖片'}>
+          <header><div><strong>{shape === 'avatar' ? '調整頭像' : '調整封面圖片'}</strong><small>{shape === 'avatar' ? '正方形裁切，與卡片頭像顯示完全相同' : '固定寬幅比例（4:1），與卡片顯示完全相同'} · 滑鼠拖曳／手機長按 · 滾輪或雙指縮放</small></div><button type="button" aria-label="關閉調整視窗" onClick={finishAdjustment}>×</button></header>
           <div
-            className="image-adjust-viewport"
+            className={`image-adjust-viewport${shape === 'avatar' ? ' is-avatar' : ''}`}
             ref={editorFrameRef}
             onWheel={(event) => {
               event.preventDefault()

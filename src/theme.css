@@ -525,13 +525,7 @@ body.site-background-dark .admin-nav-item {
 .project-art-placeholder > b {
   color: var(--theme-primary-strong);
   text-shadow: none;
-}
-.projects-orbit::before,
-.projects-orbit::after {
-  border-color: var(--theme-line);
-  box-shadow: none;
-}
-.markdown-preview a,
+}.markdown-preview a,
 .article-reader-content a {
   color: var(--theme-primary-strong);
 }
@@ -1050,4 +1044,17 @@ body.site-background-dark .admin-nav-item {
 .admin-app .admin-content .projects-page-embedded .project-form-field textarea::placeholder {
   color: var(--theme-muted);
   opacity: .8;
+}
+
+/* Repeated list cards skip the backdrop blur: every card re-blurs the page on each scroll frame,
+   which is the costly part on phones. A slightly more opaque surface keeps them just as readable. */
+.public-article-card,
+.friend-card,
+.project-card,
+.project-card-featured,
+.projects-page .project-card,
+.projects-page .project-card-featured {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--theme-surface-raised);
 }

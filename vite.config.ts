@@ -24,6 +24,18 @@ function robotsSitemap(siteUrl: string | undefined): Plugin {
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
   plugins: [react(), robotsSitemap(loadEnv(mode, process.cwd(), '').SITE_URL)],
+  build: {
+    rollupOptions: {
+      output: {
+        // React changes far less often than the site code, so keep it in its own file:
+        // a visitor who already has it cached does not download it again after an update.
+        manualChunks(id) {
+          if (id.includes('/node_modules/react-dom/') || id.includes('/node_modules/react/') || id.includes('/node_modules/scheduler/')) return 'react-vendor'
+          return undefined
+        },
+      },
+    },
+  },
   server: {
     fs: {
       deny: ['**/security-flags.json'],

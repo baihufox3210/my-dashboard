@@ -21,7 +21,9 @@ export function coverImageStyle(item: { coverImagePosition?: string; coverImageS
 
 const uploadableImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 const maxImageBytes = 8 * 1024 * 1024
-const maxImageSide = 3200
+const maxImageSide = 2048
+// Files at or under this size are sent as-is; larger photos are re-encoded as WebP, which is much smaller.
+const passthroughImageBytes = 1024 * 1024
 
 function decodeImage(file: File) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -42,7 +44,7 @@ function encodeCanvas(canvas: HTMLCanvasElement, type: string, quality: number) 
 // as WebP when the browser can (keeps transparency) and JPEG otherwise. If that fails,
 // the original goes up and the server explains what is wrong with it.
 export async function prepareImageUpload(file: File): Promise<File> {
-  if ((uploadableImageTypes.includes(file.type) && file.size <= maxImageBytes) || file.type === 'image/gif') return file
+  if ((uploadableImageTypes.includes(file.type) && file.size <= passthroughImageBytes) || file.type === 'image/gif') return file
   try {
     const image = await decodeImage(file)
     const scale = Math.min(1, maxImageSide / Math.max(image.naturalWidth, image.naturalHeight))
@@ -52,7 +54,7 @@ export async function prepareImageUpload(file: File): Promise<File> {
     const context = canvas.getContext('2d')
     if (!context) return file
     const baseName = file.name.replace(/\.[^.]+$/, '') || 'image'
-    for (const quality of [.9, .8, .7, .6]) {
+    for (const quality of [.85, .78, .7, .6]) {
       context.clearRect(0, 0, canvas.width, canvas.height)
       context.drawImage(image, 0, 0, canvas.width, canvas.height)
       const webp = await encodeCanvas(canvas, 'image/webp', quality)
