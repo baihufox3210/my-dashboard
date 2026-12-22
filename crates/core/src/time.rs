@@ -149,6 +149,18 @@ pub fn clock_label(ms: i64) -> String {
     format!("{part} {hour}:{:02}", c.minute)
 }
 
+/// `3 天 4 小時`, never more than two parts.
+pub fn duration(ms: i64) -> String {
+    let (days, hours, minutes) = (ms / DAY, ms % DAY / HOUR, ms % HOUR / MINUTE);
+    match (days, hours) {
+        (0, 0) => format!("{} 分鐘", minutes.max(1)),
+        (0, _) if minutes == 0 => format!("{hours} 小時"),
+        (0, _) => format!("{hours} 小時 {minutes} 分鐘"),
+        (_, 0) => format!("{days} 天"),
+        _ => format!("{days} 天 {hours} 小時"),
+    }
+}
+
 pub fn relative(ms: i64, now: i64) -> String {
     match now - ms {
         ago if ago < MINUTE => "剛剛".into(),
@@ -162,6 +174,20 @@ pub fn relative(ms: i64, now: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn durations_are_short() {
+        for (ms, expected) in [
+            (0, "1 分鐘"),
+            (59 * MINUTE, "59 分鐘"),
+            (HOUR, "1 小時"),
+            (4 * HOUR + 12 * MINUTE, "4 小時 12 分鐘"),
+            (DAY + 5 * MINUTE, "1 天"),
+            (3 * DAY + 4 * HOUR + 50 * MINUTE, "3 天 4 小時"),
+        ] {
+            assert_eq!(duration(ms), expected);
+        }
+    }
 
     #[test]
     fn dates_round_trip() {

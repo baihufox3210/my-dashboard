@@ -105,6 +105,7 @@ pub fn overview(view: &View, facts: &Facts) -> Html {
     let library = &view.library;
     let words: usize = library.entries().map(|entry| entry.stats.words).sum();
     let days = local_day(view.now) - local_day(view.app.config.started) + 1;
+    let (_, total) = view.app.views.get(view.now);
     desk(
         view,
         Tab::Overview,
@@ -132,6 +133,7 @@ pub fn overview(view: &View, facts: &Facts) -> Html {
                 p.lead {
                     "今天 " b { (thousands(facts.today.total)) } " 次，來自 " b { (thousands(facts.today.visitors)) } " 個 IP；昨天 " b { (thousands(facts.today.previous)) } " 次。"
                 }
+                p.meta { "累計 " (thousands(total)) " 次，現在 " (view.app.presence.count(view.now)) " 人在看。" }
                 (columns("每天的瀏覽次數", "次", &["瀏覽"], &daily_columns(&facts.fortnight)))
                 @if let Some(top) = facts.today.top.first() { p.meta { "今天看最多的是 " (log_link(&top.ip)) "，" (thousands(top.views)) " 次。" } }
                 p { a href="/admin/visits" { "看完整的流量" } }

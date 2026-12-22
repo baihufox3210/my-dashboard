@@ -6,9 +6,10 @@ use crate::http::visitor::Visitor;
 use crate::library::{Framed, Library};
 use baihu_core::astro::{lit_path, moon_phase};
 use baihu_core::sky::Sky;
-use baihu_core::text::thousands;
-use baihu_core::time::{DAY, taipei};
+use baihu_core::text::{clock, thousands};
+use baihu_core::time::taipei;
 use maud::{DOCTYPE, Html, Output, ToHtml, html};
+use serde_json::json;
 use std::sync::Arc;
 
 /// Read by people who look at the source.
@@ -135,7 +136,7 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
                 meta name="viewport" content="width=device-width, initial-scale=1";
                 title { (head.title) }
                 @if !head.description.is_empty() { meta name="description" content=(head.description); }
-                meta name="theme-color" content=(sky.palette().sky);
+                meta name="theme-color" content=(sky.palette().pale);
                 meta name="google-site-verification" content=(GOOGLE_VERIFICATION);
                 @match &head.canonical {
                     Some(path) => {
@@ -165,6 +166,7 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
                 @if !bare { a.skip href="#main" { "跳到內容" } (header(view, head.section)) }
                 main #main tabindex="-1" { (main) }
                 @if !bare { (footer(view, fools, admin)) }
+                @if !bare && !admin { (player(view)) }
             }
         }
     }
@@ -175,19 +177,23 @@ fn april_fools(now: i64) -> bool {
     (today.month, today.day) == (4, 1)
 }
 
+/// The lettering, or plain text when the owner calls the site something else.
+fn name(site: &str) -> Html {
+    html! { @if site == assets::LOGO_SAYS { (Raw(assets::LOGO)) span.quiet { (site) } } @else { (site) } }
+}
+
 fn header(view: &View, current: Section) -> Html {
-    let site = &view.library.site;
+    let here = |section| (section == current).then_some("page");
     html! {
-                header.top.row {
-                    a.mark href="/" aria-label=(format!("{}，回首頁", site.name)) { (moon_glyph(view.now)) span { (site.name) } }
-                    nav aria-label="主選單" {
-                        @for (section, path, label) in NAVIGATION {
-                            a href=(path) aria-current=[(section == current).then_some("page")] { (label) }
-                        }
-                        a.find href="/search" aria-current=[(current == Section::Search).then_some("page")] { "搜尋" }
-                        @if view.admin { a href="/admin" aria-current=[(current == Section::Admin).then_some("page")] { "管理" } }
-                    }
-                }
+        header.top {
+            a.mark href="/" { (name(&view.library.site.site_name)) }
+            button.menu type="button" popovertarget="menu" { span { "選單" } span { "關閉" } }
+            nav #menu popover="auto" aria-label="主選單" {
+                @for (section, path, label) in NAVIGATION { a href=(path) aria-current=[here(section)] { (label) } }
+                a href="/search" aria-current=[here(Section::Search)] { "搜尋" }
+                @if view.admin { a href="/admin" aria-current=[here(Section::Admin)] { "管理" } }
+            }
+        }
     }
 }
 
@@ -210,41 +216,65 @@ fn preview(view: &View, head: &Head, path: &str) -> Html {
 }
 
 fn footer(view: &View, fools: bool, admin: bool) -> Html {
-    let site = &view.library.site;
-    let (today, total) = view.app.views.get(view.now);
-    let days = (view.now - view.app.config.started).max(0) / DAY + 1;
-    let online = view.app.presence.count(view.now).max(1);
+    let (today, _) = view.app.views.get(view.now);
     html! {
-        footer.bottom.row {
-            div.rail {
-                p { "© " (taipei(view.now).year) " " (site.site_name) }
-                @if fools { p { "今天寫的都是真的 🤥" } }
-            }
-            div {
-                p.numbers {
-                    "這個網站上線第 " (thousands(days)) " 天。今天有 "
-                    span data-today { (thousands(today)) } " 次瀏覽，累計 " span data-total { (thousands(total)) } " 次，現在 "
-                    span data-online { (online) } " 個人在看。"
-                }
+        footer.bottom {
+            p { "今天 " span data-today { (thousands(today)) } " 次瀏覽" @if fools { "，今天寫的都是真的 🤥" } }
+            p { "© " (taipei(view.now).year) " " (view.library.site.site_name) }
+            div.corner {
                 (sky_form(view))
-                p.links {
-                    @for social in &site.socials { a href=(social.url) rel="me noopener" target="_blank" { (social.name) } }
-                    a href="/feed.xml" data-plain { "RSS" }
-                    a href="/colophon" { "關於這個網站" }
-                    @if !admin { button.terminal type="button" hidden aria-label="開啟終端機" title="終端機（按 ` 也可以）" { ">_" } }
-                }
+                a href="/colophon" { "這個網站" }
+                @if !admin { button.terminal type="button" hidden aria-label="開啟終端機" title="終端機（按 ` 也可以）" { ">_" } }
             }
         }
     }
 }
 
 fn sky_form(view: &View) -> Html {
-    let choices = [("auto", "跟著新莊的天色"), ("day", "白天"), ("night", "夜晚")];
+    let choices = [
+        ("auto", "跟著天色", "M8 2.2a5.8 5.8 0 1 0 0 11.6A5.8 5.8 0 0 0 8 2.2ZM8 3.5v9a4.5 4.5 0 0 1 0-9Z"),
+        (
+            "day",
+            "白天",
+            "M8 4.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4ZM7.4.8h1.2v2H7.4ZM7.4 13.2h1.2v2H7.4ZM.8 7.4h2v1.2h-2ZM13.2 7.4h2v1.2h-2ZM2.5 3.3l.8-.8 1.5 1.5-.8.8ZM11.2 12l.8-.8 1.5 1.5-.8.8ZM2.5 12.7 4 11.2l.8.8-1.5 1.5ZM11.2 4l1.5-1.5.8.8L12 4.8Z",
+        ),
+        ("night", "夜晚", "M6.3 1.9a6.3 6.3 0 1 0 7.8 7.8 5.4 5.4 0 0 1-7.8-7.8Z"),
+    ];
     let chosen = view.visitor.sky.map_or("auto", Sky::key);
     html! {
-        form.sky method="post" action="/sky" {
-            @for (key, label) in choices {
-                button name="sky" value=(key) aria-pressed=(if key == chosen { "true" } else { "false" }) { (label) }
+        form.sky method="post" action="/sky" aria-label="天色" {
+            @for (key, label, shape) in choices {
+                button name="sky" value=(key) title=(label) aria-label=(label) aria-pressed=(if key == chosen { "true" } else { "false" }) {
+                    svg viewBox="0 0 16 16" aria-hidden="true" { path fill-rule="evenodd" d=(shape) {} }
+                }
+            }
+        }
+    }
+}
+
+/// Stays while the pages above it change, so that a song goes on.
+fn player(view: &View) -> Html {
+    let tracks: Vec<_> =
+        view.library.tracks.iter().map(|track| json!({ "title": track.title, "file": track.file, "seconds": track.seconds })).collect();
+    let key = |what: &str, label: &str, shape: &str| {
+        html! { button type="button" data-do=(what) aria-label=(label) { svg viewBox="0 0 16 16" aria-hidden="true" { path d=(shape) {} } } }
+    };
+    html! {
+        @if let Some(track) = view.library.tracks.first() {
+            div.player hidden role="group" aria-label="音樂" data-tracks=(json!(tracks)) {
+                div.controls #music {
+                    p.name { (track.title) }
+                    p.time { "0:00／" (clock(track.seconds as f64)) }
+                    input type="range" min="0" max=(track.seconds.max(1)) step="any" value="0" aria-label="播放位置";
+                    div.keys {
+                        @if tracks.len() > 1 { (key("previous", "上一首", "M13 2v12L5 8zM3 2h1.6v12H3z")) }
+                        (key("toggle", "播放", "M3 1.5v13l11-6.5z"))
+                        @if tracks.len() > 1 { (key("next", "下一首", "M3 2v12l8-6zM11.4 2H13v12h-1.6z")) }
+                    }
+                }
+                button.note type="button" aria-label="音樂" aria-controls="music" aria-expanded="false" {
+                    svg viewBox="0 0 24 24" aria-hidden="true" { path d="M19.6 3.2v12.5a3 2.5 0 1 1-1.7-2.2V8.3l-8 1.8v7.7a3 2.5 0 1 1-1.7-2.2V5.8Z" {} }
+                }
             }
         }
     }

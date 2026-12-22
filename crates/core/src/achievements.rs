@@ -32,7 +32,7 @@ pub const ACHIEVEMENTS: [Achievement; 42] = [
     luck("full-moon", "🌕", "月圓之夜", "在滿月的晚上來訪"),
     find("dj", "🎧", "DJ", "播放網站上的音樂"),
     find("avatar-fan", "🦊", "頭像粉絲", "連續點了頭像 10 次"),
-    find("developer", "🛠️", "開發人員模式", "連點網站名稱 7 次"),
+    find("developer", "🛠️", "開發人員模式", "連點左上角的網站名稱 7 次"),
     find("lost", "🗺️", "迷路了", "走進了不存在的頁面"),
     find("terminal", "⌨️", "駭客模式", "打開隱藏的終端機"),
     find("sudo", "🛡️", "權限不足", "在終端機嘗試 sudo"),

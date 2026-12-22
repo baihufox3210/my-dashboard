@@ -1,4 +1,5 @@
-//! The page is the sky over Xinzhuang: four flat colour schemes, picked by the height of the sun.
+//! The page is the sky over Xinzhuang, from the horizon on the left to high up on the right:
+//! three flat planes of colour, in four schemes picked by the height of the sun.
 
 use crate::astro::{illumination, moon_phase, sun_altitude};
 use crate::lunar::lunar_date;
@@ -15,10 +16,14 @@ pub enum Sky {
     Night,
 }
 
-/// `ink` is text and solid buttons, `soft` is secondary text; both sit directly on `sky`.
+/// `ink` is text and solid buttons, `soft` is secondary text; both sit directly on the planes.
 #[derive(Clone, Copy, Debug)]
 pub struct Palette {
+    /// High up, the plane on the right.
+    pub deep: &'static str,
     pub sky: &'static str,
+    /// Near the horizon, the plane on the left.
+    pub pale: &'static str,
     pub ink: &'static str,
     pub soft: &'static str,
     pub dark: bool,
@@ -52,10 +57,10 @@ impl Sky {
 
     pub fn palette(self) -> Palette {
         match self {
-            Self::Dawn => Palette { sky: "#ecd6d1", ink: "#33203a", soft: "#6f546b", dark: false },
-            Self::Day => Palette { sky: "#bcd6e9", ink: "#0d2137", soft: "#3b556d", dark: false },
-            Self::Dusk => Palette { sky: "#432f50", ink: "#f6dfd0", soft: "#c6a8af", dark: true },
-            Self::Night => Palette { sky: "#141d3a", ink: "#dfe6f4", soft: "#97a4c2", dark: true },
+            Self::Dawn => Palette { deep: "#dcc0c8", sky: "#ecd6d1", pale: "#f6e6da", ink: "#33203a", soft: "#664a62", dark: false },
+            Self::Day => Palette { deep: "#a3c4df", sky: "#bcd6e9", pale: "#d5e6f1", ink: "#0d2137", soft: "#34506a", dark: false },
+            Self::Dusk => Palette { deep: "#30264a", sky: "#432f50", pale: "#5a3a55", ink: "#f6dfd0", soft: "#cbb0b6", dark: true },
+            Self::Night => Palette { deep: "#0e1630", sky: "#141d3a", pale: "#1d294e", ink: "#dfe6f4", soft: "#9caac8", dark: true },
         }
     }
 }
@@ -98,6 +103,13 @@ pub fn tonight(now: i64) -> String {
     format!("新莊現在是{}，農曆{}，{festival}月亮亮了 {lit:.0}%。", clock_label(now), lunar.label())
 }
 
+/// The day in the calendar that follows the moon, and the festival it is.
+pub fn moon_day(now: i64) -> String {
+    let lunar = lunar_date(now);
+    let festival = lunar.festival().map(|name| format!("，{name}")).unwrap_or_default();
+    format!("農曆{}{festival}", lunar.label())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -107,8 +119,10 @@ mod tests {
     fn every_scheme_is_readable() {
         for sky in Sky::ALL {
             let p = sky.palette();
-            assert!(contrast(p.ink, p.sky) >= 7.0, "{sky:?} ink {:.2}", contrast(p.ink, p.sky));
-            assert!(contrast(p.soft, p.sky) >= 4.5, "{sky:?} soft {:.2}", contrast(p.soft, p.sky));
+            for plane in [p.deep, p.sky, p.pale] {
+                assert!(contrast(p.ink, plane) >= 7.0, "{sky:?} ink on {plane} {:.2}", contrast(p.ink, plane));
+                assert!(contrast(p.soft, plane) >= 4.5, "{sky:?} soft on {plane} {:.2}", contrast(p.soft, plane));
+            }
         }
     }
 

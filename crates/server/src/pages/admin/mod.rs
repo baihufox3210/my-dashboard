@@ -69,23 +69,19 @@ fn notice(address: &str) -> Option<&'static str> {
     NOTICES.iter().find(|(key, _)| *key == done).map(|(_, text)| *text)
 }
 
-/// The frame of an admin page: where to go in the narrow column, the work in the wide one.
+/// The frame of an admin page: where to go on the left plane, the work on the wide one.
 pub fn desk(view: &View, tab: Tab, title: &str, main: Html) -> Html {
     page(
         view,
         &Head::hidden(view, title, Section::Admin),
         html! {
-            div.row.desk {
-                aside.rail {
-                    nav.tabs aria-label="管理" {
-                        @for (other, path, label) in TABS { a href=(path) aria-current=[(other == tab).then_some("page")] { (label) } }
-                        form method="post" action="/logout" { button { "登出" } }
-                    }
-                }
-                div.bench {
-                    @if let Some(text) = notice(&view.visitor.address) { p.notice role="status" { (text) } }
-                    (main)
-                }
+            aside.side {
+                nav.filters aria-label="管理" { @for (other, path, label) in TABS { a href=(path) aria-current=[(other == tab).then_some("page")] { (label) } } }
+                form.leave method="post" action="/logout" { button { "登出" } }
+            }
+            div.stage.bench {
+                @if let Some(text) = notice(&view.visitor.address) { p.notice role="status" { (text) } }
+                (main)
             }
         },
     )

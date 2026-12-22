@@ -18,10 +18,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 const INLINE_WIDTHS: [u32; 3] = [640, 1280, 1920];
-const COVER_WIDTHS: [u32; 3] = [640, 1280, 1920];
+const COVER_WIDTHS: [u32; 4] = [640, 1280, 1920, 2560];
 
 /// Titles that are part of the pages themselves; their characters go into the title font.
-const FIXED_TITLES: &str = "文章作品朋友關於留言近況搜尋登入管理全部篇件位則找不到這一頁現在經歷興趣網站怎麼做的隱私出處年月日總覽流量音樂個人資料系統草稿新增編輯設定會記錄用最造訪看目呢，。？！、：「」（）…與還沒寫完回兩週瀏半來發布了什舊版本刪掉和中裝置備份程式客紀面地區從哪裡源器業加其他";
+const FIXED_TITLES: &str = "文章作品朋友關於留言近況搜尋登入管理全部篇件位則找不到這一頁現在經歷興趣網站怎麼做的隱私出處年月日總覽流量音樂個人資料系統草稿新增編輯設定會記錄用最造訪看目呢，。？！、：「」（）…與還沒寫完回兩週瀏半來發布了什舊版本刪掉和中裝置備份程式客紀面地區從哪裡源器業加其他標籤簡單介紹我點問題";
 
 pub struct Entry {
     pub post: Post,
@@ -128,10 +128,10 @@ impl Library {
             };
             if entry.post.kind == Kind::Article { articles.push(entry) } else { projects.push(entry) }
         }
-        let mut titles: Vec<&str> =
-            vec![FIXED_TITLES, BIG_WORDS, &site.site_name, &site.name, &site.introduction, &site.quote, &site.update_title];
+        let mut titles: Vec<&str> = vec![FIXED_TITLES, BIG_WORDS, &site.site_name, &site.name, &site.quote, &site.update_title];
         for entry in articles.iter().chain(&projects) {
-            titles.push(&entry.post.fields.title);
+            let f = &entry.post.fields;
+            titles.extend([&f.title, &f.category].into_iter().chain(&f.tags).map(String::as_str));
             titles.extend(entry.headings.iter().map(|heading| heading.text.as_str()));
         }
         titles.extend(friends.iter().map(|friend| friend.name.as_str()));
@@ -294,7 +294,15 @@ fn stylesheet(font: &str) -> String {
     for sky in Sky::ALL {
         let p = sky.palette();
         let scheme = if p.dark { "dark" } else { "light" };
-        css.push_str(&format!("[data-sky={}]{{--sky:{};--ink:{};--soft:{};color-scheme:{scheme}}}\n", sky.key(), p.sky, p.ink, p.soft));
+        css.push_str(&format!(
+            "[data-sky={}]{{--deep:{};--sky:{};--pale:{};--ink:{};--soft:{};color-scheme:{scheme}}}\n",
+            sky.key(),
+            p.deep,
+            p.sky,
+            p.pale,
+            p.ink,
+            p.soft
+        ));
     }
     css.push_str(crate::assets::STYLES);
     css
@@ -378,7 +386,7 @@ mod tests {
             ("c", Kind::Article, article("三", "![](/uploads/big.webp)")),
         ]);
         let cover = |id: &str| library.cover(library.find(Kind::Article, id).unwrap());
-        assert_eq!(cover("a").unwrap().srcset.matches("/img/big.webp/").count(), 3);
+        assert_eq!(cover("a").unwrap().srcset.matches("/img/big.webp/").count(), 4);
         let animated = cover("b").unwrap();
         assert_eq!(animated.src, "/uploads/move.gif");
         assert!(animated.style.contains("object-position:50.00% 80.00%"));
@@ -392,6 +400,6 @@ mod tests {
         let library = library(&[("a", Kind::Article, article("鳴潮", "# 椿"))]);
         assert_eq!(library.font.missing("鳴潮椿嵩"), "嵩");
         let css = String::from_utf8(crate::assets::unpack(&library.styles.1)).unwrap();
-        assert!(css.contains(&library.font.hash) && css.contains("[data-sky=night]{--sky:#141d3a"));
+        assert!(css.contains(&library.font.hash) && css.contains("[data-sky=night]{--deep:#0e1630;--sky:#141d3a;--pale:#1d294e"));
     }
 }

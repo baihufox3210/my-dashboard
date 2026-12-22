@@ -1,7 +1,7 @@
 //! Tells the server that a page was opened, and now and then that it still is.
 
 use baihu_dom::web_sys::{Event, VisibilityState};
-use baihu_dom::{Body, Ext, Store, document, every, fetch, find_all, member, now, on, parse, random_code, spawn, window};
+use baihu_dom::{Body, Ext, Store, document, every, fetch, find, member, now, on, parse, random_code, spawn, window};
 use std::cell::Cell;
 
 const BETWEEN: i64 = 30_000;
@@ -62,12 +62,8 @@ fn send(body: String) {
         if !reply.ok {
             return;
         }
-        let numbers = parse(&reply.text);
-        for name in ["online", "today", "total"] {
-            let Some(number) = member(&numbers, name).as_f64() else { continue };
-            for place in find_all(&format!("[data-{name}]")) {
-                place.say(&baihu_core::text::thousands(number as i64));
-            }
+        if let (Some(today), Some(place)) = (member(&parse(&reply.text), "today").as_f64(), find("[data-today]")) {
+            place.say(&baihu_core::text::thousands(today as i64));
         }
     });
 }

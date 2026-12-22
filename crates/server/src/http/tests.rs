@@ -31,12 +31,18 @@ async fn titles_have_their_font() {
     let id = site.publish(Kind::Article, fields("成大資工特選心得", "## 時程\n\n### 面試\n\n內文")).await;
     site.publish(Kind::Project, fields("會叫你去睡覺的機器人", "")).await;
     let cookie = site.sign_in().await;
-    let titles =
-        Regex::new(r#"(?s)<h[1-6][^>]*>(.*?)</h[1-6]>|<[a-z]+ class="label"[^>]*>(.*?)</(?:p|h2|h3|div)>|<summary>(目錄)</summary>|<figure class="bars"><figcaption>(.*?)</figcaption>"#)
-            .unwrap();
+    let titles = Regex::new(concat!(
+        r#"(?s)<h[1-6][^>]*>(.*?)</h[1-6]>"#,
+        r#"|<[a-z]+ class="label"[^>]*>(.*?)</(?:p|h2|h3|div)>"#,
+        r#"|<nav id="menu"[^>]*>(.*?)</nav>"#,
+        r#"|<p class="quote">(.*?)</p>"#,
+        r#"|<details class="fold[^>]*><summary>(.*?)</summary>"#,
+        r#"|<figure class="bars"><figcaption>(.*?)</figcaption>"#,
+    ))
+    .unwrap();
     let markup = Regex::new(r"(?s)<small.*?</small>|<[^>]+>|&[a-z]+;").unwrap();
     let post = format!("/blog/post/{id}");
-    let (mut checked, mut problems) = (0, String::new());
+    let mut pages = Vec::new();
     for path in PAGES.iter().chain(ADMIN_PAGES).copied().chain([
         post.as_str(),
         "/nothing-here",
@@ -44,9 +50,18 @@ async fn titles_have_their_font() {
         "/b/00000000",
         "/search?q=特選",
         "/blog?tag=特選",
+        "/blog?category=升學",
     ]) {
-        let page = site.get_as(path, &cookie).await.text();
-        for found in titles.captures_iter(&page) {
+        pages.push((path, site.get_as(path, &cookie).await.text()));
+    }
+    let injection = site.post("/login", "username=%27+OR+1%3D1+--&password=x").await.text();
+    assert!(injection.contains("Bobby Tables"));
+    let trouble = site.post("/blog", "").await.text();
+    assert!(trouble.contains("這裡出了點問題"), "{trouble}");
+    pages.extend([("an injection", injection), ("a problem", trouble)]);
+    let (mut checked, mut problems) = (0, String::new());
+    for (path, page) in &pages {
+        for found in titles.captures_iter(page) {
             let title = found.iter().skip(1).flatten().next().unwrap().as_str();
             let title = markup.replace_all(title, "");
             let missing = site.app.library().font.missing(&title);
@@ -189,7 +204,7 @@ async fn views_are_counted_by_the_browser() {
     assert_eq!(site.app.views.get(crate::now()).1, 0, "asking for a page is not a view");
     let opened =
         here(format!(r#"{{"session":"tab-000001","opened":"/blog/post/{id}","from":"www.google.com"}}"#), String::new()).await.json();
-    assert_eq!((opened["total"].as_i64(), opened["today"].as_i64(), opened["online"].as_i64()), (Some(1), Some(1), Some(1)));
+    assert_eq!((opened.to_string(), site.app.presence.count(crate::now())), (r#"{"today":1}"#.into(), 1));
     here(r#"{"session":"tab-000001"}"#.into(), String::new()).await;
     here(r#"{"session":"tab-000001","opened":"/no-such-page"}"#.into(), String::new()).await;
     here(r#"{"session":"tab-000002","opened":"/"}"#.into(), cookie).await;
@@ -441,7 +456,7 @@ async fn writing_and_publishing() {
     let published = send_form(&site, &path, &cookie, PAGE, &form, &[("cover_file", "a.png", &picture)]).await;
     assert_eq!((published.status, published.header("location")), (303, format!("/blog/post/{id}").as_str()));
     let page = site.get(&format!("/blog/post/{id}")).await.text();
-    assert!(page.contains("第一篇") && page.contains("class=\"cover wide\""), "{page}");
+    assert!(page.contains("第一篇") && page.contains("<span class=\"cover\"><img src=\"/img/"), "{page}");
 
     // Changes to something published wait as a draft, and going back to the same text drops it.
     let current = version(&site.get_as(&path, &cookie).await.text());
@@ -561,12 +576,17 @@ async fn songs() {
 async fn the_profile() {
     let site = site();
     let cookie = site.sign_in().await;
+    let drawn = site.get("/").await.text();
+    assert!(
+        drawn.contains("<a class=\"mark\" href=\"/\"><svg") && drawn.contains(r#"<span class="quiet">Baihu Personal Website</span></a>"#)
+    );
     let form = "site_name=S&name=N&introduction=%E5%97%A8&quote=&tags=a%2Cb&update_title=&update_text=&biography=**x**&experience=\
         &avatar_messages=one%0D%0Atwo&social_name=GitHub&social_url=https%3A%2F%2Fgithub.com%2Fx&social_name=&social_url=";
     assert_eq!(site.post_as("/admin/profile", form, &cookie).await.header("location"), "/admin/profile?done=saved");
     let saved = site.app.library().site.clone();
     assert_eq!((saved.tags.len(), saved.avatar_messages.len(), saved.socials.len()), (2, 2, 1));
-    assert!(site.get("/about").await.text().contains("<strong>x</strong>"));
+    let renamed = site.get("/about").await.text();
+    assert!(renamed.contains("<strong>x</strong>") && renamed.contains(r#"<a class="mark" href="/">S</a>"#));
     let wrong = site.post_as("/admin/profile", "site_name=S&name=&introduction=kept", &cookie).await;
     assert!(wrong.status == 400 && wrong.text().contains("kept</textarea>"));
     assert_eq!(site.app.library().site, saved);

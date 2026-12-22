@@ -27,10 +27,12 @@ pub fn show() {
     let (done, all) = on_the_way();
     // New when nothing was found and nearly full just before the end; the full one is on the
     // certificate.
-    if let Some(rail) = find(".way") {
-        let picture = moon_picture(done as f64 / all as f64 / 2.0);
-        let moon = format!(r#"<img class="moon" src="{picture}" width="960" height="960" alt="">"#);
-        rail.set_inner_html(if done < all { &moon } else { "" });
+    if let Some(way) = find(".way") {
+        let lit = lit_path(done as f64 / all as f64 / 2.0, 7.0);
+        let moon = format!(
+            r#"<svg class="moon-glyph" viewBox="-8 -8 16 16" aria-hidden="true"><circle r="7"/><path d="{lit}"/></svg><p class="meta">{done}／{all}</p>"#
+        );
+        way.set_inner_html(if done < all { &moon } else { "" });
     }
     if find(".award").is_none() {
         place.set_text_content(None);
@@ -54,7 +56,7 @@ pub fn show() {
 fn progress(done: usize, all: usize) -> baihu_dom::web_sys::Element {
     let text = make("div", "");
     text.set_inner_html(&format!(
-        r#"<p>找到了 {done} 個，要 {all} 個才能領證書，靠運氣的不算。</p><p>打開終端機（按 <code>`</code>，或點頁尾的 <code>&gt;_</code>），輸入 <code>achievements</code> 會給你一條線索。</p>"#
+        r#"<p class="lead">找到了 {done} 個，要 {all} 個才能領證書，靠運氣的不算。</p><p>打開終端機（按 <code>`</code>，或點最下面的 <code>&gt;_</code>），輸入 <code>achievements</code> 會給你一條線索。</p>"#
     ));
     text
 }
