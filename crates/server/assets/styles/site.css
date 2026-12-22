@@ -265,7 +265,11 @@ html:not([data-wall]) main:has(>.more) .stage>section>.label{position:sticky;top
 .cover.night{background:#0e1630}
 .cover.night img{position:absolute;top:-38%;right:7%;width:auto;height:176%;max-width:none;mix-blend-mode:screen}
 
-.posts.index{grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr))}
+.posts.index{grid-template-columns:repeat(auto-fill,minmax(min(100%,540px),1fr))}
+.posts.index>.post{width:100%;max-width:900px;padding-bottom:clamp(16px,2vw,26px);border:1px solid var(--rim);border-radius:3px}
+.posts.index>.post:is(:hover,:focus-within){border-color:var(--soft)}
+.posts.index>.post>.cover{border-radius:2px 2px 0 0;border-bottom:1px solid var(--rim)}
+.posts.index>.post>:is(h3,.meta,.excerpt){margin-inline:clamp(16px,2.2vw,32px)}
 
 .side h1+*{margin-top:clamp(12px,2vh,22px)}
 .side p+p{margin-top:10px}
@@ -518,6 +522,7 @@ pre .c{color:var(--soft);font-style:italic}
   [data-wall] .side:has(>h1):not(.person){padding-top:0;background:none}
   [data-wall] .side:has(>h1):not(.person)::before{content:"";--from:16%;--to:100%;--into:var(--pale-veil);z-index:-1;flex:none;align-self:stretch;max-width:none;height:min(33svh,270px);margin:0 calc(-1*var(--edge)) -26px;box-shadow:0 0 0 200vmax var(--pale-veil)}
   .stage{padding:30px var(--edge) 52px}
+  .stage:has(>.posts.index){padding-inline:16px}
   .more{padding:40px var(--edge) 44px;gap:40px}
   .bottom{grid-template-columns:minmax(0,1fr);justify-items:center;padding:6px var(--edge);text-align:center}
   .bottom>:is(.views,.corner){display:none}

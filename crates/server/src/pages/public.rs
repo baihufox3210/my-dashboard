@@ -17,10 +17,11 @@ use maud::{Html, html};
 use serde_json::json;
 
 // How wide covers are on the screen: on the front page, next to the articles there, in the list
-// of articles, and from one side of the wide plane to the other.
+// of articles and projects, and from one side of the wide plane to the other.
 const HOME_SIZES: &str = "(min-width: 2178px) 30vw, (min-width: 1080px) 52vw, (min-width: 760px) 72vw, 100vw";
 const WORKS_SIZES: &str = "(min-width: 1080px) 21vw, (min-width: 760px) 27vw, 100vw";
-const LIST_SIZES: &str = "(min-width: 1772px) 25vw, (min-width: 1149px) 36vw, (min-width: 760px) 72vw, 100vw";
+const LIST_SIZES: &str =
+    "(min-width: 2800px) 23vw, (min-width: 2208px) 28vw, (min-width: 1524px) 38vw, (min-width: 760px) min(72vw, 900px), calc(100vw - 34px)";
 const WIDE_SIZES: &str = "(min-width: 760px) 80vw, 100vw";
 
 /// Shapes of the places people can be found at, on a grid of 24.
