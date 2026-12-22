@@ -1,0 +1,28 @@
+[package]
+name = "baihu-dom"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Short names for what the browser offers"
+
+[dependencies]
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+  "AbortController", "AbortSignal", "AddEventListenerOptions", "Blob", "BlobPropertyBag", "CanvasRenderingContext2d", "ClipboardEvent", "Clipboard", "CssStyleDeclaration", "CustomEvent",
+  "CustomEventInit", "DataTransfer", "Document", "DocumentFragment", "DomParser", "DomRect", "DomTokenList", "DragEvent", "Element", "Event",
+  "EventTarget", "File", "FileList", "FocusOptions", "FormData", "Headers", "History", "HtmlAnchorElement", "HtmlAudioElement", "HtmlButtonElement",
+  "HtmlCanvasElement", "HtmlDialogElement", "HtmlElement", "HtmlFormElement", "HtmlImageElement", "HtmlInputElement", "HtmlMediaElement", "HtmlSelectElement",
+  "HtmlTextAreaElement", "InputEvent", "KeyboardEvent", "Location", "MediaQueryList", "MouseEvent", "Navigator", "Node", "NodeList", "PointerEvent", "PopStateEvent", "ProgressEvent",
+  "Range", "Request", "RequestInit", "Response", "ScrollBehavior", "ScrollIntoViewOptions", "ScrollLogicalPosition", "ScrollRestoration", "ScrollToOptions", "Selection", "Storage",
+  "SubmitEvent", "SvgElement", "SupportedType", "TextMetrics", "Touch", "TouchEvent", "TouchList", "Url", "UrlSearchParams", "VisibilityState", "WheelEvent", "Window",
+  "XmlHttpRequest", "XmlHttpRequestResponseType", "XmlHttpRequestUpload", "console",
+]
+
+[lints]
+workspace = true

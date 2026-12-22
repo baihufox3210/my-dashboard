@@ -49,7 +49,9 @@ pub struct Shape {
 
 fn animated(bytes: &[u8], mime: &str) -> bool {
     match mime {
-        "image/gif" => GifDecoder::new(Cursor::new(bytes)).is_ok_and(|decoder| decoder.into_frames().take(2).filter(|frame| frame.is_ok()).count() > 1),
+        "image/gif" => {
+            GifDecoder::new(Cursor::new(bytes)).is_ok_and(|decoder| decoder.into_frames().take(2).filter(|frame| frame.is_ok()).count() > 1)
+        }
         "image/webp" => WebPDecoder::new(Cursor::new(bytes)).is_ok_and(|decoder| decoder.has_animation()),
         "image/png" => PngDecoder::new(Cursor::new(bytes)).is_ok_and(|decoder| decoder.is_apng().unwrap_or(false)),
         _ => false,
@@ -209,7 +211,12 @@ mod tests {
 
     #[test]
     fn recognises_files() {
-        for (format, mime) in [(ImageFormat::Png, "image/png"), (ImageFormat::Jpeg, "image/jpeg"), (ImageFormat::Gif, "image/gif"), (ImageFormat::WebP, "image/webp")] {
+        for (format, mime) in [
+            (ImageFormat::Png, "image/png"),
+            (ImageFormat::Jpeg, "image/jpeg"),
+            (ImageFormat::Gif, "image/gif"),
+            (ImageFormat::WebP, "image/webp"),
+        ] {
             let bytes = file(&picture(40, 20), format);
             assert_eq!(sniff(&bytes), Some(mime));
             assert_eq!(shape(&bytes), Some(Shape { width: 40, height: 20, animated: false }));

@@ -98,7 +98,8 @@ impl Config {
         Ok(Self {
             address: SocketAddr::new(host, port),
             uploads: directory("UPLOADS_DIR", "public/uploads"),
-            geoip: (value("GEOIP_DISABLED").as_deref() != Some("1")).then(|| value("GEOIP_DIR").map_or_else(|| data.join("geoip"), |path| root.join(path))),
+            geoip: (value("GEOIP_DISABLED").as_deref() != Some("1"))
+                .then(|| value("GEOIP_DIR").map_or_else(|| data.join("geoip"), |path| root.join(path))),
             data,
             site_url: value("SITE_URL").unwrap_or_default().trim_end_matches('/').to_owned(),
             started: value("SITE_START_DATE").and_then(|date| parse_iso(&date)).unwrap_or_else(crate::now),
@@ -111,8 +112,13 @@ impl Config {
 
     /// Refuses to serve with a missing or well-known password.
     pub fn check_admin(&self) -> Result<(), String> {
-        let weak = self.username.is_empty() || self.username == "admin" || self.password.chars().count() < 8 || self.password == "change-me";
-        if weak { Err("請在 .env 設定 ADMIN_USERNAME（不能是 admin）和至少 8 個字的 ADMIN_PASSWORD。".into()) } else { Ok(()) }
+        let weak =
+            self.username.is_empty() || self.username == "admin" || self.password.chars().count() < 8 || self.password == "change-me";
+        if weak {
+            Err("請在 .env 設定 ADMIN_USERNAME（不能是 admin）和至少 8 個字的 ADMIN_PASSWORD。".into())
+        } else {
+            Ok(())
+        }
     }
 
     pub fn trusts(&self, address: IpAddr) -> bool {
@@ -161,7 +167,9 @@ mod tests {
             ("SITE_URL", "https://baihu-tw.com/"),
             ("SITE_START_DATE", "2026-09-22T00:00:00.000Z"),
         ];
-        let config = Config::from_values(Path::new("/srv"), |key| values.iter().find(|(name, _)| *name == key).map(|(_, value)| (*value).into())).unwrap();
+        let config =
+            Config::from_values(Path::new("/srv"), |key| values.iter().find(|(name, _)| *name == key).map(|(_, value)| (*value).into()))
+                .unwrap();
         assert_eq!(config.address.to_string(), "172.17.0.1:3001");
         assert_eq!(config.site_url, "https://baihu-tw.com");
         assert_eq!(config.started, 1_790_035_200_000);

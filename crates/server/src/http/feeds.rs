@@ -20,7 +20,8 @@ fn text(mime: &'static str, body: String) -> Response {
 
 pub async fn sitemap(State(app): State<Arc<App>>, visitor: Visitor) -> Response {
     let library = app.library();
-    let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
+    let mut out =
+        String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
     let mut add = |path: &str, changed: Option<i64>| {
         let changed = changed.map(|at| format!("<lastmod>{}</lastmod>", to_iso(at))).unwrap_or_default();
         let _ = writeln!(out, "  <url><loc>{}</loc>{changed}</url>", escape(&format!("{}{path}", visitor.base)));

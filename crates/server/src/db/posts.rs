@@ -103,7 +103,9 @@ pub fn split_tags(text: &str) -> Vec<String> {
 
 pub fn web_address(text: &str) -> bool {
     let rest = text.strip_prefix("https://").or_else(|| text.strip_prefix("http://"));
-    rest.is_some_and(|rest| !rest.is_empty() && !rest.starts_with(['/', '.']) && !rest.contains(|c: char| c.is_whitespace() || c == '"' || c == '<'))
+    rest.is_some_and(|rest| {
+        !rest.is_empty() && !rest.starts_with(['/', '.']) && !rest.contains(|c: char| c.is_whitespace() || c == '"' || c == '<')
+    })
 }
 
 pub fn too_long(label: &str, text: &str, limit: usize) -> Result<()> {

@@ -148,7 +148,9 @@ pub fn report(connection: &Connection, now: i64, days: i64) -> rusqlite::Result<
         ))
     };
     let visits = |column: &str| {
-        counts(&format!("SELECT {column}, COUNT(*) AS n FROM visits WHERE day BETWEEN ?1 AND ?2 AND {column} <> '' GROUP BY 1 ORDER BY n DESC, 1 LIMIT 12"))
+        counts(&format!(
+            "SELECT {column}, COUNT(*) AS n FROM visits WHERE day BETWEEN ?1 AND ?2 AND {column} <> '' GROUP BY 1 ORDER BY n DESC, 1 LIMIT 12"
+        ))
     };
     let by_day: std::collections::HashMap<String, i64> = totals("day", 400)?.into_iter().collect();
     let daily: Counts = (first..=today).map(day_key).map(|day| (day.clone(), by_day.get(&day).copied().unwrap_or(0))).collect();
@@ -158,7 +160,9 @@ pub fn report(connection: &Connection, now: i64, days: i64) -> rusqlite::Result<
         |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
     let mut hourly = [0; 24];
-    for (hour, views) in counts("SELECT CAST((at / 3600000 + 8) % 24 AS TEXT), COUNT(*) FROM visits WHERE day BETWEEN ?1 AND ?2 GROUP BY 1")? {
+    for (hour, views) in
+        counts("SELECT CAST((at / 3600000 + 8) % 24 AS TEXT), COUNT(*) FROM visits WHERE day BETWEEN ?1 AND ?2 GROUP BY 1")?
+    {
         if let Some(slot) = hour.parse::<usize>().ok().and_then(|hour| hourly.get_mut(hour)) {
             *slot = views;
         }
@@ -340,7 +344,17 @@ mod tests {
     use baihu_core::time::parse_iso;
 
     fn visit(at: i64, ip: &str, page: &str) -> Visit {
-        Visit { at, ip: ip.into(), page: page.into(), device: "desktop".into(), source: "direct".into(), country: "臺灣".into(), region: "新北市".into(), browser: "Firefox".into(), ..Visit::default() }
+        Visit {
+            at,
+            ip: ip.into(),
+            page: page.into(),
+            device: "desktop".into(),
+            source: "direct".into(),
+            country: "臺灣".into(),
+            region: "新北市".into(),
+            browser: "Firefox".into(),
+            ..Visit::default()
+        }
     }
 
     #[test]

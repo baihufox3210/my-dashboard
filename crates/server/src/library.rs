@@ -104,9 +104,8 @@ pub struct Hit<'a> {
 
 impl Library {
     pub fn load(db: &Db, signer: &Signer, site_url: &str) -> Result<Self> {
-        let (site, posts, friends, tracks, uploads) = db.read_now(|c| {
-            Ok((content::site(c)?, posts::all(c)?, content::friends(c)?, content::tracks(c)?, content::uploads(c)?))
-        })?;
+        let (site, posts, friends, tracks, uploads) =
+            db.read_now(|c| Ok((content::site(c)?, posts::all(c)?, content::friends(c)?, content::tracks(c)?, content::uploads(c)?)))?;
         let picture = |url: &str| inline(&uploads, signer, url);
         let options = Options { site: site_url, picture: &picture };
         let render = |source: &str| markdown::render(source, &options).html;
@@ -119,7 +118,9 @@ impl Library {
             let entry = Entry {
                 excerpt: if f.summary.is_empty() { markdown::excerpt(&f.body, 110) } else { f.summary.clone() },
                 stats: text::stats(&plain),
-                haystack: [&f.title, &f.category, &f.tags.join(" "), &f.summary, &f.seo_title, &plain].map(|part| part.to_lowercase()).join("\n"),
+                haystack: [&f.title, &f.category, &f.tags.join(" "), &f.summary, &f.seo_title, &plain]
+                    .map(|part| part.to_lowercase())
+                    .join("\n"),
                 html: page.html,
                 headings: page.headings,
                 post,
@@ -172,7 +173,8 @@ impl Library {
     }
 
     fn framed(&self, url: &str, crop: Crop, ratio: f64, widths: &[u32]) -> Framed {
-        let upload = upload_name(url).and_then(|name| self.uploads.get(name)).filter(|upload| !upload.animated && pictures::resizable(&upload.mime));
+        let upload =
+            upload_name(url).and_then(|name| self.uploads.get(name)).filter(|upload| !upload.animated && pictures::resizable(&upload.mime));
         let Some(upload) = upload else {
             return Framed { src: url.to_owned(), srcset: String::new(), style: crop.style() };
         };
@@ -206,8 +208,15 @@ impl Library {
             .map(|entry| {
                 let f = &entry.post.fields;
                 let (title, labels) = (f.title.to_lowercase(), format!("{} {}", f.category, f.tags.join(" ")).to_lowercase());
-                let score = words.iter().map(|word| 10 * usize::from(title.contains(word.as_str())) + 4 * usize::from(labels.contains(word.as_str()))).sum();
-                (score, entry.post.published_at, Hit { entry, snippet: snippet(&f.body, &words).unwrap_or_else(|| text::shorten(&entry.excerpt, 70)) })
+                let score = words
+                    .iter()
+                    .map(|word| 10 * usize::from(title.contains(word.as_str())) + 4 * usize::from(labels.contains(word.as_str())))
+                    .sum();
+                (
+                    score,
+                    entry.post.published_at,
+                    Hit { entry, snippet: snippet(&f.body, &words).unwrap_or_else(|| text::shorten(&entry.excerpt, 70)) },
+                )
             })
             .collect();
         hits.sort_by_key(|(score, at, _)| std::cmp::Reverse((*score, *at)));
@@ -249,7 +258,10 @@ fn inline(uploads: &HashMap<String, Upload>, signer: &Signer, url: &str) -> Opti
     let upload = uploads.get(upload_name(url)?)?;
     let mut picture = Picture { src: url.to_owned(), srcset: String::new(), width: upload.width, height: upload.height };
     if !upload.animated && pictures::resizable(&upload.mime) && upload.width > INLINE_WIDTHS[0] {
-        let widths = INLINE_WIDTHS.into_iter().filter(|width| *width < upload.width).chain((upload.width <= INLINE_WIDTHS[2]).then_some(upload.width));
+        let widths = INLINE_WIDTHS
+            .into_iter()
+            .filter(|width| *width < upload.width)
+            .chain((upload.width <= INLINE_WIDTHS[2]).then_some(upload.width));
         let address = |width| signer.address(&upload.name, Variant { width, frame: None });
         picture.srcset = widths.map(|width| format!("{} {width}w", address(width))).collect::<Vec<_>>().join(", ");
         picture.src = address(INLINE_WIDTHS[1].min(upload.width));
@@ -271,9 +283,7 @@ fn snippet(body: &str, words: &[String]) -> Option<String> {
 
 /// The style sheet with the four skies and the current title font filled in.
 fn stylesheet(font: &str) -> String {
-    let mut css = format!(
-        "@font-face{{font-family:Title;src:url(/font/{font}.ttf) format(\"truetype\");font-display:swap}}\n"
-    );
+    let mut css = format!("@font-face{{font-family:Title;src:url(/font/{font}.ttf) format(\"truetype\");font-display:swap}}\n");
     for sky in Sky::ALL {
         let p = sky.palette();
         let scheme = if p.dark { "dark" } else { "light" };
@@ -294,8 +304,14 @@ mod tests {
             for (index, (id, kind, fields)) in posts.iter().enumerate() {
                 posts::publish(c, id, *kind, fields.clone(), index as i64)?;
             }
-            content::add_upload(c, &Upload { name: "big.webp".into(), mime: "image/webp".into(), width: 2560, height: 1440, ..Upload::default() })?;
-            content::add_upload(c, &Upload { name: "move.gif".into(), mime: "image/gif".into(), width: 900, height: 500, animated: true, ..Upload::default() })
+            content::add_upload(
+                c,
+                &Upload { name: "big.webp".into(), mime: "image/webp".into(), width: 2560, height: 1440, ..Upload::default() },
+            )?;
+            content::add_upload(
+                c,
+                &Upload { name: "move.gif".into(), mime: "image/gif".into(), width: 900, height: 500, animated: true, ..Upload::default() },
+            )
         })
         .unwrap();
         Library::load(&db, &Signer::new("secret"), "").unwrap()

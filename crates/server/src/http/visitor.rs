@@ -52,7 +52,9 @@ fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
 
 fn private(address: IpAddr) -> bool {
     match address.to_canonical() {
-        IpAddr::V4(v4) => v4.is_private() || v4.is_loopback() || v4.is_link_local() || (v4.octets()[0] == 100 && v4.octets()[1] & 0xc0 == 64),
+        IpAddr::V4(v4) => {
+            v4.is_private() || v4.is_loopback() || v4.is_link_local() || (v4.octets()[0] == 100 && v4.octets()[1] & 0xc0 == 64)
+        }
         IpAddr::V6(v6) => v6.is_loopback() || v6.is_unique_local() || v6.is_unicast_link_local(),
     }
 }
@@ -108,7 +110,8 @@ impl Visitor {
             hints,
             address: request.uri().path_and_query().map_or_else(|| "/".into(), ToString::to_string),
             wants_page: text(headers, "accept").is_some_and(|accept| accept.contains("text/html")),
-            accepts_brotli: text(headers, "accept-encoding").is_some_and(|accept| accept.split(',').any(|part| part.trim().starts_with("br"))),
+            accepts_brotli: text(headers, "accept-encoding")
+                .is_some_and(|accept| accept.split(',').any(|part| part.trim().starts_with("br"))),
         }
     }
 
@@ -170,7 +173,8 @@ mod tests {
     }
 
     fn found(peer: &str, headers: &[(&'static str, &str)]) -> String {
-        let headers: HeaderMap = headers.iter().map(|(name, value)| (header::HeaderName::from_static(name), value.parse().unwrap())).collect();
+        let headers: HeaderMap =
+            headers.iter().map(|(name, value)| (header::HeaderName::from_static(name), value.parse().unwrap())).collect();
         address(peer.parse().unwrap(), &headers, &config("172.17.0.2")).to_string()
     }
 
@@ -198,7 +202,8 @@ mod tests {
     fn agents() {
         let iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
         assert_eq!(describe_agent(iphone), ("Safari", "iOS", "mobile"));
-        let edge = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
+        let edge =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
         assert_eq!(describe_agent(edge), ("Edge", "Windows", "desktop"));
         assert_eq!(describe_agent("Googlebot/2.1"), ("Bot", "其他", "desktop"));
         assert_eq!(describe_agent(""), ("未知", "未知", "desktop"));

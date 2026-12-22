@@ -21,8 +21,8 @@ fn rules(language: &str) -> Option<Rules> {
     let c = |keywords| Rules { line: &["//"], block: Some(("/*", "*/")), quotes: "\"'`", keywords, any_case: false };
     Some(match language.to_ascii_lowercase().as_str() {
         "rust" | "rs" => Rules { quotes: "\"", ..c(C_LIKE) },
-        "js" | "javascript" | "jsx" | "ts" | "typescript" | "tsx" | "c" | "h" | "cpp" | "c++" | "cc" | "cs" | "csharp" | "java" | "kotlin"
-        | "kt" | "go" | "swift" | "php" | "dart" | "arduino" | "ino" | "zig" => c(C_LIKE),
+        "js" | "javascript" | "jsx" | "ts" | "typescript" | "tsx" | "c" | "h" | "cpp" | "c++" | "cc" | "cs" | "csharp" | "java"
+        | "kotlin" | "kt" | "go" | "swift" | "php" | "dart" | "arduino" | "ino" | "zig" => c(C_LIKE),
         "py" | "python" => Rules { line: &["#"], block: None, quotes: "\"'", keywords: PYTHON, any_case: false },
         "sh" | "bash" | "shell" | "zsh" | "console" | "fish" | "dockerfile" | "makefile" => {
             Rules { line: &["#"], block: None, quotes: "\"'", keywords: SHELL, any_case: false }
@@ -31,12 +31,20 @@ fn rules(language: &str) -> Option<Rules> {
             Rules { line: &["#", ";"], block: None, quotes: "\"'", keywords: "true false null yes no on off", any_case: false }
         }
         "json" | "jsonc" | "json5" => Rules { line: &["//"], block: None, quotes: "\"", keywords: "true false null", any_case: false },
-        "sql" | "sqlite" | "postgres" | "mysql" => Rules { line: &["--"], block: Some(("/*", "*/")), quotes: "'\"", keywords: SQL, any_case: true },
-        "css" | "scss" | "less" => Rules { line: &[], block: Some(("/*", "*/")), quotes: "\"'", keywords: "important media supports layer", any_case: false },
-        "html" | "xml" | "svg" | "vue" => Rules { line: &[], block: Some(("<!--", "-->")), quotes: "\"'", keywords: "", any_case: true },
-        "lua" | "haskell" | "hs" => {
-            Rules { line: &["--"], block: None, quotes: "\"'", keywords: "and break do else elseif end false for function if in local nil not or repeat return then true until while", any_case: false }
+        "sql" | "sqlite" | "postgres" | "mysql" => {
+            Rules { line: &["--"], block: Some(("/*", "*/")), quotes: "'\"", keywords: SQL, any_case: true }
         }
+        "css" | "scss" | "less" => {
+            Rules { line: &[], block: Some(("/*", "*/")), quotes: "\"'", keywords: "important media supports layer", any_case: false }
+        }
+        "html" | "xml" | "svg" | "vue" => Rules { line: &[], block: Some(("<!--", "-->")), quotes: "\"'", keywords: "", any_case: true },
+        "lua" | "haskell" | "hs" => Rules {
+            line: &["--"],
+            block: None,
+            quotes: "\"'",
+            keywords: "and break do else elseif end false for function if in local nil not or repeat return then true until while",
+            any_case: false,
+        },
         _ => return None,
     })
 }

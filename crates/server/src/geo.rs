@@ -68,10 +68,8 @@ impl Geo {
 
     pub fn locate(&self, address: IpAddr, hints: &Hints) -> Place {
         let address = address.to_canonical();
-        let record = self
-            .database(address)
-            .and_then(|database| database.lookup(address).ok()?.decode::<Record>().ok()?)
-            .unwrap_or_default();
+        let record =
+            self.database(address).and_then(|database| database.lookup(address).ok()?.decode::<Record>().ok()?).unwrap_or_default();
         let code = hints.country.clone().or(record.country_code).unwrap_or_default().trim().to_ascii_uppercase();
         let country = country_name(&code);
         if country.is_empty() {
@@ -104,8 +102,28 @@ fn clean(text: Option<String>) -> String {
 
 fn whole_county(city: &str) -> bool {
     const COUNTIES: [&str; 22] = [
-        "taipei", "new taipei", "taoyuan", "taichung", "tainan", "kaohsiung", "keelung", "hsinchu", "chiayi", "miaoli", "changhua", "nantou",
-        "yunlin", "pingtung", "yilan", "hualien", "taitung", "penghu", "kinmen", "lienchiang", "matsu", "taiwan",
+        "taipei",
+        "new taipei",
+        "taoyuan",
+        "taichung",
+        "tainan",
+        "kaohsiung",
+        "keelung",
+        "hsinchu",
+        "chiayi",
+        "miaoli",
+        "changhua",
+        "nantou",
+        "yunlin",
+        "pingtung",
+        "yilan",
+        "hualien",
+        "taitung",
+        "penghu",
+        "kinmen",
+        "lienchiang",
+        "matsu",
+        "taiwan",
     ];
     let name = city.to_lowercase().replace('-', " ");
     let name = name.split_whitespace().filter(|word| !matches!(*word, "city" | "county")).collect::<Vec<_>>().join(" ");
@@ -134,7 +152,9 @@ impl Town {
             && x <= right
             && y >= bottom
             && y <= top
-            && self.polygons.iter().any(|rings| rings.split_first().is_some_and(|(outline, holes)| inside(outline, x, y) && !holes.iter().any(|hole| inside(hole, x, y))))
+            && self.polygons.iter().any(|rings| {
+                rings.split_first().is_some_and(|(outline, holes)| inside(outline, x, y) && !holes.iter().any(|hole| inside(hole, x, y)))
+            })
     }
 }
 
@@ -257,7 +277,8 @@ mod tests {
 
     #[test]
     fn towns_in_taiwan() {
-        let hints = |city: &str, point| Hints { country: Some("tw".into()), city: Some(city.into()), point: Some(point), ..Hints::default() };
+        let hints =
+            |city: &str, point| Hints { country: Some("tw".into()), city: Some(city.into()), point: Some(point), ..Hints::default() };
         assert_eq!(locate(hints("Xinzhuang", (25.036, 121.45))), place("台灣", "新北市", "新莊區"));
         assert_eq!(locate(hints("Taipei", (25.0478, 121.5319))).city, "", "a point for the whole city says nothing about the township");
         assert_eq!(locate(hints("East District", (22.997, 120.22))).region, "台南市");
@@ -266,7 +287,8 @@ mod tests {
 
     #[test]
     fn elsewhere() {
-        let hints = Hints { country: Some("JP".into()), region: Some("Tokyo".into()), city: Some("Tokyo".into()), point: Some((35.0, 139.0)) };
+        let hints =
+            Hints { country: Some("JP".into()), region: Some("Tokyo".into()), city: Some("Tokyo".into()), point: Some((35.0, 139.0)) };
         assert_eq!(locate(hints), place("日本", "Tokyo", ""));
         assert_eq!(locate(Hints { country: Some("XX".into()), ..Hints::default() }), Place::default());
         assert_eq!(locate(Hints::default()), Place::default());

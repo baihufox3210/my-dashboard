@@ -38,7 +38,11 @@ fn main() -> ExitCode {
     let level = tracing_subscriber::EnvFilter::try_from_env("BAIHU_LOG").unwrap_or_else(|_| "info".into());
     let log = tracing_subscriber::fmt().with_env_filter(level).with_target(false).with_writer(std::io::stderr);
     // systemd adds the time itself.
-    if std::env::var_os("JOURNAL_STREAM").is_some() { log.without_time().with_ansi(false).init() } else { log.init() }
+    if std::env::var_os("JOURNAL_STREAM").is_some() {
+        log.without_time().with_ansi(false).init()
+    } else {
+        log.init()
+    }
 
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();

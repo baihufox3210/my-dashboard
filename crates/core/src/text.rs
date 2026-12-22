@@ -66,7 +66,10 @@ pub fn shorten(text: &str, limit: usize) -> String {
     let end = cut.iter().rposition(|c| matches!(c, '。' | '！' | '？' | '!' | '?')).filter(|at| *at >= limit * 2 / 3);
     match end {
         Some(at) => cut[..=at].iter().collect(),
-        None => format!("{}…", cut.iter().collect::<String>().trim_end_matches(|c: char| c.is_whitespace() || matches!(c, '，' | '、' | ',' | '；'))),
+        None => format!(
+            "{}…",
+            cut.iter().collect::<String>().trim_end_matches(|c: char| c.is_whitespace() || matches!(c, '，' | '、' | ',' | '；'))
+        ),
     }
 }
 
@@ -81,6 +84,12 @@ pub fn thousands(value: i64) -> String {
         out.push(digit);
     }
     if value < 0 { format!("-{out}") } else { out }
+}
+
+/// Minutes and seconds of a song.
+pub fn clock(seconds: f64) -> String {
+    let seconds = if seconds.is_finite() { seconds.max(0.0) as u64 } else { 0 };
+    format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
 pub fn escape(text: &str) -> String {

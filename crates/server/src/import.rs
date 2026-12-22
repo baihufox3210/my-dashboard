@@ -34,7 +34,11 @@ pub struct Summary {
 
 impl fmt::Display for Summary {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(f, "文章 {} 篇、作品 {} 件、朋友 {} 位、音樂 {} 首、留言 {} 則", self.articles, self.projects, self.friends, self.tracks, self.messages)?;
+        writeln!(
+            f,
+            "文章 {} 篇、作品 {} 件、朋友 {} 位、音樂 {} 首、留言 {} 則",
+            self.articles, self.projects, self.friends, self.tracks, self.messages
+        )?;
         write!(f, "上傳檔案 {} 個、累計瀏覽 {} 次、逐筆造訪 {} 筆、反應 {} 個", self.uploads, self.views, self.visits, self.reactions)?;
         for warning in &self.warnings {
             write!(f, "\n注意：{warning}")?;
@@ -103,7 +107,9 @@ fn read_site(profile: &Value, settings: &Value) -> Site {
     let fallback = Site::default();
     let or = |value: String, other: String| if value.is_empty() { other } else { value };
     let known = !profile.is_null();
-    let socials = profile["socials"].as_array().map(|list| list.iter().map(|item| Social { name: text(item, "name"), url: text(item, "url") }).collect());
+    let socials = profile["socials"]
+        .as_array()
+        .map(|list| list.iter().map(|item| Social { name: text(item, "name"), url: text(item, "url") }).collect());
     Site {
         site_name: or(text(settings, "siteName"), fallback.site_name),
         name: or(text(profile, "name"), fallback.name),
@@ -131,7 +137,12 @@ fn read_post(item: &Value, kind: Kind) -> std::result::Result<Post, String> {
     let fields = Fields {
         title,
         summary: text(item, "summary"),
-        body: item[if kind == Kind::Article { "content" } else { "description" }].as_str().unwrap_or_default().replace("\r\n", "\n").trim_end().to_owned(),
+        body: item[if kind == Kind::Article { "content" } else { "description" }]
+            .as_str()
+            .unwrap_or_default()
+            .replace("\r\n", "\n")
+            .trim_end()
+            .to_owned(),
         category: text(item, "category"),
         tags: words(item, "tags"),
         cover: upload(item, "coverImage"),
@@ -196,10 +207,7 @@ pub fn run(config: &Config, db: &Db) -> Result<Summary> {
     music.sort_by_key(|item| item["order"].as_i64().unwrap_or(i64::MAX));
     let uploads = scan_uploads(&config.uploads, now)?;
     let analytics = data.join("analytics.sqlite");
-    let analytics = analytics
-        .exists()
-        .then(|| Connection::open_with_flags(&analytics, OpenFlags::SQLITE_OPEN_READ_ONLY))
-        .transpose()?;
+    let analytics = analytics.exists().then(|| Connection::open_with_flags(&analytics, OpenFlags::SQLITE_OPEN_READ_ONLY)).transpose()?;
 
     db.write_now(|c| {
         content::save_site(c, &read_site(&profile, &settings), now)?;
@@ -211,7 +219,8 @@ pub fn run(config: &Config, db: &Db) -> Result<Summary> {
                 match read_post(item, kind) {
                     Ok(post) => {
                         for file in [&post.fields.cover, &post.fields.document] {
-                            if let Some(name) = content::upload_name(file).filter(|name| !uploads.iter().any(|upload| upload.name == *name)) {
+                            if let Some(name) = content::upload_name(file).filter(|name| !uploads.iter().any(|upload| upload.name == *name))
+                            {
                                 summary.warnings.push(format!("「{}」用到的檔案 {name} 不在上傳資料夾裡。", post.fields.title));
                             }
                         }
@@ -289,8 +298,13 @@ pub fn run(config: &Config, db: &Db) -> Result<Summary> {
             )?;
         }
         for item in &sessions {
-            if let (Some(token), Some(expires_at)) = (item[0].as_str().filter(|token| token.len() == 64), item[1].as_i64().filter(|at| *at > now)) {
-                visits::add_session(c, &Session { token: token.into(), ip: String::new(), browser: String::new(), created_at: now, expires_at })?;
+            if let (Some(token), Some(expires_at)) =
+                (item[0].as_str().filter(|token| token.len() == 64), item[1].as_i64().filter(|at| *at > now))
+            {
+                visits::add_session(
+                    c,
+                    &Session { token: token.into(), ip: String::new(), browser: String::new(), created_at: now, expires_at },
+                )?;
             }
         }
         for upload in &uploads {
@@ -306,7 +320,10 @@ pub fn run(config: &Config, db: &Db) -> Result<Summary> {
 }
 
 fn copy_analytics(old: &Connection, new: &Connection, summary: &mut Summary) -> rusqlite::Result<()> {
-    let table = |name: &str| old.query_row("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1", [name], |row| row.get::<_, i64>(0)).map(|n| n > 0);
+    let table = |name: &str| {
+        old.query_row("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1", [name], |row| row.get::<_, i64>(0))
+            .map(|n| n > 0)
+    };
     if table("analytics_page_views")? {
         let mut insert = new.prepare(
             "INSERT INTO daily_views (day, page, device, post_id, source, views) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
@@ -317,7 +334,14 @@ fn copy_analytics(old: &Connection, new: &Connection, summary: &mut Summary) -> 
         while let Some(row) = rows.next()? {
             let views: i64 = row.get(5)?;
             summary.views += views;
-            insert.execute((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, row.get::<_, String>(3)?, row.get::<_, String>(4)?, views))?;
+            insert.execute((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, String>(4)?,
+                views,
+            ))?;
         }
     }
     if table("analytics_region_views")? {

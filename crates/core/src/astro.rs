@@ -17,9 +17,8 @@ pub fn sun_longitude(jd: f64) -> f64 {
     let t = centuries(jd);
     let mean = 280.46646 + 36000.76983 * t + 0.0003032 * t * t;
     let m = (357.52911 + 35999.05029 * t - 0.0001537 * t * t).to_radians();
-    let center = (1.914602 - 0.004817 * t - 0.000014 * t * t) * m.sin()
-        + (0.019993 - 0.000101 * t) * (2.0 * m).sin()
-        + 0.000289 * (3.0 * m).sin();
+    let center =
+        (1.914602 - 0.004817 * t - 0.000014 * t * t) * m.sin() + (0.019993 - 0.000101 * t) * (2.0 * m).sin() + 0.000289 * (3.0 * m).sin();
     let omega = (125.04 - 1934.136 * t).to_radians();
     (mean + center - 0.00569 - 0.00478 * omega.sin()).rem_euclid(360.0)
 }
@@ -80,12 +79,9 @@ mod tests {
     #[test]
     fn known_phases() {
         // Published times of full and new moons and quarters in 2026.
-        for (when, expected) in [
-            ("2026-01-03T10:03:00Z", 0.5),
-            ("2026-08-12T17:37:00Z", 0.0),
-            ("2026-08-28T04:18:00Z", 0.5),
-            ("2026-12-24T01:28:00Z", 0.5),
-        ] {
+        for (when, expected) in
+            [("2026-01-03T10:03:00Z", 0.5), ("2026-08-12T17:37:00Z", 0.0), ("2026-08-28T04:18:00Z", 0.5), ("2026-12-24T01:28:00Z", 0.5)]
+        {
             let phase = moon_phase(at(when));
             let error = (phase - expected + 0.5).rem_euclid(1.0) - 0.5;
             assert!(error.abs() < 0.004, "{when}: {phase}");

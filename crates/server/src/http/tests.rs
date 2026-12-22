@@ -13,7 +13,9 @@ fn fields(title: &str, body: &str) -> Fields {
 
 #[test]
 fn guesses_pages() {
-    for (path, page) in [("/blgo", "/blog"), ("/projets/1", "/projects"), ("/abuot", "/about"), ("/articles", "/blog"), ("/Friend", "/friends")] {
+    for (path, page) in
+        [("/blgo", "/blog"), ("/projets/1", "/projects"), ("/abuot", "/about"), ("/articles", "/blog"), ("/Friend", "/friends")]
+    {
         assert_eq!(guess(path).map(|(page, _)| page), Some(page), "{path}");
     }
     for path in ["/", "/xyzzy", "/q", "/completely-different"] {
@@ -29,11 +31,20 @@ async fn titles_have_their_font() {
     let id = site.publish(Kind::Article, fields("成大資工特選心得", "## 時程\n\n### 面試\n\n內文")).await;
     site.publish(Kind::Project, fields("會叫你去睡覺的機器人", "")).await;
     let cookie = site.sign_in().await;
-    let titles = Regex::new(r#"(?s)<h[1-6][^>]*>(.*?)</h[1-6]>|<[a-z]+ class="label"[^>]*>(.*?)</(?:p|h2|h3|div)>|<summary[^>]*>(.*?)</summary>"#).unwrap();
+    let titles =
+        Regex::new(r#"(?s)<h[1-6][^>]*>(.*?)</h[1-6]>|<[a-z]+ class="label"[^>]*>(.*?)</(?:p|h2|h3|div)>|<summary[^>]*>(.*?)</summary>"#)
+            .unwrap();
     let markup = Regex::new(r"(?s)<small.*?</small>|<[^>]+>|&[a-z]+;").unwrap();
     let post = format!("/blog/post/{id}");
     let (mut checked, mut problems) = (0, String::new());
-    for path in PAGES.iter().chain(ADMIN_PAGES).copied().chain([post.as_str(), "/nothing-here", "/wp-admin", "/b/00000000", "/search?q=特選", "/blog?tag=特選"]) {
+    for path in PAGES.iter().chain(ADMIN_PAGES).copied().chain([
+        post.as_str(),
+        "/nothing-here",
+        "/wp-admin",
+        "/b/00000000",
+        "/search?q=特選",
+        "/blog?tag=特選",
+    ]) {
         let page = site.get_as(path, &cookie).await.text();
         for found in titles.captures_iter(&page) {
             let title = found.iter().skip(1).flatten().next().unwrap().as_str();
@@ -71,7 +82,8 @@ async fn unchanged_pages_are_not_sent_again() {
     let site = site();
     let tag = site.get("/colophon").await.header("etag").to_owned();
     assert!(tag.starts_with("W/\""));
-    let again = site.send(Request::get("/colophon").header("accept", "text/html").header("if-none-match", tag).body(Body::empty()).unwrap()).await;
+    let again =
+        site.send(Request::get("/colophon").header("accept", "text/html").header("if-none-match", tag).body(Body::empty()).unwrap()).await;
     assert_eq!((again.status, again.body.len()), (304, 0));
 }
 
@@ -112,10 +124,17 @@ async fn text_from_people_is_escaped() {
 #[tokio::test]
 async fn messages() {
     let site = site();
-    let sent = site.post("/guestbook", "name=%E5%B0%8F%E5%AE%87&message=%E5%97%A8%EF%BC%8C%E4%BD%A0%E7%9A%84%E6%96%87%E7%AB%A0%E5%BE%88%E6%9C%89%E7%94%A8&mood=").await;
+    let sent = site
+        .post(
+            "/guestbook",
+            "name=%E5%B0%8F%E5%AE%87&message=%E5%97%A8%EF%BC%8C%E4%BD%A0%E7%9A%84%E6%96%87%E7%AB%A0%E5%BE%88%E6%9C%89%E7%94%A8&mood=",
+        )
+        .await;
     assert_eq!((sent.status, sent.header("location")), (303, "/guestbook?sent=1"));
     assert!(site.get("/guestbook").await.text().contains("你的文章很有用"));
-    let twice = site.post("/guestbook", "name=a&message=%E5%97%A8%EF%BC%8C%E4%BD%A0%E7%9A%84%E6%96%87%E7%AB%A0%E5%BE%88%E6%9C%89%E7%94%A8&mood=").await;
+    let twice = site
+        .post("/guestbook", "name=a&message=%E5%97%A8%EF%BC%8C%E4%BD%A0%E7%9A%84%E6%96%87%E7%AB%A0%E5%BE%88%E6%9C%89%E7%94%A8&mood=")
+        .await;
     assert_eq!(twice.status, 400);
     let impolite = site.post("/guestbook", "name=a&message=%E7%89%B9%E9%81%B8&mood=").await;
     assert_eq!(impolite.status, 400);
@@ -130,7 +149,10 @@ async fn reactions_can_be_taken_back() {
     let site = site();
     let id = site.publish(Kind::Article, fields("一篇文章", "內文")).await;
     let react = |kind: &'static str| {
-        let request = Request::post(format!("/react/{id}")).header("content-type", "application/x-www-form-urlencoded").body(Body::from(format!("kind={kind}"))).unwrap();
+        let request = Request::post(format!("/react/{id}"))
+            .header("content-type", "application/x-www-form-urlencoded")
+            .body(Body::from(format!("kind={kind}")))
+            .unwrap();
         site.send(request)
     };
     let first = react("love").await.json();
@@ -146,12 +168,14 @@ async fn views_are_counted_by_the_browser() {
     let id = site.publish(Kind::Article, fields("一篇文章", "內文")).await;
     let cookie = site.sign_in().await;
     let here = |body: String, cookie: String| {
-        let request = Request::post("/api/here").header("content-type", "application/json").header("cookie", cookie).body(Body::from(body)).unwrap();
+        let request =
+            Request::post("/api/here").header("content-type", "application/json").header("cookie", cookie).body(Body::from(body)).unwrap();
         site.send(request)
     };
     site.get("/").await;
     assert_eq!(site.app.views.get(crate::now()).1, 0, "asking for a page is not a view");
-    let opened = here(format!(r#"{{"session":"tab-000001","opened":"/blog/post/{id}","from":"www.google.com"}}"#), String::new()).await.json();
+    let opened =
+        here(format!(r#"{{"session":"tab-000001","opened":"/blog/post/{id}","from":"www.google.com"}}"#), String::new()).await.json();
     assert_eq!((opened["total"].as_i64(), opened["today"].as_i64(), opened["online"].as_i64()), (Some(1), Some(1), Some(1)));
     here(r#"{"session":"tab-000001"}"#.into(), String::new()).await;
     here(r#"{"session":"tab-000001","opened":"/no-such-page"}"#.into(), String::new()).await;
@@ -196,7 +220,10 @@ async fn sign_in_eggs() {
 async fn forms_from_other_sites_are_refused() {
     let site = site();
     for (name, value) in [("origin", "https://evil.example"), ("sec-fetch-site", "cross-site"), ("origin", "null")] {
-        let request = Request::post("/guestbook").header("host", "localhost").header(name, value).header("content-type", "application/x-www-form-urlencoded");
+        let request = Request::post("/guestbook")
+            .header("host", "localhost")
+            .header(name, value)
+            .header("content-type", "application/x-www-form-urlencoded");
         let answer = site.send(request.body(Body::from("name=a&message=hello there&mood=")).unwrap()).await;
         assert_eq!(answer.status, 403, "{name}: {value}");
     }
@@ -238,8 +265,17 @@ async fn files() {
     let song = site.send(Request::get("/uploads/song.mp3").header("range", "bytes=0-2").body(Body::empty()).unwrap()).await;
     assert_eq!((song.status, song.body.as_slice(), song.header("content-range")), (206, b"ID3".as_slice(), "bytes 0-2/21"));
     assert!(song.header("cache-control").contains("immutable"));
-    assert!(site.get("/uploads/a.svg").await.header("content-disposition").starts_with("attachment"), "pictures that could hold scripts are not shown");
-    for path in ["/uploads/../data/secret.txt", "/uploads/..%2Fdata%2Fsecret.txt", "/uploads/%2e%2e", "/uploads/nothing.png", "/img/nothing.png/abc"] {
+    assert!(
+        site.get("/uploads/a.svg").await.header("content-disposition").starts_with("attachment"),
+        "pictures that could hold scripts are not shown"
+    );
+    for path in [
+        "/uploads/../data/secret.txt",
+        "/uploads/..%2Fdata%2Fsecret.txt",
+        "/uploads/%2e%2e",
+        "/uploads/nothing.png",
+        "/img/nothing.png/abc",
+    ] {
         assert_eq!(site.get(path).await.status, 404, "{path}");
     }
     let library = site.app.library();

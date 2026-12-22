@@ -18,7 +18,8 @@ static MAP: &[u8] = include_bytes!("../../assets/moon/near-side.webp");
 
 fn map() -> &'static GrayImage {
     static DECODED: OnceLock<GrayImage> = OnceLock::new();
-    DECODED.get_or_init(|| image::load_from_memory(MAP).map(|map| map.to_luma8()).unwrap_or_else(|_| GrayImage::from_pixel(2, 2, Luma([200]))))
+    DECODED
+        .get_or_init(|| image::load_from_memory(MAP).map(|map| map.to_luma8()).unwrap_or_else(|_| GrayImage::from_pixel(2, 2, Luma([200]))))
 }
 
 pub fn step(phase: f64) -> u32 {
@@ -95,7 +96,9 @@ mod tests {
 
     fn halves(step: u32) -> (f32, f32) {
         let moon = draw(step, 64);
-        let sum = |range: std::ops::Range<u32>| range.flat_map(|x| (0..64).map(move |y| (x, y))).map(|(x, y)| f32::from(moon.get_pixel(x, y).0[0])).sum::<f32>();
+        let sum = |range: std::ops::Range<u32>| {
+            range.flat_map(|x| (0..64).map(move |y| (x, y))).map(|(x, y)| f32::from(moon.get_pixel(x, y).0[0])).sum::<f32>()
+        };
         (sum(0..32), sum(32..64))
     }
 

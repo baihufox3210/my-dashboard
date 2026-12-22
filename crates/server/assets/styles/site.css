@@ -166,7 +166,7 @@ pre .c{color:var(--soft);font-style:italic}
 .table .center{text-align:center}
 .table .right{text-align:right}
 .tasks{list-style:none;padding-left:0!important}
-.tasks li>input[type=checkbox],.tasks p>input[type=checkbox]{appearance:none;display:inline-block;width:.85em;height:.85em;margin:0 .7em 0 0;padding:0;vertical-align:-.06em;border:1px solid currentColor;border-radius:50%;background:none}
+.tasks input{appearance:none;display:inline-block;width:.85em;height:.85em;margin:0 .7em 0 0;padding:0;vertical-align:-.06em;border:1px solid currentColor;border-radius:50%;background:none}
 .tasks input:checked{background:currentColor}
 .notes{font-size:15px;color:var(--soft);margin-top:3em!important}
 
@@ -232,6 +232,33 @@ pre .c{color:var(--soft);font-style:italic}
 .search input{font:400 clamp(26px,3.4vw,40px)/1.5 var(--title);background:none;padding:0 0 8px;border-radius:0;border-bottom:1px solid var(--line)}
 .search input:focus-visible{outline:0;border-color:var(--ink)}
 
+.bubble{position:absolute;left:50%;bottom:calc(100% - 12px);translate:-50% 6px;width:max-content;max-width:min(300px,84vw);background:var(--ink);color:var(--sky);border-radius:3px;padding:7px 15px;font-size:16px;line-height:1.6;opacity:0;visibility:hidden;transition:opacity .2s,translate .2s,visibility .2s;z-index:2}
+.bubble.on{opacity:1;visibility:visible;translate:-50% 0}
+.said{position:fixed;left:50%;bottom:28px;translate:-50% 10px;max-width:min(480px,calc(100vw - 40px));margin:0;background:var(--ink);color:var(--sky);border-radius:3px;padding:8px 18px;line-height:1.7;opacity:0;visibility:hidden;transition:opacity .2s,translate .2s,visibility .2s;z-index:8}
+.said.on{opacity:1;visibility:visible;translate:-50% 0}
+body:has(.player) .said{bottom:84px}
+.just-now span{animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{40%{transform:scale(1.35) rotate(-8deg)}}
+.message.new{animation:arrive .6s ease-out}
+@keyframes arrive{from{background:var(--wash);opacity:.2}}
+
+.player{position:fixed;inset:auto 0 0;z-index:7;display:flex;align-items:center;gap:20px;background:var(--ink);color:var(--sky);padding:10px max(clamp(20px,5vw,72px),calc((100vw - 1320px)/2 + 72px));padding-bottom:max(10px,env(safe-area-inset-bottom));font-size:15px;line-height:1.6;view-transition-name:player;animation:rise .3s ease-out}
+@keyframes rise{from{transform:translateY(100%)}}
+body:has(.player) .bottom{padding-bottom:110px}
+.player button{flex:none;padding:6px;margin:-6px}
+.player svg{display:block;width:16px;height:16px;fill:currentColor}
+.player .name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.player .time{flex:none;font-variant-numeric:tabular-nums;opacity:.75}
+.player input{flex:1 1 120px;min-width:60px;appearance:none;height:26px;padding:0;margin:0;background:none;cursor:pointer;--line:linear-gradient(to right,currentColor var(--played,0%),color-mix(in srgb,currentColor 32%,transparent) 0)}
+.player input::-webkit-slider-runnable-track{height:2px;background:var(--line)}
+.player input::-moz-range-track{height:2px;background:var(--line)}
+.player input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;margin-top:-5.5px;border-radius:50%;background:currentColor}
+.player input::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:currentColor}
+
+.waiting{cursor:progress}
+.waiting :is(.mark .moon-glyph,.hero .moon){animation:breathe .9s ease-in-out infinite alternate}
+@keyframes breathe{to{opacity:.4}}
+
 .bottom{padding:0 0 60px;color:var(--soft);font-size:15px;line-height:1.95}
 .bottom .links{margin-top:10px}
 .sky{display:flex;flex-wrap:wrap;gap:2px 24px;margin-top:10px}
@@ -252,9 +279,13 @@ pre .c{color:var(--soft);font-style:italic}
   .label small{display:inline}
   .reading>header>.rail{order:1;margin-top:16px}
   .reading>header .meta{display:inline-block;margin-right:18px}
-  .toc,.progress{position:static}
+  .toc{position:static}
   .toc{max-height:none;margin-bottom:34px}
-  .progress{display:none}
+  .progress{position:fixed;inset:auto 16px 16px auto;margin:0;z-index:5;border-radius:50%;background:var(--sky)}
+  .progress .moon-glyph{width:38px;height:38px}
+  body:has(.player) .progress{bottom:66px}
+  .player{gap:14px}
+  .player .time{display:none}
   .portrait{width:min(46vw,200px)}
   .person{row-gap:30px}
   .prose h2{font-size:25px}
@@ -269,7 +300,9 @@ pre .c{color:var(--soft);font-style:italic}
 /* Moving to another page: the sky stays, the moon travels to its place on the next page. */
 @view-transition{navigation:auto}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
-::view-transition-group(moon){animation-duration:.55s;animation-timing-function:cubic-bezier(.3,.1,.2,1)}
+.reading .cover.wide{view-transition-name:cover}
+::view-transition-group(moon),::view-transition-group(cover){animation-duration:.5s;animation-timing-function:cubic-bezier(.3,.1,.2,1)}
+::view-transition-group(player){z-index:1}
 @media (prefers-reduced-motion:reduce){
   *,::before,::after{transition-duration:.01ms!important;animation-duration:.01ms!important}
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}

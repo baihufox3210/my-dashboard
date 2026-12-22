@@ -26,7 +26,8 @@ pub struct Message {
 
 impl Message {
     pub fn check(name: &str, message: &str, mood: &str) -> Result<Self> {
-        let clean = |text: &str| text.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || !c.is_control()).collect::<String>().trim().to_owned();
+        let clean =
+            |text: &str| text.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || !c.is_control()).collect::<String>().trim().to_owned();
         let (name, message) = (text::squeeze(&clean(name)), clean(message));
         if name.is_empty() || message.is_empty() {
             return Err(Error::invalid("名字和留言都要填。"));
@@ -85,7 +86,9 @@ pub fn insert(connection: &Connection, entry: &Entry) -> rusqlite::Result<()> {
 
 /// The same words from the same address within a day, which is a double submit or spam.
 pub fn repeated(connection: &Connection, ip: &str, message: &str, since: i64) -> rusqlite::Result<bool> {
-    let found = connection.query_row("SELECT 1 FROM guestbook WHERE ip = ?1 AND message = ?2 AND created_at >= ?3", (ip, message, since), |_| Ok(()));
+    let found =
+        connection
+            .query_row("SELECT 1 FROM guestbook WHERE ip = ?1 AND message = ?2 AND created_at >= ?3", (ip, message, since), |_| Ok(()));
     found.optional().map(|found| found.is_some())
 }
 
@@ -118,7 +121,12 @@ mod tests {
         assert_eq!((ok.name.as_str(), ok.message.as_str(), ok.mood.as_str()), ("阿明", "你好，\n網站很漂亮", "coffee"));
         assert_eq!(Message::check("a", "很漂亮", "angry").unwrap().mood, "wave");
         assert_eq!(Message::check("a", "特選", "wave").err().unwrap().message, greeting::REPLY);
-        for (name, message) in [("", "嗯嗯"), ("a", " "), ("字字字字字字字字字字字字字字字字字字字字字字字字字", "嗯嗯"), ("a", "www.a.b https://c.d http://e.f")] {
+        for (name, message) in [
+            ("", "嗯嗯"),
+            ("a", " "),
+            ("字字字字字字字字字字字字字字字字字字字字字字字字字", "嗯嗯"),
+            ("a", "www.a.b https://c.d http://e.f"),
+        ] {
             assert!(Message::check(name, message, "wave").is_err(), "{name} {message}");
         }
     }
@@ -128,7 +136,16 @@ mod tests {
         let db = crate::testing::database();
         db.write_now(|c| {
             for n in 0..5 {
-                let entry = Entry { id: n.to_string(), name: "a".into(), message: n.to_string(), mood: "wave".into(), ip: "1.1.1.1".into(), reply: String::new(), replied_at: None, created_at: n };
+                let entry = Entry {
+                    id: n.to_string(),
+                    name: "a".into(),
+                    message: n.to_string(),
+                    mood: "wave".into(),
+                    ip: "1.1.1.1".into(),
+                    reply: String::new(),
+                    replied_at: None,
+                    created_at: n,
+                };
                 insert(c, &entry)?;
             }
             assert_eq!(page(c, 1, 2)?.iter().map(|e| e.id.clone()).collect::<Vec<_>>(), ["3", "2"]);

@@ -101,7 +101,13 @@ impl Head {
             description: description.to_owned(),
             canonical: Some(path.to_owned()),
             section,
-            preview: Preview { title: title.to_owned(), description: description.to_owned(), image: "/card/site.jpg".into(), large: false, article: false },
+            preview: Preview {
+                title: title.to_owned(),
+                description: description.to_owned(),
+                image: "/card/site.jpg".into(),
+                large: false,
+                article: false,
+            },
             structured: None,
         }
     }
@@ -143,9 +149,12 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
                 link rel="icon" type="image/png" href="/favicon.png";
                 link rel="apple-touch-icon" href="/icon.png";
                 link rel="alternate" type="application/rss+xml" title=(site.site_name) href="/feed.xml";
-                @for script in assets::scripts() { script type="module" src=(script) {} }
+                @if let Some(app) = assets::app("site") {
+                    link rel="preload" as="fetch" type="application/wasm" href=(app.wasm()) crossorigin;
+                    script type="module" src=(app.script()) {}
+                }
             }
-            body {
+            body data-plain[head.section == Section::Admin] data-eggs=[assets::app("eggs").map(assets::App::script)] {
                 a.skip href="#main" { "跳到內容" }
                 header.top.row {
                     a.mark href="/" aria-label=(format!("{}，回首頁", site.name)) { (moon_glyph(view.now)) span { (site.name) } }

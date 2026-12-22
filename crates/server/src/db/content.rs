@@ -19,7 +19,10 @@ pub fn upload_name(url: &str) -> Option<&str> {
 }
 
 pub fn valid_name(name: &str) -> bool {
-    !name.is_empty() && name.len() <= 120 && !name.starts_with('.') && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    !name.is_empty()
+        && name.len() <= 120
+        && !name.starts_with('.')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -61,7 +64,9 @@ impl Default for Site {
                 social("GitHub", "https://github.com/baihufox3210"),
             ],
             tags: Vec::new(),
-            avatar_messages: ["嗨，歡迎來逛逛！ (｡•̀ᴗ-)✧", "今天也要保持好奇心！ (ง •̀_•́)ง", "謝謝你來看我的網站～ (´▽`ʃ♡ƪ)"].map(Into::into).into(),
+            avatar_messages: ["嗨，歡迎來逛逛！ (｡•̀ᴗ-)✧", "今天也要保持好奇心！ (ง •̀_•́)ง", "謝謝你來看我的網站～ (´▽`ʃ♡ƪ)"]
+                .map(Into::into)
+                .into(),
             update_title: "最近在做什麼".into(),
             update_text: "目前專注在機器人、程式與新點子的實作。".into(),
             biography: String::new(),
@@ -201,7 +206,16 @@ pub fn save_friend(connection: &Connection, friend: &Friend) -> rusqlite::Result
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, (SELECT COALESCE(MAX(position), 0) + 1 FROM friends))
              ON CONFLICT (id) DO UPDATE SET name = excluded.name, introduction = excluded.introduction, url = excluded.url,
                avatar = excluded.avatar, avatar_x = excluded.avatar_x, avatar_y = excluded.avatar_y, avatar_scale = excluded.avatar_scale",
-            rusqlite::params![friend.id, friend.name, friend.introduction, friend.url, friend.avatar, friend.crop.x, friend.crop.y, friend.crop.scale],
+            rusqlite::params![
+                friend.id,
+                friend.name,
+                friend.introduction,
+                friend.url,
+                friend.avatar,
+                friend.crop.x,
+                friend.crop.y,
+                friend.crop.scale
+            ],
         )
         .map(drop)
 }
@@ -270,7 +284,8 @@ pub fn reorder(connection: &Connection, list: List, ids: &[String]) -> rusqlite:
         List::Tracks => "tracks",
     };
     let offset = ids.len() as i64;
-    connection.execute(&format!("UPDATE {table} SET position = position + ?1 + (SELECT COALESCE(MAX(position), 0) FROM {table})"), [offset])?;
+    connection
+        .execute(&format!("UPDATE {table} SET position = position + ?1 + (SELECT COALESCE(MAX(position), 0) FROM {table})"), [offset])?;
     let mut update = connection.prepare(&format!("UPDATE {table} SET position = ?2 WHERE id = ?1"))?;
     for (position, id) in ids.iter().enumerate() {
         update.execute((id, position as i64))?;
@@ -357,7 +372,14 @@ mod tests {
     use super::*;
 
     fn friend(id: &str) -> Friend {
-        Friend { id: id.into(), name: id.into(), introduction: String::new(), url: "https://example.com".into(), avatar: String::new(), crop: Crop::default() }
+        Friend {
+            id: id.into(),
+            name: id.into(),
+            introduction: String::new(),
+            url: "https://example.com".into(),
+            avatar: String::new(),
+            crop: Crop::default(),
+        }
     }
 
     #[test]
@@ -395,7 +417,18 @@ mod tests {
                 add_upload(c, &Upload { name: name.into(), mime: "x".into(), legacy, created_at: 1, ..Upload::default() })?;
             }
             save_site(c, &Site { avatar: "/uploads/used.webp".into(), ..Site::default() }, 1)?;
-            add_track(c, &Track { id: "t".into(), title: "t".into(), file: "/uploads/music.mp3".into(), file_name: String::new(), fingerprint: String::new(), seconds: 1, created_at: 1 })?;
+            add_track(
+                c,
+                &Track {
+                    id: "t".into(),
+                    title: "t".into(),
+                    file: "/uploads/music.mp3".into(),
+                    file_name: String::new(),
+                    fingerprint: String::new(),
+                    seconds: 1,
+                    created_at: 1,
+                },
+            )?;
             assert_eq!(unused_uploads(c, 2)?, ["old.webp"]);
             assert!(unused_uploads(c, 1)?.is_empty(), "recent uploads are left alone");
             Ok(())

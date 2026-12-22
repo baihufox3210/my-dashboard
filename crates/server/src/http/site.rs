@@ -118,8 +118,10 @@ pub async fn choose_sky(visitor: Visitor, headers: HeaderMap, Form(form): Form<S
     let (value, seconds) = Sky::from_key(&form.sky).map_or(("auto", 0), |sky| (sky.key(), 31_536_000));
     let secure = if visitor.secure() { "; Secure" } else { "" };
     let cookie = format!("{SKY_COOKIE}={value}; Path=/; SameSite=Lax; Max-Age={seconds}{secure}");
-    let back = headers.get(header::REFERER).and_then(|value| value.to_str().ok()).and_then(|from| from.strip_prefix(&visitor.base)).unwrap_or("/");
-    ([(header::SET_COOKIE, cookie)], Redirect::to(if back.starts_with('/') && !back.starts_with("//") { back } else { "/" })).into_response()
+    let back =
+        headers.get(header::REFERER).and_then(|value| value.to_str().ok()).and_then(|from| from.strip_prefix(&visitor.base)).unwrap_or("/");
+    ([(header::SET_COOKIE, cookie)], Redirect::to(if back.starts_with('/') && !back.starts_with("//") { back } else { "/" }))
+        .into_response()
 }
 
 #[derive(Deserialize)]
@@ -129,7 +131,8 @@ pub struct PageQuery {
 
 async fn guestbook_page(app: Arc<App>, visitor: Visitor, number: i64, typed: &Typed) -> Result<Html> {
     let number = number.clamp(1, 1_000);
-    let (entries, total) = app.db.read(move |c| Ok((guestbook::page(c, (number - 1) * MESSAGES_PER_PAGE, MESSAGES_PER_PAGE)?, guestbook::count(c)?))).await?;
+    let (entries, total) =
+        app.db.read(move |c| Ok((guestbook::page(c, (number - 1) * MESSAGES_PER_PAGE, MESSAGES_PER_PAGE)?, guestbook::count(c)?))).await?;
     let pages = (total + MESSAGES_PER_PAGE - 1) / MESSAGES_PER_PAGE;
     Ok(public::guestbook(&view(app, visitor).await?, &entries, total, number, pages, typed))
 }
@@ -200,7 +203,12 @@ pub struct ReactionForm {
     kind: String,
 }
 
-pub async fn react(State(app): State<Arc<App>>, visitor: Visitor, Path(id): Path<String>, Form(form): Form<ReactionForm>) -> Result<Response> {
+pub async fn react(
+    State(app): State<Arc<App>>,
+    visitor: Visitor,
+    Path(id): Path<String>,
+    Form(form): Form<ReactionForm>,
+) -> Result<Response> {
     let library = app.library();
     let entry = library.entries().find(|entry| entry.post.id == id).ok_or_else(Error::not_found)?;
     if !REACTIONS.iter().any(|(kind, ..)| *kind == form.kind) {
@@ -256,10 +264,26 @@ fn page_name(app: &App, path: &str) -> Option<(&'static str, String)> {
 fn source(app: &App, from: &str) -> &'static str {
     const SEARCH: [&str; 8] = ["google.", "bing.", "duckduckgo.", "yahoo.", "baidu.", "yandex.", "ecosia.", "brave."];
     const SOCIAL: [&str; 16] = [
-        "facebook.", "instagram.", "threads.", "twitter.", "x.com", "t.co", "discord", "line.me", "linkedin.", "reddit.", "youtube.", "ptt.cc", "dcard.", "plurk.", "github.",
+        "facebook.",
+        "instagram.",
+        "threads.",
+        "twitter.",
+        "x.com",
+        "t.co",
+        "discord",
+        "line.me",
+        "linkedin.",
+        "reddit.",
+        "youtube.",
+        "ptt.cc",
+        "dcard.",
+        "plurk.",
+        "github.",
         "telegram.",
     ];
-    let named = |names: &[&str]| names.iter().any(|name| from == name.trim_end_matches('.') || from.starts_with(name) || from.contains(&format!(".{name}")));
+    let named = |names: &[&str]| {
+        names.iter().any(|name| from == name.trim_end_matches('.') || from.starts_with(name) || from.contains(&format!(".{name}")))
+    };
     if from.is_empty() || app.config.site_url.ends_with(&format!("//{from}")) {
         "direct"
     } else if named(&SEARCH) {
@@ -283,7 +307,11 @@ pub async fn sign_of_life(State(app): State<Arc<App>>, visitor: Visitor, Json(si
             && !signed_in(&app, &visitor).await?
         {
             let from = sign.from.to_lowercase();
-            let from = if from.len() <= 200 && from.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-')) { from } else { String::new() };
+            let from = if from.len() <= 200 && from.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-')) {
+                from
+            } else {
+                String::new()
+            };
             let (browser, os, device) = describe_agent(&visitor.agent);
             let mut visit = Visit {
                 at: now,

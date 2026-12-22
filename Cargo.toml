@@ -39,6 +39,7 @@ lto = "thin"
 codegen-units = 4
 strip = "debuginfo"
 
+# What runs in the browser. `strip` has to stay off: wasm-bindgen reads the section it removes.
 [profile.wasm]
 inherits = "release"
 opt-level = "z"
@@ -46,3 +47,10 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = "none"
+
+[profile.wasm-dev]
+inherits = "wasm"
+opt-level = 1
+lto = "off"
+codegen-units = 16
+incremental = true

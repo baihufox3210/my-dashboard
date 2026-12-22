@@ -37,9 +37,12 @@ const SECURITY_POLICY: &str = "default-src 'none'; script-src 'self' 'wasm-unsaf
 const FORM_BYTES: usize = 4 * 1024 * 1024;
 
 pub fn router(app: Arc<App>) -> Router {
-    let compressed = CompressionLayer::new()
-        .quality(tower_http::CompressionLevel::Precise(5))
-        .compress_when(SizeAbove::new(512).and(NotForContentType::IMAGES).and(NotForContentType::const_new("audio/")).and(NotForContentType::const_new("application/pdf")));
+    let compressed = CompressionLayer::new().quality(tower_http::CompressionLevel::Precise(5)).compress_when(
+        SizeAbove::new(512)
+            .and(NotForContentType::IMAGES)
+            .and(NotForContentType::const_new("audio/"))
+            .and(NotForContentType::const_new("application/pdf")),
+    );
     Router::new()
         .route("/", get(site::home))
         .route("/blog", get(site::articles))
@@ -65,6 +68,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/card/{id}/{version}", get(files::post_card))
         .route("/font/{name}", get(files::font))
         .route("/style/{name}", get(files::style))
+        .route("/app/{name}", get(files::app))
         .route("/icon.png", get(files::icon))
         .route("/favicon.png", get(files::favicon))
         .route("/favicon.ico", get(files::favicon))

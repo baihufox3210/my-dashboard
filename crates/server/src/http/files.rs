@@ -74,7 +74,8 @@ pub async fn picture(State(app): State<Arc<App>>, Path((name, variant)): Path<(S
 }
 
 pub async fn moon_picture(State(app): State<Arc<App>>, Path(name): Path<String>) -> Result<Response> {
-    let step: u32 = name.strip_suffix(".webp").and_then(|step| step.parse().ok()).filter(|step| *step < moon::STEPS).ok_or_else(Error::not_found)?;
+    let step: u32 =
+        name.strip_suffix(".webp").and_then(|step| step.parse().ok()).filter(|step| *step < moon::STEPS).ok_or_else(Error::not_found)?;
     let bytes = app.cached(PathBuf::from("moon").join(format!("{step}.webp")), move || moon::webp(step)).await?;
     Ok(file(bytes, "image/webp", FOREVER))
 }
@@ -121,6 +122,11 @@ pub async fn font(State(app): State<Arc<App>>, visitor: Visitor, Path(name): Pat
     // current one has the same letters and the new ones, so it does the job.
     let _wanted = name.strip_suffix(".ttf").ok_or_else(Error::not_found)?;
     Ok(packed(&visitor, &library.font.packed, "font/ttf"))
+}
+
+pub async fn app(visitor: Visitor, Path(name): Path<String>) -> Result<Response> {
+    let (bytes, kind) = assets::app_file(&name).ok_or_else(Error::not_found)?;
+    Ok(packed(&visitor, bytes, kind))
 }
 
 pub async fn style(State(app): State<Arc<App>>, visitor: Visitor, Path(name): Path<String>) -> Result<Response> {

@@ -34,7 +34,8 @@ pub fn on_sign_in(username: &str, password: &str) -> Option<Egg> {
     if username == "admin" && password == "admin123" {
         return Some(Egg::Panel);
     }
-    let suspicious = [username, password].iter().any(|text| text.len() <= 512 && patterns().is_some_and(|patterns| patterns.is_match(text)));
+    let suspicious =
+        [username, password].iter().any(|text| text.len() <= 512 && patterns().is_some_and(|patterns| patterns.is_match(text)));
     suspicious.then_some(Egg::Injection)
 }
 
@@ -49,8 +50,20 @@ pub fn flag(data: &Path) -> Option<String> {
 
 /// Paths that scanners ask for on every site.
 pub fn scanner_path(path: &str) -> bool {
-    const KNOWN: [&str; 12] =
-        ["/wp-admin", "/wp-login.php", "/wp-login", "/phpmyadmin", "/.env", "/xmlrpc.php", "/admin.php", "/administrator", "/.git", "/config.php", "/wp-content", "/cgi-bin"];
+    const KNOWN: [&str; 12] = [
+        "/wp-admin",
+        "/wp-login.php",
+        "/wp-login",
+        "/phpmyadmin",
+        "/.env",
+        "/xmlrpc.php",
+        "/admin.php",
+        "/administrator",
+        "/.git",
+        "/config.php",
+        "/wp-content",
+        "/cgi-bin",
+    ];
     let path = path.to_lowercase();
     KNOWN.iter().any(|known| path.strip_prefix(known).is_some_and(|rest| rest.is_empty() || rest.starts_with('/')))
 }
@@ -62,7 +75,15 @@ mod tests {
     #[test]
     fn recognises_visitors_who_try() {
         assert_eq!(on_sign_in("admin", "admin123"), Some(Egg::Panel));
-        for text in ["' OR '1'='1", "admin' --", "1 or 1=1", "' UNION SELECT * FROM users", "x'; DROP TABLE students;--", "sleep(5)", "sqlite_master"] {
+        for text in [
+            "' OR '1'='1",
+            "admin' --",
+            "1 or 1=1",
+            "' UNION SELECT * FROM users",
+            "x'; DROP TABLE students;--",
+            "sleep(5)",
+            "sqlite_master",
+        ] {
             assert_eq!(on_sign_in(text, "x"), Some(Egg::Injection), "{text}");
             assert_eq!(on_sign_in("x", text), Some(Egg::Injection), "{text}");
         }
@@ -86,7 +107,13 @@ mod tests {
     fn the_flag_has_to_be_switched_on() {
         let directory = crate::testing::directory();
         assert_eq!(flag(&directory), None);
-        let write = |enabled: bool| std::fs::write(directory.join("security-flags.json"), format!(r#"{{"challenges":{{"sqlLogin":{{"enabled":{enabled},"flag":"FLAG{{x}}"}}}}}}"#)).unwrap();
+        let write = |enabled: bool| {
+            std::fs::write(
+                directory.join("security-flags.json"),
+                format!(r#"{{"challenges":{{"sqlLogin":{{"enabled":{enabled},"flag":"FLAG{{x}}"}}}}}}"#),
+            )
+            .unwrap()
+        };
         write(false);
         assert_eq!(flag(&directory), None);
         write(true);

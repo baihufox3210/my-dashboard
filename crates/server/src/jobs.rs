@@ -59,7 +59,11 @@ fn keep_newest(directory: &Path, most: usize) -> Result<()> {
     let mut backups: Vec<PathBuf> = std::fs::read_dir(directory)?
         .filter_map(|entry| Some(entry.ok()?.path()))
         .filter(|path| path.extension().is_some_and(|extension| extension == "db"))
-        .filter(|path| path.file_stem().and_then(|name| name.to_str()).is_some_and(|name| name.len() == 17 && name.get(..10).and_then(parse_day_key).is_some()))
+        .filter(|path| {
+            path.file_stem()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.len() == 17 && name.get(..10).and_then(parse_day_key).is_some())
+        })
         .collect();
     backups.sort();
     let extra = backups.len().saturating_sub(most);
@@ -125,7 +129,8 @@ mod tests {
             std::fs::write(directory.join(name), "x").unwrap();
         }
         keep_newest(&directory, 2).unwrap();
-        let mut left: Vec<_> = std::fs::read_dir(&*directory).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
+        let mut left: Vec<_> =
+            std::fs::read_dir(&*directory).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
         left.sort();
         assert_eq!(left, ["2026-12-02-030000.db", "2026-12-03-030000.db", "before-the-move.db", "notes.txt"]);
     }
@@ -140,9 +145,24 @@ mod tests {
         db.write_now(|c| {
             for (name, legacy) in [("used.webp", false), ("unused.webp", false), ("old.webp", true)] {
                 std::fs::write(directory.join("public/uploads").join(name), "x").unwrap();
-                content::add_upload(c, &content::Upload { name: name.into(), mime: "image/webp".into(), legacy, created_at: now - 9 * DAY, ..Default::default() })?;
+                content::add_upload(
+                    c,
+                    &content::Upload {
+                        name: name.into(),
+                        mime: "image/webp".into(),
+                        legacy,
+                        created_at: now - 9 * DAY,
+                        ..Default::default()
+                    },
+                )?;
             }
-            posts::publish(c, "p", Kind::Article, Fields { title: "一".into(), body: "![](/uploads/used.webp)".into(), ..Fields::default() }, now)
+            posts::publish(
+                c,
+                "p",
+                Kind::Article,
+                Fields { title: "一".into(), body: "![](/uploads/used.webp)".into(), ..Fields::default() },
+                now,
+            )
         })
         .unwrap();
         let app = App::open(config, db).unwrap();

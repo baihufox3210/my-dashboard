@@ -1,7 +1,8 @@
 //! The page is the sky over Xinzhuang: four flat colour schemes, picked by the height of the sun.
 
-use crate::astro::sun_altitude;
-use crate::time::{MINUTE, taipei};
+use crate::astro::{illumination, moon_phase, sun_altitude};
+use crate::lunar::lunar_date;
+use crate::time::{MINUTE, clock_label, taipei};
 
 pub const LATITUDE: f64 = 25.04;
 pub const LONGITUDE: f64 = 121.45;
@@ -87,6 +88,14 @@ pub fn contrast(a: &str, b: &str) -> f64 {
 /// Bytes of a colour, for drawing with it on the server.
 pub fn rgb(hex: &str) -> [u8; 3] {
     channels(hex).map(|c| (c * 255.0).round() as u8)
+}
+
+/// What the sky over the owner's town looks like right now, in one sentence.
+pub fn tonight(now: i64) -> String {
+    let lunar = lunar_date(now);
+    let lit = (illumination(moon_phase(now)) * 100.0).round();
+    let festival = lunar.festival().map(|name| format!("今天是{name}，")).unwrap_or_default();
+    format!("新莊現在是{}，農曆{}，{festival}月亮亮了 {lit:.0}%。", clock_label(now), lunar.label())
 }
 
 #[cfg(test)]

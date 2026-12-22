@@ -9,9 +9,9 @@ use crate::http::visitor::describe_agent;
 use crate::library::{Entry, Hit};
 use baihu_core::astro::{illumination, moon_phase};
 use baihu_core::limits::{GUEST_MESSAGE, GUEST_NAME, MOODS, REACTIONS, mood_emoji};
-use baihu_core::lunar::lunar_date;
+use baihu_core::sky::tonight;
 use baihu_core::text::{shorten, squeeze, thousands};
-use baihu_core::time::{clock_label, date_label, full_date, relative, taipei, to_iso};
+use baihu_core::time::{date_label, full_date, relative, taipei, to_iso};
 use maud::{Html, html};
 use serde_json::json;
 
@@ -31,19 +31,18 @@ fn headline(introduction: &str) -> (String, String) {
     }
 }
 
-fn tonight(now: i64) -> String {
-    let lunar = lunar_date(now);
-    let lit = (illumination(moon_phase(now)) * 100.0).round();
-    let festival = lunar.festival().map(|name| format!("今天是{name}，")).unwrap_or_default();
-    format!("新莊現在是{}，農曆{}，{festival}月亮亮了 {lit:.0}%。", clock_label(now), lunar.label())
-}
-
 pub fn home(view: &View, messages: &[guestbook::Entry], messages_total: i64) -> Html {
     let library = &view.library;
     let site = &library.site;
     let (title, rest) = headline(&site.introduction);
     let phase = moon_phase(view.now);
-    let mut head = Head::new(view, "個人介紹、作品集與 Blog", &format!("{} 的個人網站：個人介紹、作品集與 Blog。{}", site.name, shorten(&squeeze(&site.introduction), 80)), "/", Section::Home);
+    let mut head = Head::new(
+        view,
+        "個人介紹、作品集與 Blog",
+        &format!("{} 的個人網站：個人介紹、作品集與 Blog。{}", site.name, shorten(&squeeze(&site.introduction), 80)),
+        "/",
+        Section::Home,
+    );
     head.preview.title = site.site_name.clone();
     head.structured = Some(json!({
         "@context": "https://schema.org",
@@ -53,39 +52,44 @@ pub fn home(view: &View, messages: &[guestbook::Entry], messages_total: i64) -> 
         "inLanguage": "zh-TW",
         "author": { "@type": "Person", "name": site.name, "sameAs": site.socials.iter().map(|s| &s.url).filter(|url| url.starts_with("http")).collect::<Vec<_>>() },
     }));
-    page(view, &head, html! {
-        section.hero.row {
-            div.rail {
-                img.moon src=(format!("/moon/{}.webp", crate::media::moon::step(phase))) width="960" height="960" alt=(format!("現在的月亮，亮了 {:.0}%", illumination(phase) * 100.0)) fetchpriority="high";
+    page(
+        view,
+        &head,
+        html! {
+            section.hero.row {
+                div.rail {
+                    img.moon src=(format!("/moon/{}.webp", crate::media::moon::step(phase))) width="960" height="960" alt=(format!("現在的月亮，亮了 {:.0}%", illumination(phase) * 100.0)) fetchpriority="high";
+                }
+                div {
+                    @if title.is_empty() { h1 { (site.name) } } @else { h1 { (title) } }
+                    @if !rest.is_empty() { p.lead { (rest) } }
+                    p.tonight data-tonight { (tonight(view.now)) }
+                    (player(view))
+                }
             }
-            div {
-                @if title.is_empty() { h1 { (site.name) } } @else { h1 { (title) } }
-                @if !rest.is_empty() { p.lead { (rest) } }
-                p.tonight data-tonight { (tonight(view.now)) }
-                (player(view))
+            @if !site.update_text.is_empty() {
+                section.row {
+                    h2.label { (site.update_title) }
+                    div.prose.now { (Raw(&library.update)) }
+                }
             }
-        }
-        @if !site.update_text.is_empty() {
+            (latest(view, Kind::Article, 4))
+            (latest(view, Kind::Project, 3))
             section.row {
-                h2.label { (site.update_title) }
-                div.prose.now { (Raw(&library.update)) }
+                h2.label { "留言" small { a href="/guestbook" { @if messages_total == 0 { "留下第一句話" } @else { "全部 " (thousands(messages_total)) " 則" } } } }
+                div {
+                    @if messages.is_empty() { p.empty { "還沒有人留言。" a href="/guestbook" { "來當第一個" } "吧。" } }
+                    @for entry in messages { (message(entry, view.now)) }
+                }
             }
-        }
-        (latest(view, Kind::Article, 4))
-        (latest(view, Kind::Project, 3))
-        section.row {
-            h2.label { "留言" small { a href="/guestbook" { @if messages_total == 0 { "留下第一句話" } @else { "全部 " (thousands(messages_total)) " 則" } } } }
-            div {
-                @if messages.is_empty() { p.empty { "還沒有人留言。" a href="/guestbook" { "來當第一個" } "吧。" } }
-                @for entry in messages { (message(entry, view.now)) }
-            }
-        }
-    })
+        },
+    )
 }
 
 /// The first track; the browser code turns the button into the player.
 fn player(view: &View) -> Html {
-    let tracks: Vec<_> = view.library.tracks.iter().map(|track| json!({ "title": track.title, "file": track.file, "seconds": track.seconds })).collect();
+    let tracks: Vec<_> =
+        view.library.tracks.iter().map(|track| json!({ "title": track.title, "file": track.file, "seconds": track.seconds })).collect();
     html! {
         @if let Some(track) = view.library.tracks.first() {
             p.listen data-tracks=(json!(tracks)) {
@@ -168,36 +172,40 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
         }
     }
     let link = |key: &str, value: &str| format!("{path}?{key}={}", encode(value));
-    page(view, &head, html! {
-        header.row.intro {
-            div.rail {}
-            div {
-                h1 { @match filter.tag { Some(tag) => { "#" (tag) } None => (filter.category.unwrap_or(kind.label())) } }
-                nav.filters aria-label="分類" {
-                    a href=(path) aria-current=[filtered.is_none().then_some("true")] { "全部 " (library.list(kind).len()) }
-                    @for (name, count) in library.categories(kind) {
-                        a href=(link("category", name)) aria-current=[(filter.category == Some(name)).then_some("true")] { (name) " " (count) }
+    page(
+        view,
+        &head,
+        html! {
+            header.row.intro {
+                div.rail {}
+                div {
+                    h1 { @match filter.tag { Some(tag) => { "#" (tag) } None => (filter.category.unwrap_or(kind.label())) } }
+                    nav.filters aria-label="分類" {
+                        a href=(path) aria-current=[filtered.is_none().then_some("true")] { "全部 " (library.list(kind).len()) }
+                        @for (name, count) in library.categories(kind) {
+                            a href=(link("category", name)) aria-current=[(filter.category == Some(name)).then_some("true")] { (name) " " (count) }
+                        }
                     }
-                }
-                @if !library.tags(kind).is_empty() {
-                    nav.filters.tags aria-label="標籤" {
-                        @for (name, _) in library.tags(kind).into_iter().take(24) {
-                            a href=(link("tag", name)) aria-current=[(filter.tag == Some(name)).then_some("true")] { "#" (name) }
+                    @if !library.tags(kind).is_empty() {
+                        nav.filters.tags aria-label="標籤" {
+                            @for (name, _) in library.tags(kind).into_iter().take(24) {
+                                a href=(link("tag", name)) aria-current=[(filter.tag == Some(name)).then_some("true")] { "#" (name) }
+                            }
                         }
                     }
                 }
             }
-        }
-        @if years.is_empty() {
-            section.row { div.rail {} p.empty { @if filtered.is_some() { "這裡還沒有東西。" a href=(path) { "看全部" (kind.label()) } } @else { "還沒有" (kind.label()) "，晚點再來看看。" } } }
-        }
-        @for (index, (year, entries)) in years.iter().enumerate() {
-            section.row {
-                h2.label { (year) }
-                div { @for (n, entry) in entries.iter().enumerate() { (post(view, entry, index + n > 0)) } }
+            @if years.is_empty() {
+                section.row { div.rail {} p.empty { @if filtered.is_some() { "這裡還沒有東西。" a href=(path) { "看全部" (kind.label()) } } @else { "還沒有" (kind.label()) "，晚點再來看看。" } } }
             }
-        }
-    })
+            @for (index, (year, entries)) in years.iter().enumerate() {
+                section.row {
+                    h2.label { (year) }
+                    div { @for (n, entry) in entries.iter().enumerate() { (post(view, entry, index + n > 0)) } }
+                }
+            }
+        },
+    )
 }
 
 /// Percent-encodes a value for a query.
@@ -218,7 +226,8 @@ fn describe(entry: &Entry) -> String {
     let f = &entry.post.fields;
     let date = taipei(entry.post.published_at);
     let tags = f.tags.iter().take(5).map(|tag| format!("#{tag}")).collect::<Vec<_>>().join(" ");
-    let parts = [f.category.clone(), format!("約 {} 分鐘閱讀", entry.stats.minutes), format!("{}/{}/{}", date.year, date.month, date.day), tags];
+    let parts =
+        [f.category.clone(), format!("約 {} 分鐘閱讀", entry.stats.minutes), format!("{}/{}/{}", date.year, date.month, date.day), tags];
     parts.into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ")
 }
 
@@ -267,56 +276,60 @@ pub fn reading(view: &View, entry: &Entry, reactions: &Reactions) -> Html {
     let place = list.iter().position(|other| other.post.id == post.id);
     let newer = place.and_then(|at| at.checked_sub(1)).and_then(|at| list.get(at));
     let older = place.and_then(|at| list.get(at + 1));
-    page(view, &head, html! {
-        article.reading data-post=(post.id) data-kind=(post.kind.key()) data-path=(path) {
-            @if let Some(cover) = library.cover(entry) { (framed(&cover, "cover wide", WIDE_SIZES, "", false)) }
-            header.row {
-                div.rail {
-                    (meta(view, entry))
-                    @if post.updated_at > post.published_at + baihu_core::time::DAY { p.meta { "更新於 " (date_label(post.updated_at, view.now)) } }
-                    @if view.admin { p.meta { a href=(format!("/admin/edit/{}", post.id)) { "編輯" } } }
+    page(
+        view,
+        &head,
+        html! {
+            article.reading data-post=(post.id) data-kind=(post.kind.key()) data-path=(path) {
+                @if let Some(cover) = library.cover(entry) { (framed(&cover, "cover wide", WIDE_SIZES, "", false)) }
+                header.row {
+                    div.rail {
+                        (meta(view, entry))
+                        @if post.updated_at > post.published_at + baihu_core::time::DAY { p.meta { "更新於 " (date_label(post.updated_at, view.now)) } }
+                        @if view.admin { p.meta { a href=(format!("/admin/edit/{}", post.id)) { "編輯" } } }
+                    }
+                    div {
+                        h1 { (f.title) }
+                        @if !article && !f.summary.is_empty() { p.lead { (f.summary) } }
+                        @if !f.link.is_empty() || !f.document.is_empty() {
+                            p.actions {
+                                @if !f.link.is_empty() { a.button href=(f.link) target="_blank" rel="noopener" { "開啟作品" } }
+                                @if !f.document.is_empty() { a.button href=(f.document) target="_blank" { "看文件" @if !f.document_name.is_empty() { "：" (f.document_name) } } }
+                            }
+                        }
+                    }
                 }
-                div {
-                    h1 { (f.title) }
-                    @if !article && !f.summary.is_empty() { p.lead { (f.summary) } }
-                    @if !f.link.is_empty() || !f.document.is_empty() {
-                        p.actions {
-                            @if !f.link.is_empty() { a.button href=(f.link) target="_blank" rel="noopener" { "開啟作品" } }
-                            @if !f.document.is_empty() { a.button href=(f.document) target="_blank" { "看文件" @if !f.document_name.is_empty() { "：" (f.document_name) } } }
+                div.row {
+                    aside.rail {
+                        div.progress hidden aria-hidden="true" { (moon_glyph(0)) }
+                        @if entry.headings.len() > 1 {
+                            details.toc open[!on_phone] {
+                                summary { "目錄" }
+                                ol { @for heading in &entry.headings { li data-level=(heading.level) { a href=(format!("#{}", heading.id)) { (heading.text) } } } }
+                            }
+                        }
+                    }
+                    div.prose { (Raw(&entry.html)) }
+                }
+                footer.row {
+                    div.rail {}
+                    div {
+                        (reaction_form(entry, reactions))
+                        p.share {
+                            button type="button" hidden data-share=(format!("/{}/{}", if article { "b" } else { "p" }, entry.short_id())) { "複製分享連結" }
+                            @for tag in &f.tags { a href=(format!("{}?tag={}", if article { "/blog" } else { "/projects" }, encode(tag))) { "#" (tag) } }
+                        }
+                        @if newer.is_some() || older.is_some() {
+                            nav.around aria-label=(format!("其他{}", post.kind.label())) {
+                                @if let Some(other) = older { a href=(other.path()) rel="prev" { small { "上一篇" } (other.post.fields.title) } }
+                                @if let Some(other) = newer { a href=(other.path()) rel="next" { small { "下一篇" } (other.post.fields.title) } }
+                            }
                         }
                     }
                 }
             }
-            div.row {
-                aside.rail {
-                    div.progress hidden aria-hidden="true" { (moon_glyph(0)) }
-                    @if entry.headings.len() > 1 {
-                        details.toc open[!on_phone] {
-                            summary { "目錄" }
-                            ol { @for heading in &entry.headings { li data-level=(heading.level) { a href=(format!("#{}", heading.id)) { (heading.text) } } } }
-                        }
-                    }
-                }
-                div.prose { (Raw(&entry.html)) }
-            }
-            footer.row {
-                div.rail {}
-                div {
-                    (reaction_form(entry, reactions))
-                    p.share {
-                        button type="button" hidden data-share=(format!("/{}/{}", if article { "b" } else { "p" }, entry.short_id())) { "複製分享連結" }
-                        @for tag in &f.tags { a href=(format!("{}?tag={}", if article { "/blog" } else { "/projects" }, encode(tag))) { "#" (tag) } }
-                    }
-                    @if newer.is_some() || older.is_some() {
-                        nav.around aria-label=(format!("其他{}", post.kind.label())) {
-                            @if let Some(other) = older { a href=(other.path()) rel="prev" { small { "上一篇" } (other.post.fields.title) } }
-                            @if let Some(other) = newer { a href=(other.path()) rel="next" { small { "下一篇" } (other.post.fields.title) } }
-                        }
-                    }
-                }
-            }
-        }
-    })
+        },
+    )
 }
 
 pub fn reaction_form(entry: &Entry, reactions: &Reactions) -> Html {
@@ -334,16 +347,20 @@ pub fn reaction_form(entry: &Entry, reactions: &Reactions) -> Html {
 pub fn friends(view: &View) -> Html {
     let head = Head::new(view, "Friends 友站", "喜歡的創作者與朋友的網站。", "/friends", Section::Friends);
     let list = &view.library.friends;
-    page(view, &head, html! {
-        header.row.intro { div.rail {} div { h1 { "朋友" } } }
-        section.row {
-            div.rail { @if !list.is_empty() { p.label { small { (list.len()) " 位" } } } }
-            div.friends {
-                @if list.is_empty() { p.empty { "還沒有朋友的網站，晚點再來看看。" } }
-                @for friend in list { (friend_card(view, friend)) }
+    page(
+        view,
+        &head,
+        html! {
+            header.row.intro { div.rail {} div { h1 { "朋友" } } }
+            section.row {
+                div.rail { @if !list.is_empty() { p.label { small { (list.len()) " 位" } } } }
+                div.friends {
+                    @if list.is_empty() { p.empty { "還沒有朋友的網站，晚點再來看看。" } }
+                    @for friend in list { (friend_card(view, friend)) }
+                }
             }
-        }
-    })
+        },
+    )
 }
 
 fn friend_card(view: &View, friend: &Friend) -> Html {
@@ -366,27 +383,32 @@ fn friend_card(view: &View, friend: &Friend) -> Html {
 pub fn about(view: &View) -> Html {
     let library = &view.library;
     let site = &library.site;
-    let description = if site.introduction.is_empty() { format!("關於 {}。", site.name) } else { shorten(&squeeze(&site.introduction), 120) };
+    let description =
+        if site.introduction.is_empty() { format!("關於 {}。", site.name) } else { shorten(&squeeze(&site.introduction), 120) };
     let mut head = Head::new(view, "個人介紹 About", &description, "/about", Section::About);
     head.preview.title = format!("關於 {}", site.name);
-    page(view, &head, html! {
-        header.row.intro.person {
-            div.rail {
-                @if let Some(picture) = library.avatar(&site.avatar, baihu_core::crop::CENTER, 380) {
-                    button.portrait type="button" data-messages=(json!(site.avatar_messages)) aria-label="點頭像看一句話" { (framed(&picture, "avatar", "(min-width: 800px) 30vw, 50vw", &format!("{} 的頭像", site.name), false)) }
+    page(
+        view,
+        &head,
+        html! {
+            header.row.intro.person {
+                div.rail {
+                    @if let Some(picture) = library.avatar(&site.avatar, baihu_core::crop::CENTER, 380) {
+                        button.portrait type="button" data-messages=(json!(site.avatar_messages)) aria-label="點頭像看一句話" { (framed(&picture, "avatar", "(min-width: 800px) 30vw, 50vw", &format!("{} 的頭像", site.name), false)) }
+                    }
+                }
+                div {
+                    h1 { (site.name) }
+                    @if !site.quote.is_empty() { p.lead { (site.quote) } }
+                    @if !site.introduction.is_empty() { p { (site.introduction) } }
+                    p.links { @for social in &site.socials { a href=(social.url) rel="me noopener" target="_blank" { (social.name) } } }
                 }
             }
-            div {
-                h1 { (site.name) }
-                @if !site.quote.is_empty() { p.lead { (site.quote) } }
-                @if !site.introduction.is_empty() { p { (site.introduction) } }
-                p.links { @for social in &site.socials { a href=(social.url) rel="me noopener" target="_blank" { (social.name) } } }
-            }
-        }
-        @if !library.biography.is_empty() { section.row { h2.label { "關於我" } div.prose { (Raw(&library.biography)) } } }
-        @if !library.experience.is_empty() { section.row { h2.label { "經歷" } div.prose { (Raw(&library.experience)) } } }
-        @if !site.tags.is_empty() { section.row { h2.label { "興趣" } p.words { @for tag in &site.tags { span { (tag) } } } } }
-    })
+            @if !library.biography.is_empty() { section.row { h2.label { "關於我" } div.prose { (Raw(&library.biography)) } } }
+            @if !library.experience.is_empty() { section.row { h2.label { "經歷" } div.prose { (Raw(&library.experience)) } } }
+            @if !site.tags.is_empty() { section.row { h2.label { "興趣" } p.words { @for tag in &site.tags { span { (tag) } } } } }
+        },
+    )
 }
 
 /// What a visitor typed when the server did not accept it.
@@ -405,38 +427,42 @@ pub fn guestbook(view: &View, entries: &[guestbook::Entry], total: i64, page_num
         head.canonical = None;
     }
     let mood = if typed.mood.is_empty() { MOODS[0].0 } else { &typed.mood };
-    page(view, &head, html! {
-        header.row.intro { div.rail {} div { h1 { "留言" } } }
-        section.row {
-            div.rail {
-                form.write method="post" action="/guestbook" data-guestbook {
-                    label { "名字" input name="name" required maxlength=(GUEST_NAME) value=(typed.name) autocomplete="nickname"; }
-                    fieldset.moods {
-                        legend { "心情" }
-                        @for (id, emoji, label) in MOODS {
-                            label title=(label) { input type="radio" name="mood" value=(id) checked[id == mood]; span aria-hidden="true" { (emoji) } span.quiet { (label) } }
+    page(
+        view,
+        &head,
+        html! {
+            header.row.intro { div.rail {} div { h1 { "留言" } } }
+            section.row {
+                div.rail {
+                    form.write method="post" action="/guestbook" data-guestbook {
+                        label { "名字" input name="name" required maxlength=(GUEST_NAME) value=(typed.name) autocomplete="nickname"; }
+                        fieldset.moods {
+                            legend { "心情" }
+                            @for (id, emoji, label) in MOODS {
+                                label title=(label) { input type="radio" name="mood" value=(id) checked[id == mood]; span aria-hidden="true" { (emoji) } span.quiet { (label) } }
+                            }
+                        }
+                        label { "想說的話" textarea name="message" required maxlength=(GUEST_MESSAGE) rows="5" { (typed.message) } }
+                        label.quiet aria-hidden="true" { "不要填這格" input name="website" tabindex="-1" autocomplete="off"; }
+                        p.problem role="alert" { (typed.problem) }
+                        p.sent role="status" { @if typed.sent { "謝謝你的留言！" } }
+                        button.button { "送出留言" }
+                    }
+                }
+                div data-entries {
+                    @if entries.is_empty() { p.empty { "還沒有人留言，來當第一個吧。" } }
+                    @for entry in entries { (message(entry, view.now)) }
+                    @if pages > 1 {
+                        nav.pages aria-label="分頁" {
+                            @if page_number > 1 { a rel="prev" href=(format!("/guestbook?page={}", page_number - 1)) { "比較新的" } }
+                            span { "第 " (page_number) " 頁，共 " (pages) " 頁，" (thousands(total)) " 則" }
+                            @if page_number < pages { a rel="next" href=(format!("/guestbook?page={}", page_number + 1)) { "比較舊的" } }
                         }
                     }
-                    label { "想說的話" textarea name="message" required maxlength=(GUEST_MESSAGE) rows="5" { (typed.message) } }
-                    label.quiet aria-hidden="true" { "不要填這格" input name="website" tabindex="-1" autocomplete="off"; }
-                    p.problem role="alert" { (typed.problem) }
-                    p.sent role="status" { @if typed.sent { "謝謝你的留言！" } }
-                    button.button { "送出留言" }
                 }
             }
-            div data-entries {
-                @if entries.is_empty() { p.empty { "還沒有人留言，來當第一個吧。" } }
-                @for entry in entries { (message(entry, view.now)) }
-                @if pages > 1 {
-                    nav.pages aria-label="分頁" {
-                        @if page_number > 1 { a rel="prev" href=(format!("/guestbook?page={}", page_number - 1)) { "比較新的" } }
-                        span { "第 " (page_number) " 頁，共 " (pages) " 頁，" (thousands(total)) " 則" }
-                        @if page_number < pages { a rel="next" href=(format!("/guestbook?page={}", page_number + 1)) { "比較舊的" } }
-                    }
-                }
-            }
-        }
-    })
+        },
+    )
 }
 
 pub fn message(entry: &guestbook::Entry, now: i64) -> Html {
@@ -452,25 +478,29 @@ pub fn message(entry: &guestbook::Entry, now: i64) -> Html {
 pub fn search(view: &View, query: &str, hits: &[Hit]) -> Html {
     let title = if query.is_empty() { "搜尋".to_owned() } else { format!("搜尋「{query}」") };
     let head = Head { canonical: None, ..Head::new(view, &title, "", "/search", Section::Search) };
-    page(view, &head, html! {
-        form.row.intro.search role="search" action="/search" {
-            div.rail {}
-            div { h1.quiet { "搜尋" } input type="search" name="q" value=(query) placeholder="搜尋文章和作品" aria-label="搜尋文章和作品" autocomplete="off" autofocus[query.is_empty()] enterkeyhint="search"; }
-        }
-        section.row {
-            div.rail { @if !query.is_empty() { p.label { small { "找到 " (hits.len()) " 筆" } } } }
-            div data-results {
-                @if !query.is_empty() && hits.is_empty() { p.empty { "沒有找到「" (query) "」。換個短一點的詞試試。" } }
-                @for hit in hits {
-                    article.post {
-                        h3 { a href=(hit.entry.path()) { (mark(&hit.entry.post.fields.title, query)) } }
-                        (meta(view, hit.entry))
-                        p.excerpt { (mark(&hit.snippet, query)) }
+    page(
+        view,
+        &head,
+        html! {
+            form.row.intro.search role="search" action="/search" {
+                div.rail {}
+                div { h1.quiet { "搜尋" } input type="search" name="q" value=(query) placeholder="搜尋文章和作品" aria-label="搜尋文章和作品" autocomplete="off" autofocus[query.is_empty()] enterkeyhint="search"; }
+            }
+            section.row {
+                div.rail data-found { @if !query.is_empty() { p.label { small { "找到 " (hits.len()) " 筆" } } } }
+                div data-results {
+                    @if !query.is_empty() && hits.is_empty() { p.empty { "沒有找到「" (query) "」。換個短一點的詞試試。" } }
+                    @for hit in hits {
+                        article.post {
+                            h3 { a href=(hit.entry.path()) { (mark(&hit.entry.post.fields.title, query)) } }
+                            (meta(view, hit.entry))
+                            p.excerpt { (mark(&hit.snippet, query)) }
+                        }
                     }
                 }
             }
-        }
-    })
+        },
+    )
 }
 
 /// Highlights the words of the query.
@@ -495,69 +525,81 @@ fn mark(text: &str, query: &str) -> Html {
 pub fn colophon(view: &View) -> Html {
     let head = Head::new(view, "關於這個網站", "這個網站怎麼做的、會記錄什麼，以及用到了誰的作品。", "/colophon", Section::Other);
     let days = view.app.config.visit_days;
-    page(view, &head, html! {
-        header.row.intro { div.rail {} div { h1 { "關於這個網站" } } }
-        section.row {
-            h2.label { "怎麼做的" }
-            div.prose {
-                p { "全部用 Rust 寫成一個程式：伺服器、資料庫存取、圖片處理，還有在你瀏覽器裡執行的 WebAssembly。沒有前端框架，關掉 JavaScript 也能看文章、搜尋和留言。" }
-                p { "背景是新莊現在的天色，由太陽的高度決定；月亮是照著今晚的月相算出來的。每篇文章日期旁邊的小月亮，是它發布那天的樣子。" }
-            }
-        }
-        section.row {
-            h2.label { "會記錄什麼" }
-            div.prose {
-                p { "瀏覽頁面時會記下時間、頁面、IP 位址、瀏覽器種類、大概的地區和從哪個網站來，用來看有多少人來、從哪裡來。單筆紀錄保留 " (days) " 天，之後只留下每日總數。不會交給別人，也沒有廣告或第三方追蹤。" }
-                p { "留言會存下你填的名字、內容和 IP 位址，IP 只有站長看得到。你選的天色存在一個 Cookie 裡，只有這個用途。想刪除留言，寫信或私訊我就好。" }
-            }
-        }
-        section.row {
-            h2.label { "用到的作品" }
-            div.prose {
-                ul {
-                    li { a href="https://github.com/MoonlitOwen/CactusSerif" { "仙人掌明體" } "，SIL Open Font License 1.1。標題用的字。" }
-                    li { "月面影像來自美國地質調查局 Astrogeology 與 Clementine 任務，公有領域。" }
-                    li { a href="https://db-ip.com" { "IP Geolocation by DB-IP" } "，CC BY 4.0。" }
-                    li { "台灣鄉鎮市區界線來自內政部，經 " a href="https://github.com/dkaoster/taiwan-atlas" { "taiwan-atlas" } " 整理，MIT。" }
-                    li { a href="https://xkcd.com/327/" { "Exploits of a Mom" } "，xkcd，CC BY-NC 2.5。" }
+    page(
+        view,
+        &head,
+        html! {
+            header.row.intro { div.rail {} div { h1 { "關於這個網站" } } }
+            section.row {
+                h2.label { "怎麼做的" }
+                div.prose {
+                    p { "全部用 Rust 寫成一個程式：伺服器、資料庫存取、圖片處理，還有在你瀏覽器裡執行的 WebAssembly。沒有前端框架，關掉 JavaScript 也能看文章、搜尋和留言。" }
+                    p { "背景是新莊現在的天色，由太陽的高度決定；月亮是照著今晚的月相算出來的。每篇文章日期旁邊的小月亮，是它發布那天的樣子。" }
                 }
             }
-        }
-    })
+            section.row {
+                h2.label { "會記錄什麼" }
+                div.prose {
+                    p { "瀏覽頁面時會記下時間、頁面、IP 位址、瀏覽器種類、大概的地區和從哪個網站來，用來看有多少人來、從哪裡來。單筆紀錄保留 " (days) " 天，之後只留下每日總數。不會交給別人，也沒有廣告或第三方追蹤。" }
+                    p { "留言會存下你填的名字、內容和 IP 位址，IP 只有站長看得到。你選的天色存在一個 Cookie 裡，只有這個用途。想刪除留言，寫信或私訊我就好。" }
+                }
+            }
+            section.row {
+                h2.label { "用到的作品" }
+                div.prose {
+                    ul {
+                        li { a href="https://github.com/MoonlitOwen/CactusSerif" { "仙人掌明體" } "，SIL Open Font License 1.1。標題用的字。" }
+                        li { "月面影像來自美國地質調查局 Astrogeology 與 Clementine 任務，公有領域。" }
+                        li { a href="https://db-ip.com" { "IP Geolocation by DB-IP" } "，CC BY 4.0。" }
+                        li { "台灣鄉鎮市區界線來自內政部，經 " a href="https://github.com/dkaoster/taiwan-atlas" { "taiwan-atlas" } " 整理，MIT。" }
+                        li { a href="https://xkcd.com/327/" { "Exploits of a Mom" } "，xkcd，CC BY-NC 2.5。" }
+                    }
+                }
+            }
+        },
+    )
 }
 
 pub fn problem(view: &View, status: u16, message: &str, suggestion: Option<(&str, &str)>) -> Html {
     let title = if status == 404 { "找不到這一頁" } else { "這裡出了點問題" };
     let head = Head::hidden(view, title, Section::Other);
-    page(view, &head, html! {
-        header.row.intro {
-            div.rail {}
-            div {
-                h1 { (title) }
-                @if status == 404 {
-                    p { "網址可能打錯了，或是文章已經拿掉了。" }
-                    @if let Some((path, label)) = suggestion { p { "你是不是要去 " a href=(path) { (label) } "？" } }
-                } @else { p { (message) } }
-                p.links { a href="/" { "回首頁" } a href="/search" { "搜尋" } }
+    page(
+        view,
+        &head,
+        html! {
+            header.row.intro {
+                div.rail {}
+                div {
+                    h1 { (title) }
+                    @if status == 404 {
+                        p { "網址可能打錯了，或是文章已經拿掉了。" }
+                        @if let Some((path, label)) = suggestion { p { "你是不是要去 " a href=(path) { (label) } "？" } }
+                    } @else { p { (message) } }
+                    p.links { a href="/" { "回首頁" } a href="/search" { "搜尋" } }
+                }
             }
-        }
-    })
+        },
+    )
 }
 
 /// For scanners that ask for WordPress and the like, and for the curious.
 pub fn trap(view: &View, path: &str) -> Html {
     let head = Head::hidden(view, "你在找什麼呢", Section::Other);
-    page(view, &head, html! {
-        header.row.intro data-unlock="honeypot" {
-            div.rail {}
-            div {
-                h1 { "你在找什麼呢？" }
-                p.lead { "這裡沒有 WordPress，沒有 phpMyAdmin，也沒有忘記刪掉的設定檔。整個網站是一個 Rust 程式。" }
-                p { "你剛剛敲的是 " code { (path) } "。這扇門後面只有一隻狐狸。" }
-                p.links { a href="/" { "回首頁" } a href="/login" { "或是試試登入頁" } }
+    page(
+        view,
+        &head,
+        html! {
+            header.row.intro data-unlock="honeypot" {
+                div.rail {}
+                div {
+                    h1 { "你在找什麼呢？" }
+                    p.lead { "這裡沒有 WordPress，沒有 phpMyAdmin，也沒有忘記刪掉的設定檔。整個網站是一個 Rust 程式。" }
+                    p { "你剛剛敲的是 " code { (path) } "。這扇門後面只有一隻狐狸。" }
+                    p.links { a href="/" { "回首頁" } a href="/login" { "或是試試登入頁" } }
+                }
             }
-        }
-    })
+        },
+    )
 }
 
 #[cfg(test)]
@@ -566,7 +608,10 @@ mod tests {
 
     #[test]
     fn headlines() {
-        assert_eq!(headline("喜歡動手做，也喜歡把有趣的想法變成作品。"), ("喜歡動手做，也喜歡把有趣的想法變成作品。".into(), String::new()));
+        assert_eq!(
+            headline("喜歡動手做，也喜歡把有趣的想法變成作品。"),
+            ("喜歡動手做，也喜歡把有趣的想法變成作品。".into(), String::new())
+        );
         let long = format!("嗨！我是 baihu。{}", "很長".repeat(30));
         assert_eq!(headline(&long).0, "嗨！");
         assert!(headline(&"很長".repeat(30)).0.is_empty());

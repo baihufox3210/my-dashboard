@@ -41,7 +41,12 @@ impl Db {
         )?;
         migrate(&mut writer)?;
         restrict(path)?;
-        Ok(Self(Arc::new(Inner { path: path.into(), writer: Mutex::new(writer), readers: Mutex::default(), permits: Semaphore::new(READERS) })))
+        Ok(Self(Arc::new(Inner {
+            path: path.into(),
+            writer: Mutex::new(writer),
+            readers: Mutex::default(),
+            permits: Semaphore::new(READERS),
+        })))
     }
 
     pub fn path(&self) -> &Path {
@@ -157,9 +162,12 @@ pub fn random_token() -> String {
 }
 
 pub fn record(connection: &Connection, action: &str, subject: &str, title: &str) -> rusqlite::Result<()> {
-    connection
-        .prepare_cached("INSERT INTO activity (at, action, subject, title) VALUES (?1, ?2, ?3, ?4)")?
-        .execute((crate::now(), action, subject, title))?;
+    connection.prepare_cached("INSERT INTO activity (at, action, subject, title) VALUES (?1, ?2, ?3, ?4)")?.execute((
+        crate::now(),
+        action,
+        subject,
+        title,
+    ))?;
     connection.execute("DELETE FROM activity WHERE id <= (SELECT MAX(id) - 500 FROM activity)", []).map(drop)
 }
 

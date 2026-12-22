@@ -306,10 +306,8 @@ fn next_link(text: &str) -> Option<(usize, usize, bool)> {
     let mut from = 0;
     loop {
         let rest = &text[from..];
-        let (at, bare) = ["https://", "http://", "www."]
-            .into_iter()
-            .filter_map(|prefix| rest.find(prefix).map(|at| (at, prefix == "www.")))
-            .min()?;
+        let (at, bare) =
+            ["https://", "http://", "www."].into_iter().filter_map(|prefix| rest.find(prefix).map(|at| (at, prefix == "www."))).min()?;
         let start = from + at;
         let link = &text[start..];
         let mut end = link.find(|c: char| c.is_whitespace() || c == '<' || c == '"' || is_cjk_punctuation(c)).unwrap_or(link.len());
@@ -361,7 +359,8 @@ impl Writer<'_> {
 
     fn open_link(&mut self, url: &str, title: &str) {
         let site = self.options.site;
-        let local = if site.is_empty() { None } else { url.strip_prefix(site).filter(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#'])) };
+        let local =
+            if site.is_empty() { None } else { url.strip_prefix(site).filter(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#'])) };
         let url = local.map_or(url, |rest| if rest.is_empty() { "/" } else { rest });
         self.push("<a href=\"");
         escape_into(&mut self.page.html, url);
@@ -419,7 +418,9 @@ impl Writer<'_> {
             }
             Node::Break => self.push("<br>"),
             Node::Rule => self.push("<hr>"),
-            Node::Check(done) => self.push(if *done { "<input type=\"checkbox\" disabled checked>" } else { "<input type=\"checkbox\" disabled>" }),
+            Node::Check(done) => {
+                self.push(if *done { "<input type=\"checkbox\" disabled checked>" } else { "<input type=\"checkbox\" disabled>" })
+            }
             Node::Note(label) => {
                 let known = self.notes.iter().position(|other| other == label);
                 let number = known.unwrap_or_else(|| {
@@ -439,7 +440,10 @@ impl Writer<'_> {
 
     fn element(&mut self, tag: &Tag, children: &[Node]) {
         match tag {
-            Tag::Paragraph if !children.is_empty() && children.iter().all(|node| matches!(node, Node::Element(Tag::Image { .. }, _) | Node::Break)) => {
+            Tag::Paragraph
+                if !children.is_empty()
+                    && children.iter().all(|node| matches!(node, Node::Element(Tag::Image { .. }, _) | Node::Break)) =>
+            {
                 for child in children {
                     if let Node::Element(Tag::Image { dest_url, .. }, inside) = child {
                         let mut alt = String::new();
@@ -502,7 +506,8 @@ impl Writer<'_> {
             Tag::Strong => self.wrapped("strong", children),
             Tag::Strikethrough => self.wrapped("del", children),
             Tag::Link { dest_url, title, link_type, .. } => {
-                let url = if matches!(link_type, pulldown_cmark::LinkType::Email) { format!("mailto:{dest_url}") } else { dest_url.to_string() };
+                let url =
+                    if matches!(link_type, pulldown_cmark::LinkType::Email) { format!("mailto:{dest_url}") } else { dest_url.to_string() };
                 if self.in_link || !safe_url(&url) {
                     self.blocks(children);
                     return;
@@ -641,7 +646,9 @@ mod tests {
     }
 
     fn spoiler(inside: &str) -> String {
-        format!("<span class=\"spoiler\" data-nosnippet role=\"button\" tabindex=\"0\" aria-expanded=\"false\" aria-label=\"顯示暴雷內容\"><span>{inside}</span></span>")
+        format!(
+            "<span class=\"spoiler\" data-nosnippet role=\"button\" tabindex=\"0\" aria-expanded=\"false\" aria-label=\"顯示暴雷內容\"><span>{inside}</span></span>"
+        )
     }
 
     #[test]
@@ -730,7 +737,10 @@ mod tests {
 
     #[test]
     fn lists_tasks_and_notes() {
-        assert_eq!(html("- [x] 好\n- [ ] 還沒"), "<ul class=\"tasks\"><li><input type=\"checkbox\" disabled checked>好</li><li><input type=\"checkbox\" disabled>還沒</li></ul>");
+        assert_eq!(
+            html("- [x] 好\n- [ ] 還沒"),
+            "<ul class=\"tasks\"><li><input type=\"checkbox\" disabled checked>好</li><li><input type=\"checkbox\" disabled>還沒</li></ul>"
+        );
         assert_eq!(html("3. a\n4. b"), "<ol start=\"3\"><li>a</li><li>b</li></ol>");
         let out = html("字[^a]\n\n[^a]: 註解");
         assert!(out.contains("<sup id=\"ref-1\">") && out.contains("<li id=\"note-1\"><p>註解 <a href=\"#ref-1\""), "{out}");

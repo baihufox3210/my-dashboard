@@ -14,9 +14,38 @@ pub static COMIC: &[u8] = include_bytes!("../assets/static/xkcd-327-bobby-tables
 pub static GOOGLE: &[u8] = include_bytes!("../assets/static/google9c172585145d0cb6.html");
 pub static ROBOTS: &str = include_str!("../assets/static/robots.txt");
 
-/// Addresses of the scripts every page loads.
-pub fn scripts() -> &'static [&'static str] {
-    &[]
+/// A part of the site that runs in the browser: the script that starts it and the WebAssembly
+/// it consists of, both brotli-compressed and named after their contents.
+pub struct App {
+    pub name: &'static str,
+    files: [(&'static str, &'static [u8]); 2],
+}
+
+include!(concat!(env!("OUT_DIR"), "/apps.rs"));
+
+impl App {
+    pub fn script(&self) -> String {
+        format!("/app/{}", self.files[0].0)
+    }
+
+    pub fn wasm(&self) -> String {
+        format!("/app/{}", self.files[1].0)
+    }
+}
+
+pub fn app(name: &str) -> Option<&'static App> {
+    APPS.iter().find(|app| app.name == name)
+}
+
+/// A file of an app. A page that was opened before an update asks for one that no longer
+/// exists; it gets the current one instead.
+pub fn app_file(name: &str) -> Option<(&'static [u8], &'static str)> {
+    let app = app(name.split('-').next()?)?;
+    match name.rsplit_once('.')?.1 {
+        "js" => Some((app.files[0].1, "text/javascript; charset=utf-8")),
+        "wasm" => Some((app.files[1].1, "application/wasm")),
+        _ => None,
+    }
 }
 
 pub fn unpack(packed: &[u8]) -> Vec<u8> {
