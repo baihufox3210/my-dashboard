@@ -479,7 +479,7 @@ pub fn guestbook(
                         form method="post" action="/guestbook/github/out" { button.guest-out { "登出" } }
                     } @else {
                         p { "沒有登入的話，留言會顯示為「" (guestbook::ANONYMOUS) "」。" }
-                        @if view.app.config.github.is_some() { a.button.quietly href="/guestbook/github" { "用 GitHub 登入" } }
+                        @if view.app.config.github.is_some() { a.button.quietly href="/guestbook/github" data-plain { "用 GitHub 登入" } }
                     }
                 }
                 form.write method="post" action="/guestbook" data-guestbook {
