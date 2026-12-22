@@ -20,7 +20,7 @@ pub fn guestbook(view: &View, entries: &[Entry], total: i64, unanswered: i64, pa
             section {
                 @for entry in entries {
                     article.item.answerable id=(format!("m-{}", entry.id)) {
-                        p.meta { b { (entry.name) } " " (mood_emoji(&entry.mood)) " " (ago(entry.created_at, view.now)) @if !entry.ip.is_empty() { "，" (log_link(&entry.ip)) } }
+                        p.meta { b { (entry.name) } @if !entry.github.is_empty() { "（GitHub：" (entry.github) "）" } " " (mood_emoji(&entry.mood)) " " (ago(entry.created_at, view.now)) @if !entry.ip.is_empty() { "，" (log_link(&entry.ip)) } }
                         p.said-text { (entry.message) }
                         form method="post" action=(format!("/admin/guestbook/{}?page={page}", entry.id)) {
                             label.quiet for=(format!("r-{}", entry.id)) { "回覆" (entry.name) }

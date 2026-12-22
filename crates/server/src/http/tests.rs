@@ -143,7 +143,7 @@ async fn articles_and_their_short_links() {
 async fn text_from_people_is_escaped() {
     let site = site();
     let id = site.publish(Kind::Article, fields("<script>alert(1)</script>", "<img src=x onerror=alert(1)>")).await;
-    site.post("/guestbook", "name=%3Cb%3EA%3C/b%3E&message=%3Cscript%3Ealert(2)%3C/script%3E&mood=").await;
+    site.post("/guestbook", "message=%3Cscript%3Ealert(2)%3C/script%3E&mood=").await;
     for path in ["/", "/blog", "/guestbook", "/search?q=%3Cscript%3E", &format!("/blog/post/{id}"), "/feed.xml"] {
         let page = site.get(path).await.text();
         assert!(!page.contains("<script>alert") && !page.contains("<img src=x") && !page.contains("<b>A"), "{path}");
@@ -160,7 +160,9 @@ async fn messages() {
         )
         .await;
     assert_eq!((sent.status, sent.header("location")), (303, "/guestbook?sent=1"));
-    assert!(site.get("/guestbook").await.text().contains("你的文章很有用"));
+    let page = site.get("/guestbook").await.text();
+    assert!(page.contains("你的文章很有用") && page.contains("<b>匿名</b>"), "without signing in a message is anonymous");
+    assert!(!page.contains("小宇") && !page.contains("name=\"name\""), "and nobody types a name");
     let twice = site
         .post("/guestbook", "name=a&message=%E5%97%A8%EF%BC%8C%E4%BD%A0%E7%9A%84%E6%96%87%E7%AB%A0%E5%BE%88%E6%9C%89%E7%94%A8&mood=")
         .await;
@@ -171,6 +173,50 @@ async fn messages() {
     let program = site.post("/guestbook", "name=a&message=buy+this+now&mood=&website=http://spam.example").await;
     assert_eq!(program.status, 303, "programs are not told that they were noticed");
     assert!(!site.get("/guestbook").await.text().contains("buy this now"));
+}
+
+#[tokio::test]
+async fn guests_sign_in_with_github() {
+    use crate::db::guestbook::{Guest, add_guest};
+    let site = site_with(&[("GITHUB_CLIENT_ID", "the-id"), ("GITHUB_CLIENT_SECRET", "the-secret")]);
+    assert!(site.get("/guestbook").await.text().contains("href=\"/guestbook/github\""));
+
+    let leave = site.get("/guestbook/github").await;
+    let to = leave.header("location");
+    assert!(to.starts_with(
+        "https://github.com/login/oauth/authorize?client_id=the-id&redirect_uri=http%3A%2F%2Flocalhost%2Fguestbook%2Fgithub%2Fback&state="
+    ));
+    assert!(!to.contains("the-secret"));
+    let state = to.rsplit("state=").next().unwrap();
+    assert!(leave.header("set-cookie").starts_with(&format!("github_state={state}; Path=/guestbook/github; HttpOnly")));
+
+    let forged = site.get_as("/guestbook/github/back?code=c&state=forged", &format!("github_state={state}")).await;
+    assert_eq!(forged.status, 400, "the state has to be the one this browser left with");
+    assert_eq!(site.get_as("/guestbook/github/back?code=c", "").await.status, 400);
+    let declined = site.get("/guestbook/github/back?error=access_denied").await;
+    assert_eq!((declined.status, declined.header("location")), (303, "/guestbook"));
+
+    let token = "a".repeat(64);
+    let cookie = format!("guest_session={token}");
+    let guest = Guest { login: "octocat".into(), name: "<b>Octo</b>".into() };
+    let hashed = super::visitor::hash_token(&token);
+    site.app.db.write_now(move |c| add_guest(c, &hashed, 1, &guest, 0, crate::now() + 60_000)).unwrap();
+    let page = site.get_as("/guestbook", &cookie).await.text();
+    assert!(page.contains("action=\"/guestbook/github/out\"") && !page.contains("<b>Octo"));
+    site.post_as("/guestbook", "name=someone&message=%E5%97%A8%EF%BC%8C%E7%B6%B2%E7%AB%99%E5%BE%88%E6%BC%82%E4%BA%AE&mood=", &cookie).await;
+    let page = site.get("/guestbook").await.text();
+    assert!(page.contains("href=\"https://github.com/octocat\"") && page.contains("&lt;b&gt;Octo&lt;/b&gt;"));
+    assert!(!page.contains("someone") && !page.contains("<b>匿名</b>"), "the name comes from GitHub");
+
+    let out = site.post_as("/guestbook/github/out", "", &cookie).await;
+    assert!(out.header("set-cookie").starts_with("guest_session=; Path=/;"));
+    assert!(site.get_as("/guestbook", &cookie).await.text().contains("用 GitHub 登入"), "the session is gone");
+
+    let without = crate::testing::site();
+    assert!(!without.get("/guestbook").await.text().contains("/guestbook/github"));
+    assert_eq!(without.get("/guestbook/github").await.status, 404);
+    let ignored = without.get_as("/guestbook", &cookie).await.text();
+    assert!(!ignored.contains("/guestbook/github/out"));
 }
 
 #[tokio::test]

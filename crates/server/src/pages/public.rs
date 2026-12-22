@@ -9,7 +9,7 @@ use crate::db::visits::Reactions;
 use crate::http::visitor::describe_agent;
 use crate::library::{Entry, Hit};
 use baihu_core::astro::{illumination, moon_phase, moon_picture};
-use baihu_core::limits::{GUEST_MESSAGE, GUEST_NAME, MOODS, REACTIONS, mood_emoji};
+use baihu_core::limits::{GUEST_MESSAGE, MOODS, REACTIONS, mood_emoji};
 use baihu_core::sky::{moon_day, tonight};
 use baihu_core::text::{shorten, squeeze, thousands};
 use baihu_core::time::{DAY, date_label, duration, full_date, relative, taipei, to_iso};
@@ -447,14 +447,21 @@ pub fn about(view: &View) -> Html {
 /// What a visitor typed when the server did not accept it.
 #[derive(Default)]
 pub struct Typed {
-    pub name: String,
     pub message: String,
     pub mood: String,
     pub problem: String,
     pub sent: bool,
 }
 
-pub fn guestbook(view: &View, entries: &[guestbook::Entry], total: i64, page_number: i64, pages: i64, typed: &Typed) -> Html {
+pub fn guestbook(
+    view: &View,
+    entries: &[guestbook::Entry],
+    total: i64,
+    page_number: i64,
+    pages: i64,
+    guest: Option<&guestbook::Guest>,
+    typed: &Typed,
+) -> Html {
     let mut head = Head::new(view, "留言", &format!("留一句話給 {}。", view.library.site.name), "/guestbook", Section::Guestbook);
     if page_number > 1 {
         head.canonical = None;
@@ -466,8 +473,16 @@ pub fn guestbook(view: &View, entries: &[guestbook::Entry], total: i64, page_num
         html! {
             aside.side {
                 h1 { "留言" }
+                div.guest-who {
+                    @if let Some(guest) = guest {
+                        p { "以 " a href=(github_profile(&guest.login)) rel="noopener" { b { (guest.name) } } " 的身分留言" }
+                        form method="post" action="/guestbook/github/out" { button.guest-out { "登出" } }
+                    } @else {
+                        p { "沒有登入的話，留言會顯示為「" (guestbook::ANONYMOUS) "」。" }
+                        @if view.app.config.github.is_some() { a.button.quietly href="/guestbook/github" { "用 GitHub 登入" } }
+                    }
+                }
                 form.write method="post" action="/guestbook" data-guestbook {
-                    label { "名字" input name="name" required maxlength=(GUEST_NAME) value=(typed.name) autocomplete="nickname"; }
                     fieldset.moods {
                         legend { "心情" }
                         @for (id, emoji, label) in MOODS {
@@ -498,10 +513,16 @@ pub fn guestbook(view: &View, entries: &[guestbook::Entry], total: i64, page_num
     )
 }
 
+fn github_profile(login: &str) -> String {
+    format!("https://github.com/{}", encode(login))
+}
+
 pub fn message(entry: &guestbook::Entry, now: i64) -> Html {
     html! {
         article.message id=(format!("m-{}", entry.id)) {
-            p.meta { b { (entry.name) } " " span.message-mood { (mood_emoji(&entry.mood)) } " " time datetime=(to_iso(entry.created_at)) title=(full_date(entry.created_at)) { (relative(entry.created_at, now)) } }
+            p.meta {
+                @if entry.github.is_empty() { b { (entry.name) } } @else { a href=(github_profile(&entry.github)) rel="nofollow ugc noopener" { b { (entry.name) } } }
+                " " span.message-mood { (mood_emoji(&entry.mood)) } " " time datetime=(to_iso(entry.created_at)) title=(full_date(entry.created_at)) { (relative(entry.created_at, now)) } }
             p { (entry.message) }
             @if !entry.reply.is_empty() { blockquote { p { (entry.reply) } } }
         }

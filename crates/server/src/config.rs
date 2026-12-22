@@ -16,9 +16,18 @@ pub struct Config {
     pub started: i64,
     pub username: String,
     pub password: String,
+    /// For signing in with GitHub on the guestbook. Without it every message is anonymous.
+    pub github: Option<GitHub>,
     pub trusted: Vec<Network>,
     /// How long single visits, with their IP addresses, are kept.
     pub visit_days: i64,
+}
+
+/// An OAuth app on GitHub: https://github.com/settings/developers
+#[derive(Clone, Debug)]
+pub struct GitHub {
+    pub client_id: String,
+    pub client_secret: String,
 }
 
 /// An address or a CIDR range.
@@ -105,6 +114,9 @@ impl Config {
             started: value("SITE_START_DATE").and_then(|date| parse_iso(&date)).unwrap_or_else(crate::now),
             username: value("ADMIN_USERNAME").unwrap_or_default(),
             password: value("ADMIN_PASSWORD").unwrap_or_default(),
+            github: value("GITHUB_CLIENT_ID")
+                .zip(value("GITHUB_CLIENT_SECRET"))
+                .map(|(client_id, client_secret)| GitHub { client_id, client_secret }),
             trusted,
             visit_days: value("ANALYTICS_EVENT_RETENTION_DAYS").and_then(|days| days.parse().ok()).unwrap_or(90).clamp(1, 365),
         })
@@ -177,6 +189,7 @@ mod tests {
         assert!(config.trusts("172.17.0.2".parse().unwrap()) && config.trusts("127.0.0.1".parse().unwrap()));
         assert!(!config.trusts("172.17.0.9".parse().unwrap()));
         assert!(config.check_admin().is_err());
+        assert!(config.github.is_none());
     }
 
     #[test]

@@ -12,6 +12,8 @@ use sha2::{Digest, Sha256};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 pub const SESSION_COOKIE: &str = "admin_session";
+/// Visitors signed in with GitHub, kept apart from the owner's session.
+pub const GUEST_COOKIE: &str = "guest_session";
 pub const SKY_COOKIE: &str = "sky";
 
 #[derive(Clone, Debug)]
@@ -23,6 +25,8 @@ pub struct Visitor {
     pub sky: Option<Sky>,
     /// Hash of the session cookie. Whether it is a valid session is up to the database.
     pub token: Option<String>,
+    /// Hash of the cookie of a visitor signed in with GitHub.
+    pub guest: Option<String>,
     pub agent: String,
     pub hints: Hints,
     /// Path and query, to come back to after signing in.
@@ -41,7 +45,7 @@ fn utf8(headers: &HeaderMap, name: &str) -> Option<String> {
     std::str::from_utf8(bytes).ok().map(|value| value.trim().to_owned()).filter(|value| !value.is_empty())
 }
 
-fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+pub fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers
         .get_all(header::COOKIE)
         .iter()
@@ -106,6 +110,7 @@ impl Visitor {
             base,
             sky: cookie(headers, SKY_COOKIE).and_then(Sky::from_key),
             token: cookie(headers, SESSION_COOKIE).filter(|token| token.len() == 64).map(hash_token),
+            guest: cookie(headers, GUEST_COOKIE).filter(|token| token.len() == 64).map(hash_token),
             agent: text(headers, "user-agent").unwrap_or_default().chars().take(400).collect(),
             hints,
             address: request.uri().path_and_query().map_or_else(|| "/".into(), ToString::to_string),

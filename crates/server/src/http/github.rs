@@ -1,0 +1,154 @@
+//! Signing in with GitHub on the guestbook, so a message carries the name of whoever wrote it.
+//! Visitors who do not sign in can still write, and their messages are anonymous.
+
+use super::visitor::{GUEST_COOKIE, Visitor, cookie, hash_token};
+use crate::app::App;
+use crate::config::GitHub;
+use crate::db::guestbook::{self, Guest};
+use crate::db::random_token;
+use crate::error::{Error, Result};
+use crate::pages::public::encode;
+use axum::extract::{Query, State};
+use axum::http::{HeaderMap, header};
+use axum::response::{AppendHeaders, IntoResponse, Redirect, Response};
+use baihu_core::limits::GUEST_NAME;
+use baihu_core::text;
+use baihu_core::time::DAY;
+use serde::Deserialize;
+use serde_json::Value;
+use std::sync::Arc;
+use std::time::Duration;
+
+const LASTS: i64 = 30 * DAY;
+/// Proves that the visitor coming back from GitHub is the one who left from here.
+const STATE_COOKIE: &str = "github_state";
+const STATE_PATH: &str = "/guestbook/github";
+
+fn set_cookie(visitor: &Visitor, name: &str, value: &str, path: &str, seconds: i64) -> (header::HeaderName, String) {
+    let secure = if visitor.secure() { "; Secure" } else { "" };
+    (header::SET_COOKIE, format!("{name}={value}; Path={path}; HttpOnly; SameSite=Lax; Max-Age={seconds}{secure}"))
+}
+
+fn back_address(visitor: &Visitor) -> String {
+    format!("{}/guestbook/github/back", visitor.base)
+}
+
+fn configured(app: &App) -> Result<GitHub> {
+    app.config.github.clone().ok_or_else(Error::not_found)
+}
+
+/// Who is signed in with GitHub, if anyone.
+pub async fn guest(app: &App, visitor: &Visitor) -> Result<Option<Guest>> {
+    let Some(token) = visitor.guest.clone() else { return Ok(None) };
+    if app.config.github.is_none() {
+        return Ok(None);
+    }
+    app.db.read(move |c| guestbook::guest(c, &token, crate::now())).await
+}
+
+pub async fn start(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Response> {
+    let github = configured(&app)?;
+    let state = random_token();
+    let to = format!(
+        "https://github.com/login/oauth/authorize?client_id={}&redirect_uri={}&state={state}",
+        encode(&github.client_id),
+        encode(&back_address(&visitor)),
+    );
+    Ok((AppendHeaders([set_cookie(&visitor, STATE_COOKIE, &state, STATE_PATH, 600)]), Redirect::to(&to)).into_response())
+}
+
+#[derive(Deserialize)]
+pub struct Back {
+    code: Option<String>,
+    state: Option<String>,
+}
+
+pub async fn back(State(app): State<Arc<App>>, visitor: Visitor, headers: HeaderMap, Query(back): Query<Back>) -> Result<Response> {
+    let github = configured(&app)?;
+    let forget_state = set_cookie(&visitor, STATE_COOKIE, "", STATE_PATH, 0);
+    // Turned down on GitHub, or came here some other way.
+    let Some(code) = back.code.filter(|code| !code.is_empty()) else {
+        return Ok((AppendHeaders([forget_state]), Redirect::to("/guestbook")).into_response());
+    };
+    let expected = cookie(&headers, STATE_COOKIE).unwrap_or_default();
+    if expected.is_empty() || back.state.as_deref() != Some(expected) {
+        return Err(Error::invalid("登入的連結過期了，請再按一次「用 GitHub 登入」。"));
+    }
+    let address = back_address(&visitor);
+    let (id, guest) =
+        tokio::task::spawn_blocking(move || ask_github(&github, &code, &address)).await.map_err(Error::internal)?.map_err(|problem| {
+            tracing::warn!(problem, "GitHub sign-in failed");
+            Error::new(axum::http::StatusCode::BAD_GATEWAY, "GitHub 沒有回應，請稍後再試一次。")
+        })?;
+    let token = random_token();
+    let (hashed, now, login) = (hash_token(&token), crate::now(), guest.login.clone());
+    app.db.write(move |c| guestbook::add_guest(c, &hashed, id, &guest, now, now + LASTS)).await?;
+    tracing::info!(login, ip = %visitor.ip, "guest signed in with GitHub");
+    let session = set_cookie(&visitor, GUEST_COOKIE, &token, "/", LASTS / 1000);
+    Ok((AppendHeaders([forget_state, session]), Redirect::to("/guestbook")).into_response())
+}
+
+pub async fn sign_out(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Response> {
+    if let Some(token) = visitor.guest.clone() {
+        app.db.write(move |c| guestbook::end_guest(c, &token)).await?;
+    }
+    Ok((AppendHeaders([set_cookie(&visitor, GUEST_COOKIE, "", "/", 0)]), Redirect::to("/guestbook")).into_response())
+}
+
+/// Trades the code GitHub gave the visitor for their account. Only public details are asked for.
+// ring is deprecated only for lacking post-quantum key exchange. aws-lc-rs, which has it, needs a C
+// toolchain for the musl build, which is too much for one short call to GitHub.
+#[allow(deprecated)]
+fn ask_github(github: &GitHub, code: &str, back: &str) -> std::result::Result<(i64, Guest), String> {
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::Rustls)
+        .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        .build();
+    let agent = ureq::Agent::config_builder().tls_config(tls).timeout_global(Some(Duration::from_secs(10))).build().new_agent();
+    let answer: Value = agent
+        .post("https://github.com/login/oauth/access_token")
+        .header("Accept", "application/json")
+        .send_form([
+            ("client_id", github.client_id.as_str()),
+            ("client_secret", github.client_secret.as_str()),
+            ("code", code),
+            ("redirect_uri", back),
+        ])
+        .and_then(|mut response| response.body_mut().read_json())
+        .map_err(|error| error.to_string())?;
+    let access = answer["access_token"].as_str().ok_or_else(|| format!("no access token: {}", answer["error"]))?;
+    let user: Value = agent
+        .get("https://api.github.com/user")
+        .header("Accept", "application/vnd.github+json")
+        .header("Authorization", &format!("Bearer {access}"))
+        .header("User-Agent", "baihu-guestbook")
+        .call()
+        .and_then(|mut response| response.body_mut().read_json())
+        .map_err(|error| error.to_string())?;
+    account(&user).ok_or_else(|| "GitHub did not say who it is".into())
+}
+
+/// The account in GitHub's answer, with a name short enough for the guestbook.
+fn account(user: &Value) -> Option<(i64, Guest)> {
+    let id = user["id"].as_i64()?;
+    let login = user["login"].as_str().filter(|login| !login.is_empty() && login.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))?;
+    let name = user["name"].as_str().map(text::squeeze).filter(|name| !name.chars().any(char::is_control) && !name.is_empty());
+    let name = name.unwrap_or_else(|| login.to_owned()).chars().take(GUEST_NAME).collect();
+    Some((id, Guest { login: login.to_owned(), name }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn reads_accounts() {
+        let (id, guest) = account(&json!({ "id": 1, "login": "octocat", "name": "  The   Octocat " })).unwrap();
+        assert_eq!((id, guest.login.as_str(), guest.name.as_str()), (1, "octocat", "The Octocat"));
+        assert_eq!(account(&json!({ "id": 2, "login": "a-b", "name": null })).unwrap().1.name, "a-b");
+        assert_eq!(account(&json!({ "id": 3, "login": "x", "name": "字".repeat(40) })).unwrap().1.name.chars().count(), GUEST_NAME);
+        assert!(account(&json!({ "id": 4, "login": "../evil" })).is_none());
+        assert!(account(&json!({ "login": "octocat" })).is_none());
+    }
+}

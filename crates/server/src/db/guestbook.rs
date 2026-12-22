@@ -1,4 +1,4 @@
-//! Messages from visitors and the replies to them.
+//! Messages from visitors, the replies to them, and the visitors who signed in with GitHub.
 
 use super::record;
 use crate::error::{Error, Result};
@@ -15,6 +15,18 @@ pub struct Entry {
     pub reply: String,
     pub replied_at: Option<i64>,
     pub created_at: i64,
+    /// The GitHub account of whoever wrote it, or empty for an anonymous message.
+    pub github: String,
+}
+
+/// The name on messages from visitors who did not sign in.
+pub const ANONYMOUS: &str = "匿名";
+
+/// A visitor signed in with GitHub.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Guest {
+    pub login: String,
+    pub name: String,
 }
 
 /// What a visitor typed, checked but not saved yet.
@@ -57,10 +69,11 @@ fn read(row: &Row) -> rusqlite::Result<Entry> {
         reply: row.get(5)?,
         replied_at: row.get(6)?,
         created_at: row.get(7)?,
+        github: row.get(8)?,
     })
 }
 
-const COLUMNS: &str = "id, name, message, mood, ip, reply, replied_at, created_at";
+const COLUMNS: &str = "id, name, message, mood, ip, reply, replied_at, created_at, github";
 
 pub fn page(connection: &Connection, offset: i64, limit: i64) -> rusqlite::Result<Vec<Entry>> {
     connection
@@ -79,8 +92,18 @@ pub fn unanswered(connection: &Connection) -> rusqlite::Result<i64> {
 
 pub fn insert(connection: &Connection, entry: &Entry) -> rusqlite::Result<()> {
     connection
-        .prepare_cached(&format!("INSERT INTO guestbook ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"))?
-        .execute((&entry.id, &entry.name, &entry.message, &entry.mood, &entry.ip, &entry.reply, entry.replied_at, entry.created_at))
+        .prepare_cached(&format!("INSERT INTO guestbook ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"))?
+        .execute((
+            &entry.id,
+            &entry.name,
+            &entry.message,
+            &entry.mood,
+            &entry.ip,
+            &entry.reply,
+            entry.replied_at,
+            entry.created_at,
+            &entry.github,
+        ))
         .map(drop)
 }
 
@@ -109,6 +132,27 @@ pub fn delete(connection: &Connection, id: &str) -> rusqlite::Result<bool> {
     connection.execute("DELETE FROM guestbook WHERE id = ?1", [id])?;
     record(connection, "deleted", "guestbook", &name)?;
     Ok(true)
+}
+
+/// `token` is the hash of what the browser holds.
+pub fn add_guest(connection: &Connection, token: &str, github_id: i64, guest: &Guest, now: i64, until: i64) -> rusqlite::Result<()> {
+    connection
+        .execute(
+            "INSERT INTO guest_sessions (token, github_id, login, name, created_at, expires_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            (token, github_id, &guest.login, &guest.name, now, until),
+        )
+        .map(drop)
+}
+
+pub fn guest(connection: &Connection, token: &str, now: i64) -> rusqlite::Result<Option<Guest>> {
+    connection
+        .prepare_cached("SELECT login, name FROM guest_sessions WHERE token = ?1 AND expires_at > ?2")?
+        .query_row((token, now), |row| Ok(Guest { login: row.get(0)?, name: row.get(1)? }))
+        .optional()
+}
+
+pub fn end_guest(connection: &Connection, token: &str) -> rusqlite::Result<()> {
+    connection.execute("DELETE FROM guest_sessions WHERE token = ?1", [token]).map(drop)
 }
 
 #[cfg(test)]
@@ -145,6 +189,7 @@ mod tests {
                     reply: String::new(),
                     replied_at: None,
                     created_at: n,
+                    github: String::new(),
                 };
                 insert(c, &entry)?;
             }
@@ -153,6 +198,22 @@ mod tests {
             assert_eq!((count(c)?, unanswered(c)?), (5, 4));
             assert!(repeated(c, "1.1.1.1", "4", 4)? && !repeated(c, "1.1.1.1", "4", 5)?);
             assert!(delete(c, "3")? && !delete(c, "3")?);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn remembers_guests_until_they_leave() {
+        let db = crate::testing::database();
+        db.write_now(|c| {
+            let guest = Guest { login: "octocat".into(), name: "The Octocat".into() };
+            add_guest(c, "t", 583_231, &guest, 0, 10)?;
+            assert_eq!(super::guest(c, "t", 5)?, Some(guest));
+            assert_eq!(super::guest(c, "t", 10)?, None, "expired");
+            assert_eq!(super::guest(c, "x", 5)?, None);
+            end_guest(c, "t")?;
+            assert_eq!(super::guest(c, "t", 5)?, None);
             Ok(())
         })
         .unwrap();

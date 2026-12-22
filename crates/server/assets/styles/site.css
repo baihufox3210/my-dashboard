@@ -449,6 +449,11 @@ pre .c{color:var(--soft);font-style:italic}
 .problem:empty,.sent:empty{display:none}
 .problem{border-left:2px solid var(--ink);padding-left:14px}
 .write>.button{justify-self:start}
+.guest-who{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:clamp(8px,1.7vh,14px);color:var(--soft);font-size:15px;line-height:1.7}
+.guest-who p{margin:0}
+.guest-who a{color:inherit}
+.guest-who b{color:var(--ink)}
+.guest-out{padding:0;border:0;background:none;color:var(--soft);font:inherit;text-decoration:underline;cursor:pointer}
 .messages{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:clamp(28px,3vw,42px) var(--edge);align-items:start}
 .message>p:not(.meta){white-space:pre-line}
 .message .meta b{font-size:17px}

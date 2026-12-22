@@ -6,7 +6,7 @@ use baihu_core::text::thousands;
 use baihu_dom::wasm_bindgen::JsCast;
 use baihu_dom::web_sys::{Element, HtmlFormElement, InputEvent, MouseEvent, SubmitEvent};
 use baihu_dom::{
-    Ext, Store, Timer, after, announce, document, find, from_html, make, member, now, on, parse, pick, say, spawn, submit, window, within,
+    Ext, Timer, after, announce, document, find, from_html, make, member, now, on, parse, pick, say, spawn, submit, window, within,
 };
 use std::cell::{Cell, RefCell};
 
@@ -44,15 +44,6 @@ pub fn start() {
         }
     })
     .forever();
-}
-
-pub fn opened() {
-    if let Some(name) = find("[data-guestbook] [name=name]")
-        && name.value().is_empty()
-        && let Some(known) = Store::Local.get("guestbook-name")
-    {
-        name.set_value(&known);
-    }
 }
 
 async fn react(form: HtmlFormElement, kind: String) {
@@ -103,9 +94,6 @@ async fn send(form: HtmlFormElement) {
     };
     place(".problem", "");
     place(".sent", "謝謝你的留言！");
-    if let Some(name) = form.one("[name=name]") {
-        Store::Local.set("guestbook-name", &name.value());
-    }
     if let Some(message) = form.one("[name=message]") {
         message.set_value("");
     }
