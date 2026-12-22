@@ -168,6 +168,8 @@ main:has(>.more)>:is(.stage,.more){overflow-y:auto;overscroll-behavior:contain}
 /* The front page is three pages, each as large as the screen: whose site this is, what they
    say about themselves, and what they wrote. */
 .page{position:relative;min-height:calc(100vh - var(--bar));min-height:calc(100svh - var(--bar));outline:0}
+/* A link to a page shows it from its first line, not with a strip of the one before. */
+[data-page]{scroll-margin-top:-20px}
 main:has(>.page){display:block}
 /* The gradient ends where the small text begins. */
 .person.page{--below:clamp(92px,14vh,150px);--from:24%;--to:calc(100% - var(--below) - clamp(18px,3.4vh,36px) - 56px);--into:var(--sky-veil);display:flex;flex-direction:column;justify-content:flex-end;padding:40px var(--edge) var(--below)}
@@ -477,6 +479,7 @@ pre .c{color:var(--soft);font-style:italic}
 @media (max-width:759px){
   :root{--edge:22px;--foot:0px}
   html{scroll-padding-top:calc(var(--bar) + 14px)}
+  [data-page]{scroll-margin-top:-14px}
   .wall img{object-position:var(--phone-at);transform-origin:var(--phone-at);scale:var(--phone-zoom)}
   body{font-size:16.5px}
   .top{gap:12px;padding-right:0}
