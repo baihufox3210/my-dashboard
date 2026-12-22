@@ -2,7 +2,7 @@
 
 use crate::achievements::unlock;
 use crate::console::{Console, Tone};
-use crate::effects::{canvas, palette};
+use crate::effects::{canvas, colours};
 use baihu_dom::web_sys::{CanvasRenderingContext2d, KeyboardEvent, PointerEvent};
 use baihu_dom::{Ext, How, Listener, Timer, every, listen, make, on, random, window};
 use std::cell::{Cell, RefCell};
@@ -142,7 +142,7 @@ fn end(message: &str) {
 }
 
 fn draw() {
-    let colours = palette();
+    let colours = colours();
     GAME.with_borrow(|game| {
         let Some(game) = game else { return };
         let Snake { body, food, score, .. } = &game.snake;
@@ -152,9 +152,9 @@ fn draw() {
             let edge = (CELL - side) / 2.0;
             pen.fill_rect(f64::from(column) * CELL + edge, f64::from(row) * CELL + edge, side, side);
         };
-        pen.set_fill_style_str(colours.ink);
+        pen.set_fill_style_str(&colours.ink);
         pen.fill_rect(0.0, 0.0, f64::from(COLUMNS) * CELL, f64::from(ROWS) * CELL);
-        pen.set_fill_style_str(colours.sky);
+        pen.set_fill_style_str(&colours.sky);
         pen.set_global_alpha(0.3);
         for column in 0..COLUMNS {
             for row in 0..ROWS {

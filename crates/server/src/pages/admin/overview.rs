@@ -74,6 +74,7 @@ fn describe(activity: &Activity) -> String {
         "friend" => "朋友",
         "track" => "音樂",
         "site" => "個人資料",
+        "wallpaper" => "桌布",
         _ => "",
     };
     let action = match activity.action.as_str() {

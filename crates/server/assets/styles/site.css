@@ -1,11 +1,20 @@
 /* The screen is the sky, from the horizon on the left to high up on the right, in flat planes
-   of colour that reach every edge. The planes are the layout; nothing sits in a card. */
+   of colour that reach every edge. The planes are the layout; nothing sits in a card. Behind
+   them is a picture that stays where it is. Every page has a place where it can be seen well and
+   lets as little of it through elsewhere as the text needs; `wallpaper.rs` works out how much. */
 
 @property --deep{syntax:"<color>";inherits:true;initial-value:#0e1630}
 @property --sky{syntax:"<color>";inherits:true;initial-value:#141d3a}
 @property --pale{syntax:"<color>";inherits:true;initial-value:#1d294e}
 @property --ink{syntax:"<color>";inherits:true;initial-value:#dfe6f4}
 @property --soft{syntax:"<color>";inherits:true;initial-value:#9caac8}
+@property --deep-over{syntax:"<percentage>";inherits:true;initial-value:100%}
+@property --sky-over{syntax:"<percentage>";inherits:true;initial-value:100%}
+@property --pale-over{syntax:"<percentage>";inherits:true;initial-value:100%}
+@property --light{syntax:"<color>";inherits:true;initial-value:#fff}
+@property --vivid{syntax:"<number>";inherits:true;initial-value:1}
+@property --turn{syntax:"<angle>";inherits:true;initial-value:0deg}
+@property --low{syntax:"<length>";inherits:true;initial-value:0px}
 
 :root{
   --text:-apple-system,"Segoe UI",Roboto,"PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif;
@@ -23,24 +32,19 @@
   --air:clamp(20px,3.4vh,34px);
 }
 
-/* The lit part of a small moon: light on every sky. */
-[data-sky]{--moon:var(--ink);--shade:transparent}
-:is([data-sky=day],[data-sky=dawn]){--moon:#fff;--shade:color-mix(in srgb,var(--soft) 60%,var(--sky))}
-
-/* The ribbon through the name in the corner, deep enough to be seen on the sky it is on. */
-[data-sky]{--r1:#ff6b64;--r2:#ff9b66;--r3:#ffd54a;--r4:#aee05c;--r5:#35cdd0}
-:is([data-sky=day],[data-sky=dawn]){--r1:#e0524f;--r2:#ee7a45;--r3:#e0980f;--r4:#7fa92f;--r5:#1a9ea6}
-
 *,::before,::after{box-sizing:border-box}
 [hidden]{display:none!important}
 
+[data-sky]{
+  --deep-veil:color-mix(in srgb,var(--deep) var(--deep-over),transparent);
+  --sky-veil:color-mix(in srgb,var(--sky) var(--sky-over),transparent);
+  --pale-veil:color-mix(in srgb,var(--pale) var(--pale-over),transparent);
+}
 html{
-  --planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0);
-  background:var(--planes) var(--pale);-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--bar) + 20px);
+  background:var(--pale);-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--bar) + 20px);
   scrollbar-color:color-mix(in srgb,var(--ink) 34%,var(--pale)) var(--pale);
 }
-html:has(main>.more){--planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0 calc(100% - var(--right)),var(--deep) 0)}
-html.turning{transition:--deep .9s,--sky .9s,--pale .9s,--ink .9s,--soft .9s}
+html.turning{transition:--deep .9s,--sky .9s,--pale .9s,--ink .9s,--soft .9s,--deep-over .9s,--sky-over .9s,--pale-over .9s,--light .9s,--vivid .9s}
 body{
   margin:0;min-height:100vh;display:flex;flex-direction:column;
   color:var(--ink);font:17px/1.9 var(--text);letter-spacing:.045em;
@@ -73,25 +77,57 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline-offset:0
 .skip:focus{left:20px}
 .quiet{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
+/* The picture. Nobody gets to see it load: it comes in when all of it is there. */
+.wall{position:fixed;z-index:-1;inset:var(--bar) 0 auto;height:calc(100vh - var(--bar));height:calc(100lvh - var(--bar));overflow:hidden;pointer-events:none}
+.wall img{display:block;width:100%;height:100%;max-width:none;object-fit:cover;object-position:var(--at);transform-origin:var(--at);scale:var(--zoom);filter:saturate(var(--vivid))}
+.wall::after{content:"";position:absolute;inset:0;background:var(--light);mix-blend-mode:multiply}
+@media (scripting:enabled){
+  .wall img{opacity:0;animation:late .8s 4s forwards}
+  .wall.there img{opacity:1;animation:appear .9s ease-out}
+}
+@keyframes late{to{opacity:1}}
+@keyframes appear{from{opacity:0}}
+/* Without a picture there is the sky itself, with the moon of tonight. */
+.own{background:linear-gradient(var(--deep),var(--sky) 50%,var(--pale))}
+.own::after{content:none}
+.wall.own img{position:absolute;inset:clamp(20px,7vh,80px) clamp(24px,8vw,170px) auto auto;width:auto;height:min(48vh,46vw);scale:none;filter:none;mix-blend-mode:screen}
+
+/* From the picture to a plane without an edge. A plane with room to spare opens a window there:
+   the empty part takes this, and its shadow is the plane around it. */
+.person,.introduction::after,.side::after,.side::before{
+  --by:calc(var(--to) - var(--from));
+  --out:var(--open,transparent);
+  background:linear-gradient(var(--way,to bottom),
+    var(--out) var(--from),
+    color-mix(in srgb,var(--into) 6%,var(--out)) calc(var(--from) + .15*var(--by)),
+    color-mix(in srgb,var(--into) 22%,var(--out)) calc(var(--from) + .3*var(--by)),
+    color-mix(in srgb,var(--into) 43%,var(--out)) calc(var(--from) + .45*var(--by)),
+    color-mix(in srgb,var(--into) 65%,var(--out)) calc(var(--from) + .6*var(--by)),
+    color-mix(in srgb,var(--into) 84%,var(--out)) calc(var(--from) + .75*var(--by)),
+    color-mix(in srgb,var(--into) 97%,var(--out)) calc(var(--from) + .9*var(--by)),
+    var(--into) var(--to));
+}
+
 /* A bar at the top, a bar at the bottom, and the planes between them. Every page has a plane on
-   the left that says where you are and a wide one with what you came for; the front page and
-   the introduction have a third, and fit the screen. */
+   the left that says where you are and a wide one with what you came for; the introduction has
+   a third, and fits the screen. */
 .top{position:sticky;top:0;z-index:5;flex:none;display:flex;justify-content:space-between;gap:30px;height:var(--bar);padding:0 var(--edge);background:var(--pale);border-bottom:1px solid var(--rim)}
 main{flex:1 0 auto;outline:0;display:grid;grid-template-columns:var(--left) minmax(0,1fr);align-items:start}
-.side{position:sticky;top:var(--bar);height:calc(100vh - var(--bar) - var(--foot));height:calc(100dvh - var(--bar) - var(--foot));display:flex;flex-direction:column;align-items:flex-start;padding:var(--air) var(--edge);overflow-y:auto}
+.side{position:sticky;z-index:0;top:var(--bar);height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));margin-bottom:calc(-1*var(--foot));display:flex;flex-direction:column;align-items:flex-start;padding:var(--air) var(--edge) 0;overflow:hidden auto}
 .side>*{max-width:100%}
-.stage{min-width:0;padding:var(--air) var(--edge) clamp(60px,8vw,110px)}
+.side::after{content:"";--way:to top;--from:0%;--to:100%;--into:var(--pale-veil);z-index:-1;flex:1 0 var(--foot);align-self:stretch;max-width:none;margin:var(--air) calc(-1*var(--edge)) 0;box-shadow:0 0 0 200vmax var(--pale-veil)}
+.stage{min-width:0;align-self:stretch;padding:var(--air) var(--edge) clamp(60px,8vw,110px);background:var(--sky-veil)}
 .stage>:first-child{margin-top:0}
 .stage:focus-visible{outline-offset:-4px}
-.bottom{flex:none;min-height:var(--foot);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:0 clamp(14px,2.2vw,28px);padding:7px var(--edge);background:var(--pale);border-top:1px solid var(--rim);color:var(--soft);font-size:14px;line-height:1.75}
+.bottom{position:relative;flex:none;min-height:var(--foot);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:0 clamp(14px,2.2vw,28px);padding:7px var(--edge);background:var(--pale);border-top:1px solid var(--rim);color:var(--soft);font-size:14px;line-height:1.75}
 .corner{justify-self:end;display:flex;align-items:center;gap:clamp(16px,2vw,26px);white-space:nowrap}
 body:has(main>.more){height:100vh;height:100dvh}
 main:has(>.more){flex:1 1 0;min-height:0;grid-template:minmax(0,1fr)/var(--left) minmax(0,1fr) var(--right)}
-main:has(>.more)>:where(.side,.stage,.more){height:100%}
+main:has(>.more)>:where(.side,.stage,.more){height:100%;margin-bottom:0}
 main:has(>.more)>:is(.stage,.more){overflow-y:auto;overscroll-behavior:contain}
 :is(.side,.stage,.more){scrollbar-width:thin;scrollbar-color:transparent transparent}
 :is(.side,.stage,.more):is(:hover,:focus-visible){scrollbar-color:var(--line) transparent}
-.more{display:flex;flex-direction:column;gap:clamp(20px,3.2vh,42px);padding:var(--air) var(--edge)}
+.more{display:flex;flex-direction:column;gap:clamp(20px,3.2vh,42px);padding:var(--air) var(--edge);background:var(--deep-veil)}
 .more>section{flex:none}
 
 .label{display:flex;align-items:baseline;justify-content:space-between;gap:16px;font:400 clamp(20px,1.6vw,25px)/1.6 var(--title);margin:0}
@@ -112,6 +148,7 @@ main:has(>.more)>:is(.stage,.more){overflow-y:auto;overscroll-behavior:contain}
 .mark svg{display:block;width:auto;height:calc(var(--bar)*.36);aspect-ratio:4038/319}
 .turning .mark stop{transition:stop-color .9s}
 .menu,.menu span+span{display:none}
+.top nav .moon{display:none}
 .top nav{position:static;inset:auto;display:flex;gap:clamp(20px,2.6vw,44px);width:auto;height:auto;margin:0;padding:0;letter-spacing:.1em;border:0;background:none;color:inherit;overflow:visible}
 /* The line under the bar is thicker where you are. */
 .top nav a{display:flex;align-items:center;margin:0 -.1em -1px 0;padding-top:2px;border-bottom:2px solid transparent;color:var(--soft)}
@@ -127,9 +164,36 @@ main:has(>.more)>:is(.stage,.more){overflow-y:auto;overscroll-behavior:contain}
 .sky :is(button:hover,[aria-pressed=true]){color:var(--ink)}
 .terminal{font-family:var(--code)}
 
-/* Whose site this is: one column on the axis of the portrait. */
+/* The front page is three pages, each as large as the screen: whose site this is, what they
+   say about themselves, and what they wrote. */
+.page{position:relative;min-height:calc(100vh - var(--bar));min-height:calc(100svh - var(--bar));outline:0}
+main:has(>.page){display:block}
+.person.page{--from:24%;--to:74%;--into:var(--sky-veil);display:flex;flex-direction:column;justify-content:flex-end;padding:40px var(--edge) clamp(92px,14vh,150px)}
+.introduction{overflow:clip;display:grid;grid-template:auto minmax(120px,1fr)/minmax(0,1.6fr) minmax(0,1fr);gap:0 clamp(48px,8vw,150px);padding:clamp(56px,13vh,150px) clamp(48px,9vw,190px) 0}
+.introduction::after{content:"";--from:50%;--to:100%;--into:var(--sky-veil);--soft-edge:clamp(36px,9vh,100px);grid-area:2/1/3/3;z-index:-1;margin:clamp(10px,2vh,24px) clamp(-190px,-9vw,-48px) 0;box-shadow:0 0 0 200vmax var(--sky-veil),inset 0 calc(2*var(--soft-edge)) var(--soft-edge) calc(-1*var(--soft-edge)) var(--sky-veil)}
+html:not([data-wall]) .introduction{align-content:center;grid-template-rows:auto;padding-bottom:clamp(92px,14vh,150px);background:var(--sky)}
+html:not([data-wall]) .introduction::after{display:none}
+.statement{font:400 clamp(34px,4.3vw,78px)/1.5 var(--title);letter-spacing:.02em;text-wrap:balance;line-break:strict}
+.statement[data-long]{font-size:clamp(25px,2.6vw,44px);line-height:1.7}
+.now{align-self:end}
+.now>*+*{margin-top:clamp(12px,2.2vh,22px)}
+.now .words{justify-content:flex-start}
+.shelf{display:grid;grid-template-columns:clamp(280px,26vw,470px) minmax(0,1fr) var(--right);align-items:start}
+.shelf>.stage{grid-area:1/2}
+.shelf:not(:has(>.works))>.stage{grid-column:1/3}
+.shelf>.works{grid-area:1/1}
+.shelf>.more{grid-area:1/3;position:sticky;top:var(--bar);height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));margin-bottom:calc(-1*var(--foot));padding-bottom:calc(var(--foot) + var(--air))}
+.works>section{width:100%}
+.works>section>.label{padding-bottom:12px}
+.works .posts{gap:clamp(22px,3.4vh,38px)}
+.works .post h3{font-size:clamp(20px,1.6vw,25px);margin-top:10px}
+.works .excerpt{display:none}
+
 .person{align-items:center;text-align:center}
+.side.person{--from:0%;--to:48%;--into:var(--pale-veil);padding-bottom:var(--air)}
+.side.person::after{display:none}
 .portrait{display:block;position:relative;flex:0 1 min(27vh,var(--left) - 2*var(--edge));min-height:88px;aspect-ratio:1;border-radius:50%}
+.page .portrait{flex:none;width:clamp(150px,27vh,320px)}
 .portrait .avatar{height:100%}
 .avatar{display:block;aspect-ratio:1;border-radius:50%;overflow:hidden;background:var(--wash)}
 .avatar img{display:block;width:100%;height:100%;object-fit:cover}
@@ -137,25 +201,36 @@ main:has(>.more)>:is(.stage,.more){overflow-y:auto;overscroll-behavior:contain}
 .portrait .letter{font-size:96px}
 .person>:not(.portrait){flex:none}
 .person h1{margin-top:clamp(12px,2.6vh,30px);font-size:clamp(40px,3.9vw,66px);line-height:1.25}
+.page h1{font-size:clamp(48px,5.4vw,96px)}
 .quote{font:400 18px/1.6 var(--title);letter-spacing:0;text-wrap:balance;color:var(--soft)}
 .words,.tags,.share{text-autospace:no-autospace}
 .words{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 18px;margin-top:clamp(12px,2.4vh,26px)}
-.side .places{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px clamp(30px,2.8vw,44px);margin-top:auto;padding-top:20px}
+.places{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px clamp(30px,2.8vw,44px);margin-top:clamp(18px,3.4vh,36px)}
+.side .places{margin-top:auto;padding-top:20px}
 .places svg{display:block;width:25px;height:25px;fill:currentColor}
 .places a:hover svg{opacity:.7}
 
-.above .moon{display:block;width:min(100%,23vh);height:auto;aspect-ratio:1;margin:0 auto clamp(12px,2.2vh,24px);mix-blend-mode:screen;view-transition-name:moon}
+.above .moon{display:block;width:min(100%,30vh);height:auto;aspect-ratio:1;margin:0 auto clamp(12px,2.2vh,24px);mix-blend-mode:screen}
+/* On a plane that lets the picture through, the light of the moon is its own mask. */
+@supports (mask-mode:luminance){
+  :is([data-wall] .above,#menu) .moon{mix-blend-mode:normal;filter:brightness(0) invert(1);mask:var(--picture) center/100% 100%;mask-mode:luminance}
+}
+.docked .above .moon{view-transition-name:moon}
 .above .meta{text-align:center}
 .more .prose{font-size:17px}
-.down{display:none}
+.down{position:absolute;left:50%;bottom:clamp(14px,3.4vh,34px);translate:-50%;padding:18px 22px}
+.side .down{display:none}
+.down svg{display:block;width:26px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;animation:nod 2.6s ease-in-out infinite}
+@keyframes nod{50%{translate:0 6px}}
 
 /* Posts in a list. One without a picture gets the moon of the day it came out. */
 .stage>.lead+.prose{margin-top:26px}
 .stage>section+section{margin-top:clamp(40px,4.6vw,64px)}
 .stage>section>.label{padding-bottom:12px}
 .more>section>.label{padding-bottom:4px}
-main:has(>.more) .stage>section>.label{position:sticky;top:0;z-index:1;background:var(--sky)}
+html:not([data-wall]) main:has(>.more) .stage>section>.label{position:sticky;top:0;z-index:1;background:linear-gradient(var(--sky) 60%,transparent)}
 .moonlight{display:grid;place-items:center;align-self:stretch;overflow:hidden;padding-block:var(--air)}
+[data-wall] .moonlight{background:none}
 .moonlight .moon{display:block;width:min(100%,100vh - var(--bar) - var(--foot) - 2*var(--air) - 2px);height:auto;mix-blend-mode:screen;view-transition-name:moon}
 .posts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:clamp(34px,4vw,56px) var(--edge)}
 .post{position:relative;min-width:0}
@@ -194,9 +269,9 @@ main:has(>.more) .stage>section>.label{position:sticky;top:0;z-index:1;backgroun
 .fold:not([open]) summary{color:var(--soft)}
 .fold:not([open]) summary:hover{color:var(--ink)}
 
-/* Music: a note in the corner that opens into a small window. The front page has a place for the
-   controls instead, unless the screen is too low for it. */
-.player{position:fixed;right:var(--edge);bottom:calc(var(--foot) + 18px);z-index:7;width:46px;height:46px;overflow:hidden;border:1px solid var(--rim);border-radius:23px;background:var(--pale);view-transition-name:player;transition:width .36s cubic-bezier(.3,.1,.2,1),height .36s cubic-bezier(.3,.1,.2,1),border-radius .36s}
+/* Music: a note in the corner that opens into a small window. The last part of the front page
+   has a place for the controls instead, unless the screen is too low for it. */
+.player{position:fixed;right:var(--edge);bottom:calc(var(--foot) + 18px);z-index:7;width:46px;height:46px;overflow:hidden;border:1px solid var(--rim);border-radius:23px;background:var(--pale);view-transition-name:player;transition:width .36s cubic-bezier(.3,.1,.2,1),height .36s cubic-bezier(.3,.1,.2,1),right .36s cubic-bezier(.3,.1,.2,1),bottom .36s cubic-bezier(.3,.1,.2,1),border-radius .36s,border-color .36s,background-color .36s}
 .player.open{width:min(330px,100vw - 2*var(--edge));height:118px;border-radius:3px}
 :root:active-view-transition .player{transition:none}
 .controls{position:absolute;right:-1px;bottom:-1px;width:min(330px,100vw - 2*var(--edge));height:118px;padding:14px 20px 0;display:grid;grid-template:auto 24px 46px/minmax(0,1fr) auto;align-content:end;gap:0 16px;visibility:hidden;opacity:0;transition:opacity .2s,visibility .2s}
@@ -219,7 +294,12 @@ main:has(>.more) .stage>section>.label{position:sticky;top:0;z-index:1;backgroun
 .player input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;margin-top:-5.5px;border-radius:50%;background:currentColor}
 .player input::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:currentColor}
 
-/* One article, or one work. */
+/* One article, or one work. Next to so much text the picture is no more than a breath. */
+[data-wall] main:has(>.reading){
+  --sky-veil:color-mix(in srgb,var(--sky) calc(60% + .4*var(--sky-over)),transparent);
+  --pale-veil:color-mix(in srgb,var(--pale) calc(60% + .4*var(--pale-over)),transparent);
+}
+[data-wall] main:has(>.reading) .side::after{--open:color-mix(in srgb,var(--pale) 58%,transparent)}
 .reading{padding-top:0}
 .reading>.cover{margin-inline:calc(-1*var(--edge));border-radius:0}
 .reading>header{padding-top:clamp(28px,3.6vw,54px);max-width:50em}
@@ -355,42 +435,57 @@ pre .c{color:var(--soft);font-style:italic}
 .waiting :is(.mark,.above .moon,.moonlight .moon){animation:breathe .9s ease-in-out infinite alternate}
 @keyframes breathe{to{opacity:.4}}
 
-@media (min-width:1080px){
-  html:not(.crowded) .dock{display:block;flex:none;height:var(--music);margin-top:auto}
-  html:not(.crowded) main:has(.dock)~.player{right:0;bottom:calc(var(--foot) + var(--air) - 10.5px);width:var(--right);height:var(--music);border:0;border-radius:0;background:none}
-  html:not(.crowded) main:has(.dock)~.player .controls{inset:0;width:auto;height:auto;padding:0 var(--edge);visibility:visible;opacity:1}
-  html:not(.crowded) main:has(.dock)~.player .note{display:none}
+@media (min-width:1080px) and (min-height:520px){
+  .dock{display:block;flex:none;height:var(--music);margin-top:auto}
+  .docked main:has(.dock)~.player{right:0;bottom:calc(var(--foot) + var(--air) - 10.5px);width:var(--right);height:var(--music);border-color:transparent;border-radius:0;background-color:transparent}
+  .docked main:has(.dock)~.player .controls{inset:0;width:auto;height:auto;padding:0 var(--edge);visibility:visible;opacity:1;transition-delay:.12s,0s}
+  .docked main:has(.dock)~.player .note{visibility:hidden;opacity:0}
 }
 
 /* Not wide enough for three: the plane on the right goes below the wide one. */
 @media (min-width:760px) and (max-width:1079px){
-  html:has(main>.more){--planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0)}
   body:has(main>.more){height:auto}
   main:has(>.more){grid-template:auto 1fr/var(--left) minmax(0,1fr);flex:1 0 auto}
   main:has(>.more)>:is(.stage,.more){height:auto;overflow:visible}
-  main:has(>.more)>.side{grid-row:1/3;height:calc(100vh - var(--bar) - var(--foot));height:calc(100dvh - var(--bar) - var(--foot))}
-  main:has(>.more) .stage>section>.label{top:var(--bar)}
-  .more{grid-column:2;align-self:stretch;display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:40px var(--edge);padding:44px var(--edge) 60px;background:var(--deep)}
+  main:has(>.more)>.side{grid-row:1/3;height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));margin-bottom:calc(-1*var(--foot))}
+  .side.person{padding-bottom:calc(var(--foot) + var(--air))}
+  .shelf{grid-template:auto 1fr/var(--left) minmax(0,1fr)}
+  .shelf>.works{grid-area:1/1/3/2}
+  .shelf>.more{grid-area:2/2;position:static;height:auto;margin:0}
+  .shelf:not(:has(>.works))>.more{grid-column:1/3}
+  html:not([data-wall]) main:has(>.more) .stage>section>.label{top:var(--bar)}
+  .more{grid-column:2;align-self:stretch;display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:40px var(--edge);padding:44px var(--edge) 60px}
   .above .moon{width:min(100%,230px)}
 }
 /* A phone on its side is too low for parts that stay in place. */
 @media (min-width:760px) and (max-width:1079px) and (max-height:540px){
   body:not(:has(.editor)) .top{position:static}
-  main:not(:has(>.editor))>.side{position:static;height:auto;overflow:visible;padding-bottom:40px}
-  main:has(>.more) .stage>section>.label{position:static}
+  main:not(:has(>.editor)) .side{position:static;height:auto;margin:0;align-self:stretch;overflow:hidden}
+  html:not([data-wall]) main:has(>.more) .stage>section>.label{position:static}
 }
 
 @media (max-width:759px){
   :root{--edge:22px;--foot:0px}
-  html,html:has(main>.more){background:var(--pale);scroll-padding-top:calc(var(--bar) + 14px)}
+  html{scroll-padding-top:calc(var(--bar) + 14px)}
+  .wall img{object-position:var(--phone-at);transform-origin:var(--phone-at);scale:var(--phone-zoom)}
   body{font-size:16.5px}
   .top{gap:12px;padding-right:0}
   .menu{display:block;padding:0 calc(var(--edge) - .1em) 0 var(--edge);letter-spacing:.1em;white-space:nowrap}
   .top .menu:focus-visible::after{inset-inline:calc(var(--edge) - 9px)}
-  .top nav{position:fixed;inset:var(--bar) 0 0;display:none;align-content:center;justify-items:start;gap:0;padding:0 var(--edge);background:var(--pale);color:var(--ink);font:400 33px/1.4 var(--title);overflow-y:auto}
-  .top nav:popover-open{display:grid}
-  .top nav a{color:var(--ink);padding:8px 0 0;margin-bottom:10px}
+  /* The menu clears the page, and the moon of tonight rolls up into the sky that is left. The
+     links stand along its edge and come up with it. */
+  .top nav{--r:min(80vw,62svh - 90px);--limb:41vw;position:fixed;inset:var(--bar) 0 0;display:none;overflow:hidden;background:var(--sky-veil);color:var(--ink);font:400 min(31px,7svh)/1.4 var(--title);opacity:0;transition:opacity .26s,display .26s allow-discrete,overlay .26s allow-discrete}
+  .top nav:popover-open{display:block;opacity:1;animation:rise 1.15s cubic-bezier(.16,.84,.26,1)}
+  @starting-style{.top nav:popover-open{opacity:0}}
+  @keyframes rise{from{--turn:64deg;--low:30vh}}
+  .top nav .moon,#menu::before{display:block;position:absolute;left:var(--limb);top:calc(50% - var(--r) + var(--low));width:calc(2*var(--r));height:calc(2*var(--r));max-width:none}
+  .top nav .moon{rotate:calc(-1*var(--turn))}
+  #menu::before{content:"";border:1px solid var(--line);border-radius:50%}
+  #menu a{--at:calc((var(--nth)/var(--last) - .5)*108deg + var(--turn));--far:calc(var(--r) + 26px);position:absolute;right:calc(100% - var(--limb) - var(--r));top:50%;translate:calc(-1*cos(var(--at))*var(--far)) calc(sin(var(--at))*var(--far) - 50% + var(--low));margin:0;padding:8px 0 0;color:var(--ink);white-space:nowrap}
+  .top nav:popover-open a{animation:appear .5s calc(.1s + .05s*var(--nth)) ease-out backwards}
   #menu a:focus-visible::after{inset:3px -9px -7px}
+  main,.bottom{transition:opacity .3s}
+  html:has(#menu:popover-open) :is(main,.bottom,.player,.own img){opacity:0}
   html:has(#menu:popover-open){overflow:hidden;scrollbar-gutter:stable}
   :has(+#menu:popover-open) span{display:none}
   :has(+#menu:popover-open) span+span{display:inline}
@@ -398,24 +493,43 @@ pre .c{color:var(--soft);font-style:italic}
   main,main:has(>.more){display:flex;flex-direction:column;align-items:stretch;flex:1 0 auto}
   main>:last-child{flex:1 0 auto}
   main:has(>.more)>:is(.stage,.more){height:auto;overflow:visible}
-  main>.side{position:static;height:auto;overflow:visible;padding:26px var(--edge) 32px;background:var(--pale)}
-  .stage{padding:30px var(--edge) 52px;background:var(--sky)}
-  .more{padding:40px var(--edge) 44px;background:var(--deep);gap:40px}
+  .wall.own img{inset:3svh -27vw auto auto;height:min(98vw,48svh)}
+  .side{position:static;height:auto;margin:0;overflow:hidden;padding:26px var(--edge) 32px}
+  .side:not(.person){background:var(--pale-veil)}
+  .side::after{display:none}
+  /* With a picture behind them the planes, which are now below each other, become one. */
+  [data-wall] main{--pale-veil:var(--sky-veil);--deep-veil:var(--sky-veil)}
+  /* The picture stands above the title of a page. */
+  [data-wall] .side:has(>h1):not(.person){padding-top:0;background:none}
+  [data-wall] .side:has(>h1):not(.person)::before{content:"";--from:16%;--to:100%;--into:var(--pale-veil);z-index:-1;flex:none;align-self:stretch;max-width:none;height:min(33svh,270px);margin:0 calc(-1*var(--edge)) -26px;box-shadow:0 0 0 200vmax var(--pale-veil)}
+  .stage{padding:30px var(--edge) 52px}
+  .more{padding:40px var(--edge) 44px;gap:40px}
   .bottom{display:grid;grid-template-columns:none;justify-items:center;gap:2px;padding:22px var(--edge) 28px}
   .corner{order:-1;justify-self:center;margin-bottom:8px}
   .player{right:16px;bottom:16px}
   .player.open,.controls{width:min(360px,100vw - 32px)}
-  .person{min-height:calc(100svh - var(--bar))}
   .bubble{max-width:min(300px,84vw)}
-  .portrait{flex-basis:min(62vw,34svh);margin-top:auto}
-  .person h1{font-size:54px;margin-top:20px}
-  .side .places{gap:10px 42px;margin-block:0 auto;padding-top:30px}
-  main:has(>.more) .stage>section>.label{position:static}
+  .person.page,.side.person{--from:26%;--to:76%;--into:var(--sky-veil);position:relative;min-height:calc(100svh - var(--bar));justify-content:flex-end;padding:24px var(--edge) 96px}
+  .person .portrait{flex:none;width:min(50vw,27svh)}
+  .person h1{font-size:54px;margin-top:18px}
+  .person .places{gap:10px 42px;margin-top:26px;padding:0}
+  .side .down{display:block}
+  .introduction{grid-template:auto auto minmax(110px,1fr)/minmax(0,1fr);gap:clamp(26px,5svh,44px) 0;padding:clamp(34px,8.5svh,80px) var(--edge) 0}
+  html:not([data-wall]) .introduction{grid-template-rows:auto auto;padding-bottom:96px}
+  .introduction::after{grid-area:3/1;margin:0 calc(-1*var(--edge))}
+  .statement{font-size:clamp(28px,8.6vw,38px)}
+  .statement[data-long]{font-size:23px}
+  .shelf{display:flex;flex-direction:column;align-items:stretch}
+  .shelf>.more{position:static;height:auto;margin:0;padding-bottom:44px;flex:1 0 auto}
+  html:not([data-wall]) main:has(>.more) .stage>section>.label{position:static}
   .moonlight{padding:20px 0 40px}
   .moonlight .moon{width:min(100%,60vh)}
   .above .moon{width:min(62vw,250px)}
   .post h3{font-size:23px}
-  main:has(>.more) .post:nth-child(n+4){display:none}
+  .shelf .post:nth-child(n+4){display:none}
+  .works .posts{gap:34px}
+  .works .post h3{font-size:23px;margin-top:18px}
+  .works .excerpt{display:block}
   .posts.index>:first-child h3,.posts.large h3{font-size:26px}
   .filters{flex-flow:row wrap;gap:0 20px}
   .side .facts{margin-top:4px;display:flex;flex-wrap:wrap;gap:0 16px}
@@ -437,25 +551,8 @@ pre .c{color:var(--soft);font-style:italic}
   .progress{display:none}
   .bottom{padding-bottom:74px}
 }
-/* The front page and the introduction begin with a page that fills the screen, if everything on
-   it fits. It stays where it is while the next one comes up over it, with a soft edge. */
-@media (max-width:759px) and (min-height:500px){
-  main:has(>.person){position:relative}
-  html:not(.crowded) main>.person{position:sticky;top:var(--bar);height:calc(100svh - var(--bar));padding-bottom:84px}
-  html:not(.crowded) .person~:is(.stage,.more){position:relative;z-index:1}
-  html:not(.crowded) .person~.stage{scroll-margin-top:-14px}
-  html:not(.crowded) .person~.stage::before{content:"";position:absolute;inset:auto 0 100%;height:min(17svh,130px);background:linear-gradient(to top,var(--sky),color-mix(in srgb,var(--sky) 45%,transparent) 45%,transparent);pointer-events:none}
-  html:not(.crowded) .down{display:block;position:absolute;z-index:2;left:50%;top:calc(100svh - var(--bar) - 66px);translate:-50%;padding:18px 22px;transition:opacity .35s}
-  html.below .down{opacity:0;pointer-events:none;transition-duration:.12s}
-  .down svg{display:block;width:26px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;animation:nod 2.6s ease-in-out infinite}
-  @keyframes nod{50%{translate:0 6px}}
-}
-@media (max-width:759px) and (min-height:500px) and (prefers-reduced-motion:no-preference){
-  @supports (animation-timeline:scroll()){
-    html:not(.crowded) .person>*{animation:sink linear both;animation-timeline:scroll(root);animation-range:0 calc(100svh - var(--bar))}
-    @keyframes sink{to{transform:translateY(-9svh)}}
-  }
-}
+/* From a page that does not fit the screen on, everything scrolls as usual. */
+.crowded>.down{display:none!important}
 @supports not selector(:popover-open){
   @media (max-width:759px){
     .menu{display:none}
@@ -473,7 +570,7 @@ pre .c{color:var(--soft);font-style:italic}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
 .reading>.cover{view-transition-name:cover}
 ::view-transition-group(moon),::view-transition-group(cover){animation-duration:.5s;animation-timing-function:cubic-bezier(.3,.1,.2,1)}
-::view-transition-group(moon){mix-blend-mode:screen}
+html:not([data-wall])::view-transition-group(moon){mix-blend-mode:screen}
 ::view-transition-group(player){z-index:1}
 ::view-transition-old(player),::view-transition-new(player){inset:auto 0 0 auto;width:auto;height:auto}
 @media (prefers-reduced-motion:reduce){
@@ -483,12 +580,14 @@ pre .c{color:var(--soft);font-style:italic}
 
 @media print{
   :root{--edge:0px}
-  [data-sky]{--ink:#000;--soft:#444;--sky:#fff;--pale:#fff;--deep:#fff;--moon:#fff;--shade:#777}
-  html{background:none}
+  html[data-sky][data-choice]{--ink:#000;--soft:#444;--sky:#fff;--pale:#fff;--deep:#fff;--moon:#fff;--shade:#777;--deep-over:100%;--sky-over:100%;--pale-over:100%;background:none}
+  .wall{display:none}
   .top{position:static;height:auto;padding-bottom:14px;margin-bottom:22px}
   .top nav,.menu,.bottom,.back,.reactions,.share,.around,.fold,.progress,.player,.dock,.down{display:none}
-  main,main:has(>.more){display:block;height:auto}
-  .side,main:has(>.more)>:is(.stage,.more){position:static;height:auto;overflow:visible;padding:0 0 22px}
+  main,main:has(>.more),.shelf,.introduction{display:block;height:auto}
+  .page{min-height:0;padding:0 0 22px}
+  .person,.introduction::after,.side::after{background:none;box-shadow:none}
+  .side,.more,main:has(>.more)>:is(.stage,.more){position:static;height:auto;margin:0;overflow:visible;padding:0 0 22px}
   .stage{padding:0}
   .side .facts{display:flex;flex-wrap:wrap;gap:0 16px}
 }

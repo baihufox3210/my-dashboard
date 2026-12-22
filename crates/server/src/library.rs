@@ -8,10 +8,10 @@ use crate::error::Result;
 use crate::media::font::Subset;
 use crate::media::pictures::Variant;
 use crate::media::{font, pictures};
+use crate::wallpaper::{self, Wall, Wallpaper};
 use baihu_core::achievements::BIG_WORDS;
 use baihu_core::crop::{COVER_RATIO, Crop};
 use baihu_core::markdown::{self, Heading, Options, Picture};
-use baihu_core::sky::Sky;
 use baihu_core::text::{self, Stats};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -19,9 +19,11 @@ use std::sync::Arc;
 
 const INLINE_WIDTHS: [u32; 3] = [640, 1280, 1920];
 const COVER_WIDTHS: [u32; 4] = [640, 1280, 1920, 2560];
+/// How much of the introduction the front page shows; the rest is one link away.
+const STATEMENT: usize = 120;
 
 /// Titles that are part of the pages themselves; their characters go into the title font.
-const FIXED_TITLES: &str = "文章作品朋友關於留言近況搜尋登入管理全部篇件位則找不到這一頁現在經歷興趣網站怎麼做的隱私出處年月日總覽流量音樂個人資料系統草稿新增編輯設定會記錄用最造訪看目呢，。？！、：「」（）…與還沒寫完回兩週瀏半來發布了什舊版本刪掉和中裝置備份程式客紀面地區從哪裡源器業加其他標籤簡單介紹我點問題";
+const FIXED_TITLES: &str = "文章作品朋友關於留言近況搜尋登入管理全部篇件位則找不到這一頁現在經歷興趣網站怎麼做的隱私出處年月日總覽流量音樂個人資料系統草稿新增編輯設定會記錄用最造訪看目呢，。？！、：「」（）…與還沒寫完回兩週瀏半來發布了什舊版本刪掉和中裝置備份程式客紀面地區從哪裡源器業加其他標籤簡單介紹我點問題桌";
 
 pub struct Entry {
     pub post: Post,
@@ -92,6 +94,11 @@ pub struct Library {
     pub biography: String,
     pub experience: String,
     pub update: String,
+    /// The introduction as it stands on the front page, in large letters.
+    pub statement: String,
+    pub wallpaper: Option<Wallpaper>,
+    /// How pages show the wallpaper.
+    pub wall: Option<Wall>,
     pub font: Subset,
     /// The style sheet, compressed, and the hash that is part of its address.
     pub styles: (String, Vec<u8>),
@@ -105,8 +112,9 @@ pub struct Hit<'a> {
 
 impl Library {
     pub fn load(db: &Db, signer: &Signer, site_url: &str) -> Result<Self> {
-        let (site, posts, friends, tracks, uploads) =
-            db.read_now(|c| Ok((content::site(c)?, posts::all(c)?, content::friends(c)?, content::tracks(c)?, content::uploads(c)?)))?;
+        let (site, posts, friends, tracks, uploads, wallpaper) = db.read_now(|c| {
+            Ok((content::site(c)?, posts::all(c)?, content::friends(c)?, content::tracks(c)?, content::uploads(c)?, wallpaper::load(c)?))
+        })?;
         let picture = |url: &str| inline(&uploads, signer, url);
         let options = Options { site: site_url, picture: &picture };
         let render = |source: &str| markdown::render(source, &options).html;
@@ -128,7 +136,8 @@ impl Library {
             };
             if entry.post.kind == Kind::Article { articles.push(entry) } else { projects.push(entry) }
         }
-        let mut titles: Vec<&str> = vec![FIXED_TITLES, BIG_WORDS, &site.site_name, &site.name, &site.quote, &site.update_title];
+        let statement = text::shorten(&text::squeeze(&site.introduction), STATEMENT);
+        let mut titles: Vec<&str> = vec![FIXED_TITLES, BIG_WORDS, &site.site_name, &site.name, &site.quote, &site.update_title, &statement];
         for entry in articles.iter().chain(&projects) {
             let f = &entry.post.fields;
             titles.extend([&f.title, &f.category].into_iter().chain(&f.tags).map(String::as_str));
@@ -137,9 +146,26 @@ impl Library {
         titles.extend(friends.iter().map(|friend| friend.name.as_str()));
         let texts = markdown_headings(&[&site.biography, &site.experience, &site.update_text], &options);
         let font = Subset::new(titles.into_iter().map(str::to_owned).chain(texts))?;
-        let css = stylesheet(&font.hash);
+        let css = stylesheet(&font.hash, wallpaper.as_ref());
         let styles = (font::hash(css.as_bytes()), crate::assets::pack(css.as_bytes(), 9));
-        Ok(Self { articles, projects, friends, tracks, biography, experience, update, font, styles, signer: signer.clone(), uploads, site })
+        let wall = wallpaper.as_ref().map(|wallpaper| wallpaper::wall(wallpaper, &uploads, signer));
+        Ok(Self {
+            articles,
+            projects,
+            friends,
+            tracks,
+            biography,
+            experience,
+            update,
+            statement,
+            wallpaper,
+            wall,
+            font,
+            styles,
+            signer: signer.clone(),
+            uploads,
+            site,
+        })
     }
 
     pub fn entries(&self) -> impl Iterator<Item = &Entry> {
@@ -289,21 +315,9 @@ fn snippet(body: &str, words: &[String]) -> Option<String> {
 }
 
 /// The style sheet with the four skies and the current title font filled in.
-fn stylesheet(font: &str) -> String {
+fn stylesheet(font: &str, wallpaper: Option<&Wallpaper>) -> String {
     let mut css = format!("@font-face{{font-family:Title;src:url(/font/{font}.ttf) format(\"truetype\");font-display:swap}}\n");
-    for sky in Sky::ALL {
-        let p = sky.palette();
-        let scheme = if p.dark { "dark" } else { "light" };
-        css.push_str(&format!(
-            "[data-sky={}]{{--deep:{};--sky:{};--pale:{};--ink:{};--soft:{};color-scheme:{scheme}}}\n",
-            sky.key(),
-            p.deep,
-            p.sky,
-            p.pale,
-            p.ink,
-            p.soft
-        ));
-    }
+    css.push_str(&wallpaper::styles(wallpaper));
     css.push_str(crate::assets::STYLES);
     css
 }

@@ -45,6 +45,7 @@ pub fn routes(app: &Arc<App>) -> Router<Arc<App>> {
         .route("/admin/music/order", post(content::order_songs))
         .route("/admin/music/{id}", post(content::change_song))
         .route("/admin/profile", get(content::profile).post(content::save_profile))
+        .route("/admin/wallpaper", get(content::wallpaper).post(content::save_wallpaper))
         .route("/admin/visits", get(visits::report))
         .route("/admin/visits/log", get(visits::log))
         .route("/admin/system", get(system::page))

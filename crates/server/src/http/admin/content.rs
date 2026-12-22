@@ -1,4 +1,4 @@
-//! Messages, friends, songs and the profile.
+//! Messages, friends, songs, the profile and the wallpaper.
 
 use super::super::form::{Sent, SentFile};
 use super::super::site::view;
@@ -12,8 +12,9 @@ use crate::db::record;
 use crate::error::{Error, Result};
 use crate::media::audio;
 use crate::pages::admin::lists::{self, Refused};
-use crate::pages::admin::{guestbook as message_page, profile as profile_page};
+use crate::pages::admin::{guestbook as message_page, profile as profile_page, wallpaper as wallpaper_page};
 use crate::uploads::{Expected, keep};
+use crate::wallpaper::{self, Device, Wallpaper};
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
@@ -68,32 +69,34 @@ pub async fn answer(
     }
 }
 
-/// The address in the avatar field: the new file, nothing when it was taken away, or what it was.
-async fn avatar(app: &Arc<App>, sent: &mut Sent) -> Result<String> {
-    if let Some(file) = sent.take_file("avatar_file") {
+/// The address in a picture field: the new file, nothing when it was taken away, or what it was.
+async fn picture(app: &Arc<App>, sent: &mut Sent, name: &str) -> Result<String> {
+    if let Some(file) = sent.take_file(&format!("{name}_file")) {
         let upload = keep(app, Expected::Picture, &file.name, file.bytes).await?;
         return Ok(format!("/uploads/{}", upload.name));
     }
-    Ok(if sent.get("avatar_remove") == Some("1") { String::new() } else { sent.text("avatar") })
+    Ok(if sent.get(&format!("{name}_remove")) == Some("1") { String::new() } else { sent.text(name) })
+}
+
+/// The part of the picture that shows. A picture that came with the form starts in the middle.
+fn crop(sent: &Sent, name: &str) -> Crop {
+    let new = sent.files.iter().any(|file| file.field == format!("{name}_file"));
+    let number = |part: &str, other: f64| sent.get(&format!("{name}_{part}")).and_then(|value| value.parse().ok()).unwrap_or(other);
+    if new { CENTER } else { Crop::new(number("x", 50.0), number("y", 50.0), number("scale", 1.0)) }
 }
 
 async fn read_friend(app: &Arc<App>, sent: &mut Sent, id: &str) -> (Friend, Option<Error>) {
-    let number = |name: &str, other: f64| sent.get(name).and_then(|value| value.parse().ok()).unwrap_or(other);
     let mut friend = Friend {
         id: id.to_owned(),
         name: sent.text("name"),
         introduction: sent.text("introduction"),
         url: sent.text("url"),
         avatar: sent.text("avatar"),
-        crop: Crop::new(number("avatar_x", 50.0), number("avatar_y", 50.0), number("avatar_scale", 1.0)),
+        crop: crop(sent, "avatar"),
     };
-    let new_picture = sent.files.iter().any(|file| file.field == "avatar_file");
-    match avatar(app, sent).await {
+    match picture(app, sent, "avatar").await {
         Ok(avatar) => friend.avatar = avatar,
         Err(error) => return (friend, Some(error)),
-    }
-    if new_picture {
-        friend.crop = CENTER;
     }
     match friend.clone().clean() {
         Ok(friend) => (friend, None),
@@ -287,7 +290,7 @@ pub async fn save_profile(State(app): State<Arc<App>>, visitor: Visitor, mut sen
         biography: sent.text("biography"),
         experience: sent.text("experience"),
     };
-    let checked = match avatar(&app, &mut sent).await {
+    let checked = match picture(&app, &mut sent, "avatar").await {
         Ok(avatar) => {
             site.avatar = avatar;
             site.clone().clean()
@@ -305,4 +308,43 @@ pub async fn save_profile(State(app): State<Arc<App>>, visitor: Visitor, mut sen
         }
         Err(error) => Err(error),
     }
+}
+
+#[derive(Deserialize)]
+pub struct ScreenQuery {
+    screen: Option<String>,
+}
+
+fn shown(screen: Option<&str>) -> Device {
+    screen.and_then(Device::from_key).unwrap_or(Device::Computer)
+}
+
+pub async fn wallpaper(State(app): State<Arc<App>>, visitor: Visitor, Query(query): Query<ScreenQuery>) -> Result<Html> {
+    Ok(wallpaper_page::wallpaper(&view(app, visitor).await?, shown(query.screen.as_deref()), ""))
+}
+
+pub async fn save_wallpaper(State(app): State<Arc<App>>, visitor: Visitor, mut sent: Sent) -> Result<Response> {
+    let shown = shown(sent.get("screen"));
+    match read_wallpaper(&app, &mut sent).await {
+        Ok(wallpaper) => {
+            app.db.write(move |c| wallpaper::save(c, wallpaper.as_ref(), crate::now())).await?;
+            app.refresh().await?;
+            tokio::spawn(wallpaper::prepare(app));
+            Ok(done(&visitor, &format!("/admin/wallpaper?screen={}", shown.key()), "saved"))
+        }
+        Err(error) if visitor.wants_page && error.status.is_client_error() => {
+            Ok((error.status, wallpaper_page::wallpaper(&view(app, visitor).await?, shown, &error.message)).into_response())
+        }
+        Err(error) => Err(error),
+    }
+}
+
+async fn read_wallpaper(app: &Arc<App>, sent: &mut Sent) -> Result<Option<Wallpaper>> {
+    let mut chosen = [(String::new(), CENTER), (String::new(), CENTER)];
+    for device in Device::ALL {
+        let crop = crop(sent, device.key());
+        chosen[device as usize] = (picture(app, sent, device.key()).await?, crop);
+    }
+    let (app, colours) = (app.clone(), sent.get("colours") == Some("1"));
+    tokio::task::spawn_blocking(move || Wallpaper::new(&app.config, chosen, colours)).await.map_err(Error::internal)?
 }

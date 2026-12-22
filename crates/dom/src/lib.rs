@@ -296,6 +296,12 @@ pub fn now() -> i64 {
     js_sys::Date::now() as i64
 }
 
+/// A style as the browser worked it out, such as `rgb(20, 29, 58)` for a colour of the page.
+pub fn computed(element: &Element, property: &str) -> String {
+    let style = window().get_computed_style(element).ok().flatten();
+    style.and_then(|style| style.get_property_value(property).ok()).unwrap_or_default()
+}
+
 /// At least 0 and less than `limit`.
 pub fn random(limit: usize) -> usize {
     (js_sys::Math::random() * limit as f64) as usize

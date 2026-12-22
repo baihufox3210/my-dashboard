@@ -1,7 +1,7 @@
 //! Conway's Game of Life. The first generation is what is on the screen: every block of the
 //! page falls apart into cells.
 
-use crate::effects::{canvas, palette, screen, things};
+use crate::effects::{canvas, colours, screen, things};
 use baihu_dom::{Ext, after, body, every, random};
 use std::cell::RefCell;
 
@@ -65,12 +65,12 @@ pub fn play() {
             }
         }
     }
-    let colours = palette();
+    let colours = colours();
     canvas.set_class_name("egg life");
     let mut draw = move || {
-        pen.set_fill_style_str(colours.sky);
+        pen.set_fill_style_str(&colours.sky);
         pen.fill_rect(0.0, 0.0, width, height);
-        pen.set_fill_style_str(colours.ink);
+        pen.set_fill_style_str(&colours.ink);
         for (column, row) in life.alive() {
             pen.fill_rect(column as f64 * SIZE + 1.0, row as f64 * SIZE + 1.0, SIZE - 2.0, SIZE - 2.0);
         }

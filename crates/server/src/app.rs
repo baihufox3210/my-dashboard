@@ -6,6 +6,8 @@ use crate::error::{Error, Result};
 use crate::geo::Geo;
 use crate::http::limits::Limits;
 use crate::library::{Library, Signer};
+use crate::media::pictures::Variant;
+use crate::wallpaper;
 use baihu_core::time::{MINUTE, local_day};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -32,6 +34,7 @@ impl App {
     pub fn open(config: Config, db: Db) -> Result<Self> {
         let secret = db.write_now(|c| db::secret(c))?;
         let signer = Signer::new(&secret);
+        wallpaper::adopt(&config, &db)?;
         let library = Library::load(&db, &signer, &config.site_url)?;
         let views = Views::default();
         db.read_now(|c| {
@@ -68,6 +71,13 @@ impl App {
         })
         .await
         .map_err(Error::internal)?
+    }
+
+    /// A smaller version of an uploaded picture.
+    pub async fn picture(&self, name: &str, variant: Variant) -> Result<Vec<u8>> {
+        let source = self.config.uploads.join(name);
+        let cache = PathBuf::from("img").join(name).join(format!("{}.webp", variant.key()));
+        self.cached(cache, move || variant.render(&std::fs::read(&source).map_err(|_| Error::not_found())?)).await
     }
 
     /// Returns a file from the cache, making it first when it is not there. Only two are made at

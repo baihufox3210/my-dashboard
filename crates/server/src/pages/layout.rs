@@ -4,7 +4,8 @@ use crate::app::App;
 use crate::assets;
 use crate::http::visitor::Visitor;
 use crate::library::{Framed, Library};
-use baihu_core::astro::{lit_path, moon_phase};
+use crate::wallpaper::{self, Device, PHONES, Shown, Wall};
+use baihu_core::astro::{lit_path, moon_phase, moon_picture};
 use baihu_core::sky::Sky;
 use baihu_core::text::{clock, thousands};
 use baihu_core::time::taipei;
@@ -39,12 +40,13 @@ pub enum Section {
     Other,
 }
 
-const NAVIGATION: [(Section, &str, &str); 5] = [
+const NAVIGATION: [(Section, &str, &str); 6] = [
     (Section::Articles, "/blog", "文章"),
     (Section::Projects, "/projects", "作品"),
     (Section::Friends, "/friends", "朋友"),
     (Section::About, "/about", "關於"),
     (Section::Guestbook, "/guestbook", "留言"),
+    (Section::Search, "/search", "搜尋"),
 ];
 
 /// HTML made by `core::markdown` or written here, which must not be escaped again.
@@ -127,16 +129,23 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
     let choice = view.visitor.sky.map_or("auto", Sky::key);
     let (admin, bare) = (head.section == Section::Admin, head.section == Section::Bare);
     let fools = april_fools(view.now) && !admin;
+    let public = !admin && !bare;
+    let wall = view.library.wall.as_ref().filter(|_| public);
+    let [computer, phone] = Device::ALL.map(|device| {
+        let wallpaper = view.library.wallpaper.as_ref();
+        wallpaper::palette(wallpaper, device, sky, view.visitor.sky.is_some()).pale
+    });
     html! {
         (DOCTYPE)
         (Raw(SOURCE_NOTE))
-        html lang="zh-Hant-TW" data-sky=(sky.key()) data-choice=(choice) {
+        html lang="zh-Hant-TW" data-sky=(sky.key()) data-choice=(choice) data-wall[wall.is_some()] {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1";
                 title { (head.title) }
                 @if !head.description.is_empty() { meta name="description" content=(head.description); }
-                meta name="theme-color" content=(sky.palette().pale);
+                @if phone != computer { meta name="theme-color" media=(PHONES) content=(phone); }
+                meta name="theme-color" content=(computer);
                 meta name="google-site-verification" content=(GOOGLE_VERIFICATION);
                 @match &head.canonical {
                     Some(path) => {
@@ -163,10 +172,31 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
                 }
             }
             body.april[fools] data-plain[admin || bare] data-eggs=[assets::app("eggs").filter(|_| !admin).map(assets::App::script)] {
+                @if public { (backdrop(view, wall, matches!(head.section, Section::Home | Section::About))) }
                 @if !bare { a.skip href="#main" { "跳到內容" } (header(view, head.section)) }
                 main #main tabindex="-1" { (main) }
                 @if !bare { (footer(view, fools, admin)) }
-                @if !bare && !admin { (player(view)) }
+                @if public { (player(view)) }
+            }
+        }
+    }
+}
+
+/// What is behind the page: the picture of the owner, or the sky itself with the moon of tonight.
+/// It stays while the pages above it change, and each of them decides how much of it can be seen.
+fn backdrop(view: &View, wall: Option<&Wall>, first: bool) -> Html {
+    let Some(wall) = wall else {
+        let moon = moon_picture(moon_phase(view.now));
+        return html! { div.wall.own aria-hidden="true" { img src=(moon) width="960" height="960" alt="" decoding="async"; } };
+    };
+    let some = |text: &str| (!text.is_empty()).then(|| text.to_owned());
+    let Shown { src, srcset, sizes } = &wall.computer;
+    let phone = &wall.phone;
+    html! {
+        div.wall aria-hidden="true" style=(wall.style) {
+            picture {
+                source media=(PHONES) srcset=(if phone.srcset.is_empty() { &phone.src } else { &phone.srcset }) sizes=[some(&phone.sizes)];
+                img src=(src) srcset=[some(srcset)] sizes=[some(sizes)] alt="" decoding="async" fetchpriority=(if first { "high" } else { "low" });
             }
         }
     }
@@ -182,16 +212,21 @@ fn name(site: &str) -> Html {
     html! { @if site == assets::LOGO_SAYS { (Raw(assets::LOGO)) span.quiet { (site) } } @else { (site) } }
 }
 
+/// On phones the links are a menu: they stand along the edge of the moon of tonight, each at its
+/// own angle.
 fn header(view: &View, current: Section) -> Html {
-    let here = |section| (section == current).then_some("page");
+    let owner = view.admin.then_some((Section::Admin, "/admin", "管理"));
+    let places: Vec<_> = NAVIGATION.into_iter().chain(owner).collect();
+    let moon = moon_picture(moon_phase(view.now));
     html! {
         header.top {
             a.mark href="/" { (name(&view.library.site.site_name)) }
             button.menu type="button" popovertarget="menu" { span { "選單" } span { "關閉" } }
-            nav #menu popover="auto" aria-label="主選單" {
-                @for (section, path, label) in NAVIGATION { a href=(path) aria-current=[here(section)] { (label) } }
-                a href="/search" aria-current=[here(Section::Search)] { "搜尋" }
-                @if view.admin { a href="/admin" aria-current=[here(Section::Admin)] { "管理" } }
+            nav #menu popover="auto" aria-label="主選單" style=(format!("--last:{}", places.len() - 1)) {
+                img.moon src=(moon) style=(format!("--picture:url({moon})")) width="960" height="960" alt="" loading="lazy";
+                @for (index, (section, path, label)) in places.into_iter().enumerate() {
+                    a href=(path) style=(format!("--nth:{index}")) aria-current=[(section == current).then_some("page")] { (label) }
+                }
             }
         }
     }
