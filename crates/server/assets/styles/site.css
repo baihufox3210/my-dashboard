@@ -266,12 +266,6 @@ html:not([data-wall]) main:has(>.more) .stage>section>.label{position:sticky;top
 .cover.night img{position:absolute;top:-38%;right:7%;width:auto;height:176%;max-width:none;mix-blend-mode:screen}
 
 .posts.index{grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr))}
-.posts.index>:first-child{grid-column:1/-1}
-.posts.index>:first-child h3{font-size:clamp(26px,2.9vw,42px)}
-.posts.large{grid-template-columns:minmax(0,1fr)}
-.posts.large .cover{margin-inline:calc(-1*var(--edge));border-radius:0}
-.stage:has(>.large){padding-top:0}
-.posts.large h3{font-size:clamp(26px,2.9vw,42px);margin-top:20px}
 
 .side h1+*{margin-top:clamp(12px,2vh,22px)}
 .side p+p{margin-top:10px}
@@ -554,7 +548,6 @@ pre .c{color:var(--soft);font-style:italic}
   .works .posts{gap:34px}
   .works .post h3{font-size:23px;margin-top:18px}
   .works .excerpt{display:block}
-  .posts.index>:first-child h3,.posts.large h3{font-size:26px}
   .filters{flex-flow:row wrap;gap:0 20px}
   .side .facts{margin-top:4px;display:flex;flex-wrap:wrap;gap:0 16px}
   .fold{margin-top:14px}
@@ -562,7 +555,7 @@ pre .c{color:var(--soft);font-style:italic}
   .progress{position:fixed;top:0;right:calc(var(--edge) + 54px);height:var(--bar);margin:0;z-index:6;display:flex;align-items:center}
   .progress .moon-glyph{width:21px;height:21px}
   .progress .moon-glyph circle{stroke-width:.8}
-  .reading,.stage:has(>.large){padding-top:0}
+  .reading{padding-top:0}
   .prose h2{font-size:25px}
   .prose h3{font-size:21px}
   .around{grid-template-columns:1fr}

@@ -242,9 +242,9 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
                 @if shown.is_empty() {
                     p.empty { @if filtered.is_some() { "這裡還沒有東西。" a href=(path) { "看全部" (kind.label()) } } @else { "還沒有" (kind.label()) "，晚點再來看看。" } }
                 }
-                div.posts.index[kind == Kind::Article].large[kind == Kind::Project] {
+                div.posts.index {
                     @for (index, entry) in shown.iter().enumerate() {
-                        (post(view, entry, if index == 0 || kind == Kind::Project { WIDE_SIZES } else { LIST_SIZES }, index > 1))
+                        (post(view, entry, LIST_SIZES, index > 1))
                     }
                 }
             }
