@@ -537,6 +537,7 @@ pre .c{color:var(--soft);font-style:italic}
   .shelf>.more{position:static;height:auto;margin:0;padding-bottom:44px;flex:1 0 auto}
   html:not([data-wall]) main:has(>.more) .stage>section>.label{position:static}
   .moonlight{padding:20px 0 40px}
+  [data-wall] .moonlight{background:var(--sky-veil)}
   .moonlight .moon{width:min(100%,60vh)}
   .above .moon{width:min(62vw,250px)}
   .post h3{font-size:23px}
@@ -589,7 +590,7 @@ html:not([data-wall])::view-transition-group(moon){mix-blend-mode:screen}
 ::view-transition-group(player){z-index:1}
 ::view-transition-old(player),::view-transition-new(player){inset:auto 0 0 auto;width:auto;height:auto}
 @media (prefers-reduced-motion:reduce){
-  *,::before,::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+  *,::before,::after{transition:none!important;animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important}
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
 }
 
