@@ -1,6 +1,6 @@
 //! The pages everyone can see.
 
-use super::layout::{Head, Preview, Raw, Section, View, framed, moon_glyph, page};
+use super::layout::{Head, Preview, Raw, Section, View, footer, framed, moon_glyph, page};
 use crate::assets::WHOLE_FONT;
 use crate::db::content::Friend;
 use crate::db::guestbook;
@@ -114,23 +114,26 @@ pub fn home(view: &View) -> Html {
                     (onward("#latest"))
                 }
             }
-            div.shelf.page #latest data-page tabindex="-1" {
-                div.stage role="region" aria-label="文章" {
-                    @if library.articles.is_empty() { p.empty { "還沒有文章，晚點再來看看。" } }
-                    (latest(view, Kind::Article, 8))
-                }
-                @if !library.projects.is_empty() { div.side.works role="region" aria-label="作品" { (latest(view, Kind::Project, 4)) } }
-                aside.more {
-                    section.above {
-                        img.moon src=(moon_picture(phase)) style=(format!("--picture:url({})", moon_picture(phase))) width="960" height="960" alt=(format!("現在的月亮，亮了 {:.0}%", illumination(phase) * 100.0)) title=(tonight(view.now)) data-tonight loading="lazy";
-                        p.meta data-moon-day { (moon_day(view.now)) }
+            div.page #latest data-page tabindex="-1" {
+                div.shelf {
+                    div.stage role="region" aria-label="文章" {
+                        @if library.articles.is_empty() { p.empty { "還沒有文章，晚點再來看看。" } }
+                        (latest(view, Kind::Article, 8))
                     }
-                    @if let Some(track) = library.tracks.first() {
-                        noscript { p { (track.title) } audio controls preload="none" src=(track.file) {} }
-                        // The music, which is part of the frame, comes to stand here.
-                        div.dock {}
+                    @if !library.projects.is_empty() { div.side.works role="region" aria-label="作品" { (latest(view, Kind::Project, 4)) } }
+                    aside.more {
+                        section.above {
+                            img.moon src=(moon_picture(phase)) style=(format!("--picture:url({})", moon_picture(phase))) width="960" height="960" alt=(format!("現在的月亮，亮了 {:.0}%", illumination(phase) * 100.0)) title=(tonight(view.now)) data-tonight loading="lazy";
+                            p.meta data-moon-day { (moon_day(view.now)) }
+                        }
+                        @if let Some(track) = library.tracks.first() {
+                            noscript { p { (track.title) } audio controls preload="none" src=(track.file) {} }
+                            // The music, which is part of the frame, comes to stand here.
+                            div.dock {}
+                        }
                     }
                 }
+                (footer(view, Section::Home))
             }
         },
     )

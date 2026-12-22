@@ -51,7 +51,7 @@ canvas.egg{width:100%;height:100%}
 .banner small{opacity:.75}
 
 /* The whole page, in three parts that turn around the same point. */
-header.top,main,footer.bottom{transition:rotate .6s}
+header.top,main,#frame>footer.bottom{transition:rotate .6s}
 html.unsteady{overflow:hidden;scrollbar-gutter:stable}
 html:has(main:is(.askew,.rolling,.flipped,.shaking)){background:var(--deep)}
 .askew{rotate:-2.2deg}

@@ -174,8 +174,10 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
             body.april[fools] data-plain[admin || bare] data-eggs=[assets::app("eggs").filter(|_| !admin).map(assets::App::script)] {
                 @if public { (backdrop(view, wall, matches!(head.section, Section::Home | Section::About))) }
                 @if !bare { a.skip href="#main" { "跳到內容" } (header(view, head.section)) }
-                main #main tabindex="-1" { (main) }
-                @if !bare { (footer(view, fools, admin)) }
+                div #frame {
+                    main #main tabindex="-1" { (main) }
+                    @if !bare && head.section != Section::Home { (footer(view, head.section)) }
+                }
                 @if public { (player(view)) }
             }
         }
@@ -250,10 +252,12 @@ fn preview(view: &View, head: &Head, path: &str) -> Html {
     }
 }
 
-fn footer(view: &View, fools: bool, admin: bool) -> Html {
+pub(super) fn footer(view: &View, section: Section) -> Html {
+    let admin = section == Section::Admin;
+    let fools = april_fools(view.now) && !admin;
     let (today, _) = view.app.views.get(view.now);
     html! {
-        footer.bottom {
+        footer.bottom role="contentinfo" {
             p { "今天 " span data-today { (thousands(today)) } " 次瀏覽" @if fools { "，今天寫的都是真的 🤥" } }
             p { "© " (taipei(view.now).year) " " (view.library.site.site_name) }
             div.corner {

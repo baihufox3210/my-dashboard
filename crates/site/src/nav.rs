@@ -263,7 +263,7 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
             swap(&page, "[data-results]");
             swap(&page, "[data-found]");
         } else {
-            swap(&page, "#main");
+            swap(&page, "#frame");
             swap(&page, "header.top");
             // Now, because the browser looks where things have moved to right after this.
             crate::reveal();
