@@ -2,13 +2,12 @@
 //! tap makes it start and jump.
 
 use crate::achievements::unlock;
-use crate::effects::{canvas, palette, screen};
+use crate::effects::{canvas, colours, screen};
 use crate::pixels::{BUMPED, CACTUS, CLOUD, Drawing, GALLOP, LAND, MUSHROOM, ROCK, SITTING, STRETCH, TALL_CACTUS};
 use baihu_core::astro::moon_phase;
-use baihu_core::sky::Sky;
 use baihu_dom::wasm_bindgen::JsCast;
 use baihu_dom::web_sys::{CanvasRenderingContext2d, Element, Event, HtmlDialogElement, KeyboardEvent, MouseEvent, PointerEvent};
-use baihu_dom::{Ext, Listener, Store, body, calm, frames, from_html, media, now, on, random, root, typing, within};
+use baihu_dom::{Ext, Listener, Store, body, calm, frames, from_html, media, now, on, random, typing, within};
 use std::cell::{Cell, RefCell};
 use std::f64::consts::TAU;
 
@@ -273,8 +272,9 @@ impl Game {
         self.score.say(&format!("最高 {}，現在 {score}", best.max(score)));
         let (pen, width) = (&self.pen, self.run.width);
         pen.clear_rect(0.0, 0.0, width, HEIGHT);
-        pen.set_fill_style_str(palette().sky);
-        moon(pen, width - 74.0, 46.0);
+        let colours = colours();
+        pen.set_fill_style_str(&colours.sky);
+        moon(pen, width - 74.0, 46.0, colours.dark);
         let passed = |x: f64, share: f64, room: f64| (x - self.run.distance * share).rem_euclid(width + room) - room;
         for (x, y) in CLOUDS {
             let at = (passed(x * width, 0.12, 60.0).round(), y);
@@ -307,13 +307,12 @@ impl Game {
     }
 }
 
-/// The moon as it is tonight, in squares as well.
-fn moon(pen: &CanvasRenderingContext2d, x: f64, y: f64) {
+/// The moon as it is tonight, in squares as well. The colours are the other way round here, so
+/// this sky is light when the page has a dark one.
+fn moon(pen: &CanvasRenderingContext2d, x: f64, y: f64, light: bool) {
     const RADIUS: i32 = 8;
     let phase = moon_phase(now());
     let shade = (phase * TAU).cos();
-    // The colours are the other way round here, so the page has a dark sky when this one is light.
-    let light = root().attr("data-sky").as_deref().and_then(Sky::from_key).is_none_or(|sky| matches!(sky, Sky::Dusk | Sky::Night));
     for row in -RADIUS..RADIUS {
         let half = |radius: i32| (f64::from(radius * radius) - (f64::from(row) + 0.5).powi(2)).max(0.0).sqrt().round();
         let across = |from: f64, to: f64| (x + from * SQUARE, y + f64::from(row) * SQUARE, (to - from) * SQUARE);

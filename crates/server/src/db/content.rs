@@ -304,6 +304,8 @@ pub struct Upload {
     pub animated: bool,
     pub legacy: bool,
     pub created_at: i64,
+    /// Nothing shines through this picture for sure. The file says so, not the database.
+    pub opaque: bool,
 }
 
 pub fn uploads(connection: &Connection) -> rusqlite::Result<HashMap<String, Upload>> {
@@ -318,6 +320,7 @@ pub fn uploads(connection: &Connection) -> rusqlite::Result<HashMap<String, Uplo
             animated: row.get(6)?,
             legacy: row.get(7)?,
             created_at: row.get(8)?,
+            opaque: false,
         })
     };
     connection
@@ -347,7 +350,7 @@ pub fn add_upload(connection: &Connection, upload: &Upload) -> rusqlite::Result<
 }
 
 /// Files uploaded here before `before` that nothing mentions any more: no post, draft, old
-/// version, friend, track or profile.
+/// version, friend, track, profile or wallpaper.
 pub fn unused_uploads(connection: &Connection, before: i64) -> rusqlite::Result<Vec<String>> {
     connection
         .prepare(
@@ -413,10 +416,13 @@ mod tests {
     fn finds_unused_uploads() {
         let db = crate::testing::database();
         db.write_now(|c| {
-            for (name, legacy) in [("used.webp", false), ("old.webp", false), ("legacy.webp", true), ("music.mp3", false)] {
+            for (name, legacy) in
+                [("used.webp", false), ("wall.webp", false), ("old.webp", false), ("legacy.webp", true), ("music.mp3", false)]
+            {
                 add_upload(c, &Upload { name: name.into(), mime: "x".into(), legacy, created_at: 1, ..Upload::default() })?;
             }
             save_site(c, &Site { avatar: "/uploads/used.webp".into(), ..Site::default() }, 1)?;
+            save_setting(c, "wallpaper", r#"{"computer":{"url":"/uploads/wall.webp"}}"#, 1)?;
             add_track(
                 c,
                 &Track {

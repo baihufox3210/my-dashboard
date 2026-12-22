@@ -5,12 +5,12 @@ use crate::achievements::unlock;
 use crate::pixels::{GALLOP, strip};
 use crate::{fountain, life, runner, zerg};
 use baihu_core::astro::{moon_phase, moon_picture};
-use baihu_core::sky::{Palette, Sky};
 use baihu_core::time::taipei;
 use baihu_dom::wasm_bindgen::JsCast;
 use baihu_dom::web_sys::{CanvasRenderingContext2d, CustomEvent, CustomEventInit, Element, Event, HtmlCanvasElement, KeyboardEvent};
 use baihu_dom::{
-    Ext, How, after, body, calm, document, find, find_all, frames, from_html, listen, make, now, on, pick, random, root, say, window,
+    Ext, How, after, body, calm, computed, document, find, find_all, frames, from_html, listen, make, now, on, pick, random, root, say,
+    window,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -107,8 +107,17 @@ fn show(html: &str, milliseconds: i32) {
     after(milliseconds, move || layer.remove()).forever();
 }
 
-pub fn palette() -> Palette {
-    root().attr("data-sky").as_deref().and_then(Sky::from_key).unwrap_or(Sky::Night).palette()
+/// The colours of the page as they are right now.
+pub struct Colours {
+    pub sky: String,
+    pub ink: String,
+    pub soft: String,
+    pub dark: bool,
+}
+
+pub fn colours() -> Colours {
+    let of = |name: &str| computed(&root(), name);
+    Colours { sky: of("--sky"), ink: of("--ink"), soft: of("--soft"), dark: of("color-scheme") == "dark" }
 }
 
 pub fn screen() -> (f64, f64) {
@@ -300,10 +309,10 @@ fn matrix() {
     const SIZE: f64 = 17.0;
     let (width, height) = screen();
     let Some((canvas, pen)) = canvas(width, height) else { return };
-    let colours = palette();
+    let colours = colours();
     let letters: Vec<String> = LETTERS.chars().map(String::from).collect();
     canvas.set_class_name("egg matrix");
-    pen.set_fill_style_str(colours.ink);
+    pen.set_fill_style_str(&colours.ink);
     pen.fill_rect(0.0, 0.0, width, height);
     pen.set_font(&format!("{SIZE}px monospace"));
     body().add(&canvas);
@@ -315,10 +324,10 @@ fn matrix() {
         while drawn < (passed / 34.0) as u32 {
             drawn += 1;
             pen.set_global_alpha(0.1);
-            pen.set_fill_style_str(colours.ink);
+            pen.set_fill_style_str(&colours.ink);
             pen.fill_rect(0.0, 0.0, width, height);
             pen.set_global_alpha(1.0);
-            pen.set_fill_style_str(colours.sky);
+            pen.set_fill_style_str(&colours.sky);
             for (column, y) in drops.iter_mut().enumerate() {
                 let _ = pen.fill_text(pick(&letters), column as f64 * SIZE, *y * SIZE);
                 *y = if *y * SIZE > height && random(30) == 0 { 0.0 } else { *y + 1.0 };

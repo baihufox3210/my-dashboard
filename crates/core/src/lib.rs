@@ -3,6 +3,7 @@
 
 pub mod achievements;
 pub mod astro;
+pub mod colour;
 pub mod crop;
 pub mod greeting;
 pub mod highlight;

@@ -5,7 +5,7 @@ use super::{font, moon};
 use crate::error::{Error, Result};
 use ab_glyph::{Font, FontRef, Glyph, PxScale, ScaleFont, point};
 use baihu_core::crop::Crop;
-use baihu_core::sky::{Sky, rgb};
+use baihu_core::sky::Sky;
 use baihu_core::text::{is_cjk, is_cjk_punctuation};
 use image::{DynamicImage, Rgb, RgbImage, imageops};
 
@@ -22,7 +22,7 @@ pub fn from_cover(bytes: &[u8], crop: Crop) -> Result<Vec<u8>> {
 /// For pages without a picture: the title next to the moon as it was when the post came out.
 pub fn from_title(title: &str, site: &str, phase: f64) -> Result<Vec<u8>> {
     let palette = Sky::Night.palette();
-    let (sky, ink, soft) = (rgb(palette.sky), rgb(palette.ink), rgb(palette.soft));
+    let (sky, ink, soft) = (palette.sky.0, palette.ink.0, palette.soft.0);
     let mut card = RgbImage::from_pixel(WIDTH, HEIGHT, Rgb(sky));
     let disc = moon::draw(moon::step(phase), 380);
     for (x, y, light) in disc.enumerate_pixels() {

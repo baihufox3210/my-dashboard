@@ -1,6 +1,7 @@
 //! Everything public, kept in memory and rebuilt after each change in the admin, so pages are
 //! made without touching the database.
 
+use crate::config::Config;
 use crate::db::Db;
 use crate::db::content::{self, Friend, Site, Track, Upload, upload_name};
 use crate::db::posts::{self, Kind, Post};
@@ -8,10 +9,10 @@ use crate::error::Result;
 use crate::media::font::Subset;
 use crate::media::pictures::Variant;
 use crate::media::{font, pictures};
+use crate::wallpaper::{self, Wall, Wallpaper};
 use baihu_core::achievements::BIG_WORDS;
 use baihu_core::crop::{COVER_RATIO, Crop};
 use baihu_core::markdown::{self, Heading, Options, Picture};
-use baihu_core::sky::Sky;
 use baihu_core::text::{self, Stats};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -19,9 +20,11 @@ use std::sync::Arc;
 
 const INLINE_WIDTHS: [u32; 3] = [640, 1280, 1920];
 const COVER_WIDTHS: [u32; 4] = [640, 1280, 1920, 2560];
+/// How much of the introduction the front page shows; the rest is one link away.
+const STATEMENT: usize = 120;
 
 /// Titles that are part of the pages themselves; their characters go into the title font.
-const FIXED_TITLES: &str = "文章作品朋友關於留言近況搜尋登入管理全部篇件位則找不到這一頁現在經歷興趣網站怎麼做的隱私出處年月日總覽流量音樂個人資料系統草稿新增編輯設定會記錄用最造訪看目呢，。？！、：「」（）…與還沒寫完回兩週瀏半來發布了什舊版本刪掉和中裝置備份程式客紀面地區從哪裡源器業加其他標籤簡單介紹我點問題";
+const FIXED_TITLES: &str = "文章作品朋友關於留言近況搜尋登入管理全部篇件位則找不到這一頁現在經歷興趣網站怎麼做的隱私出處年月日總覽流量音樂個人資料系統草稿新增編輯設定會記錄用最造訪看目呢，。？！、：「」（）…與還沒寫完回兩週瀏半來發布了什舊版本刪掉和中裝置備份程式客紀面地區從哪裡源器業加其他標籤簡單介紹我點問題桌";
 
 pub struct Entry {
     pub post: Post,
@@ -65,20 +68,21 @@ impl Signer {
         Self(secret.into())
     }
 
-    fn sign(&self, file: &str, key: &str) -> String {
-        let inner = Sha256::digest(format!("{}|{file}|{key}", self.0));
+    fn sign(&self, file: &str, name: &str) -> String {
+        let inner = Sha256::digest(format!("{}|{file}|{name}", self.0));
         Sha256::digest([self.0.as_bytes(), &inner[..]].concat()).iter().take(6).map(|byte| format!("{byte:02x}")).collect()
     }
 
-    pub fn address(&self, file: &str, variant: Variant) -> String {
-        let key = variant.key();
-        format!("/img/{file}/{key}-{}.webp", self.sign(file, &key))
+    pub fn address(&self, upload: &Upload, variant: Variant) -> String {
+        let name = format!("{}.{}", variant.key(), if upload.opaque { "jpg" } else { "webp" });
+        format!("/img/{}/{}-{name}", upload.name, self.sign(&upload.name, &name))
     }
 
     /// Reads the last part of a picture's address back, if it was made here.
     pub fn check(&self, file: &str, name: &str) -> Option<Variant> {
-        let (key, signature) = name.strip_suffix(".webp")?.rsplit_once('-')?;
-        (self.sign(file, key) == signature).then(|| Variant::parse(key)).flatten()
+        let (signature, name) = name.split_once('-')?;
+        let (key, _) = name.rsplit_once('.').filter(|_| self.sign(file, name) == signature)?;
+        Variant::parse(key)
     }
 }
 
@@ -92,6 +96,11 @@ pub struct Library {
     pub biography: String,
     pub experience: String,
     pub update: String,
+    /// The introduction as it stands on the front page, in large letters.
+    pub statement: String,
+    pub wallpaper: Option<Wallpaper>,
+    /// How pages show the wallpaper.
+    pub wall: Option<Wall>,
     pub font: Subset,
     /// The style sheet, compressed, and the hash that is part of its address.
     pub styles: (String, Vec<u8>),
@@ -104,11 +113,15 @@ pub struct Hit<'a> {
 }
 
 impl Library {
-    pub fn load(db: &Db, signer: &Signer, site_url: &str) -> Result<Self> {
-        let (site, posts, friends, tracks, uploads) =
-            db.read_now(|c| Ok((content::site(c)?, posts::all(c)?, content::friends(c)?, content::tracks(c)?, content::uploads(c)?)))?;
+    pub fn load(db: &Db, signer: &Signer, config: &Config) -> Result<Self> {
+        let (site, posts, friends, tracks, mut uploads, wallpaper) = db.read_now(|c| {
+            Ok((content::site(c)?, posts::all(c)?, content::friends(c)?, content::tracks(c)?, content::uploads(c)?, wallpaper::load(c)?))
+        })?;
+        for upload in uploads.values_mut().filter(|upload| upload.mime.starts_with("image/")) {
+            upload.opaque = pictures::opaque(&config.uploads.join(&upload.name));
+        }
         let picture = |url: &str| inline(&uploads, signer, url);
-        let options = Options { site: site_url, picture: &picture };
+        let options = Options { site: &config.site_url, picture: &picture };
         let render = |source: &str| markdown::render(source, &options).html;
         let (biography, experience, update) = (render(&site.biography), render(&site.experience), render(&site.update_text));
         let (mut articles, mut projects) = (Vec::new(), Vec::new());
@@ -128,7 +141,8 @@ impl Library {
             };
             if entry.post.kind == Kind::Article { articles.push(entry) } else { projects.push(entry) }
         }
-        let mut titles: Vec<&str> = vec![FIXED_TITLES, BIG_WORDS, &site.site_name, &site.name, &site.quote, &site.update_title];
+        let statement = text::shorten(&text::squeeze(&site.introduction), STATEMENT);
+        let mut titles: Vec<&str> = vec![FIXED_TITLES, BIG_WORDS, &site.site_name, &site.name, &site.quote, &site.update_title, &statement];
         for entry in articles.iter().chain(&projects) {
             let f = &entry.post.fields;
             titles.extend([&f.title, &f.category].into_iter().chain(&f.tags).map(String::as_str));
@@ -137,9 +151,26 @@ impl Library {
         titles.extend(friends.iter().map(|friend| friend.name.as_str()));
         let texts = markdown_headings(&[&site.biography, &site.experience, &site.update_text], &options);
         let font = Subset::new(titles.into_iter().map(str::to_owned).chain(texts))?;
-        let css = stylesheet(&font.hash);
+        let css = stylesheet(&font.hash, wallpaper.as_ref());
         let styles = (font::hash(css.as_bytes()), crate::assets::pack(css.as_bytes(), 9));
-        Ok(Self { articles, projects, friends, tracks, biography, experience, update, font, styles, signer: signer.clone(), uploads, site })
+        let wall = wallpaper.as_ref().map(|wallpaper| wallpaper::wall(wallpaper, &uploads, signer));
+        Ok(Self {
+            articles,
+            projects,
+            friends,
+            tracks,
+            biography,
+            experience,
+            update,
+            statement,
+            wallpaper,
+            wall,
+            font,
+            styles,
+            signer: signer.clone(),
+            uploads,
+            site,
+        })
     }
 
     pub fn entries(&self) -> impl Iterator<Item = &Entry> {
@@ -188,7 +219,7 @@ impl Library {
         let widest = crop.region(upload.width.into(), upload.height.into(), ratio)[2].round() as u32;
         let mut widths: Vec<u32> = widths.iter().map(|width| (*width).min(widest.max(1))).collect();
         widths.dedup();
-        let address = |width: u32| self.signer.address(&upload.name, Variant { width, frame: Some((crop, ratio)) });
+        let address = |width: u32| self.signer.address(upload, Variant { width, frame: Some((crop, ratio)) });
         Framed {
             src: address(widths[widths.len() / 2]),
             srcset: widths.iter().map(|width| format!("{} {width}w", address(*width))).collect::<Vec<_>>().join(", "),
@@ -269,7 +300,7 @@ fn inline(uploads: &HashMap<String, Upload>, signer: &Signer, url: &str) -> Opti
             .into_iter()
             .filter(|width| *width < upload.width)
             .chain((upload.width <= INLINE_WIDTHS[2]).then_some(upload.width));
-        let address = |width| signer.address(&upload.name, Variant { width, frame: None });
+        let address = |width| signer.address(upload, Variant { width, frame: None });
         picture.srcset = widths.map(|width| format!("{} {width}w", address(width))).collect::<Vec<_>>().join(", ");
         picture.src = address(INLINE_WIDTHS[1].min(upload.width));
     }
@@ -289,21 +320,9 @@ fn snippet(body: &str, words: &[String]) -> Option<String> {
 }
 
 /// The style sheet with the four skies and the current title font filled in.
-fn stylesheet(font: &str) -> String {
+fn stylesheet(font: &str, wallpaper: Option<&Wallpaper>) -> String {
     let mut css = format!("@font-face{{font-family:Title;src:url(/font/{font}.ttf) format(\"truetype\");font-display:swap}}\n");
-    for sky in Sky::ALL {
-        let p = sky.palette();
-        let scheme = if p.dark { "dark" } else { "light" };
-        css.push_str(&format!(
-            "[data-sky={}]{{--deep:{};--sky:{};--pale:{};--ink:{};--soft:{};color-scheme:{scheme}}}\n",
-            sky.key(),
-            p.deep,
-            p.sky,
-            p.pale,
-            p.ink,
-            p.soft
-        ));
-    }
+    css.push_str(&wallpaper::styles(wallpaper));
     css.push_str(crate::assets::STYLES);
     css
 }
@@ -314,7 +333,10 @@ mod tests {
     use crate::db::posts::Fields;
 
     fn library(posts: &[(&str, Kind, Fields)]) -> Library {
-        let db = crate::testing::database();
+        let (db, directory) = (crate::testing::database(), crate::testing::directory());
+        let config = Config::from_values(&directory, |_| None).unwrap();
+        std::fs::create_dir_all(&config.uploads).unwrap();
+        std::fs::write(config.uploads.join("big.webp"), b"RIFF\0\0\0\0WEBPVP8 ").unwrap();
         db.write_now(|c| {
             for (index, (id, kind, fields)) in posts.iter().enumerate() {
                 posts::publish(c, id, *kind, fields.clone(), index as i64)?;
@@ -329,7 +351,7 @@ mod tests {
             )
         })
         .unwrap();
-        Library::load(&db, &Signer::new("secret"), "").unwrap()
+        Library::load(&db, &Signer::new("secret"), &config).unwrap()
     }
 
     fn article(title: &str, body: &str) -> Fields {
@@ -368,13 +390,22 @@ mod tests {
     #[test]
     fn picture_addresses_are_signed() {
         let signer = Signer::new("secret");
-        let variant = Variant { width: 640, frame: None };
-        let address = signer.address("a.webp", variant);
-        let name = address.rsplit('/').next().unwrap();
-        assert_eq!(signer.check("a.webp", name), Some(variant));
-        assert_eq!(signer.check("b.webp", name), None);
-        assert_eq!(signer.check("a.webp", &name.replace("w640", "w9000")), None);
-        assert_eq!(Signer::new("other").check("a.webp", name), None);
+        let crop = Crop::new(50.0, 100.0, 1.5);
+        for opaque in [true, false] {
+            let upload = Upload { name: "a.webp".into(), opaque, ..Upload::default() };
+            for variant in [Variant { width: 640, frame: None }, Variant { width: 640, frame: Some((crop, 4.0)) }] {
+                let address = signer.address(&upload, variant);
+                let name = address.strip_prefix("/img/a.webp/").unwrap();
+                assert_eq!(signer.check("a.webp", name), Some(variant));
+                assert_eq!(signer.check("b.webp", name), None);
+                assert_eq!(signer.check("a.webp", &name.replace("w640", "w9000")), None);
+                assert_eq!(signer.check("a.webp", &format!("{name}g")), None);
+                assert_eq!(Signer::new("other").check("a.webp", name), None);
+            }
+        }
+        for bad in ["", "-", "v2w640.jpg", "-v2w640.jpg"] {
+            assert_eq!(signer.check("a.webp", bad), None, "{bad}");
+        }
     }
 
     #[test]
@@ -392,7 +423,8 @@ mod tests {
         assert!(animated.style.contains("object-position:50.00% 80.00%"));
         assert!(cover("c").is_none());
         let html = &library.find(Kind::Article, "c").unwrap().html;
-        assert!(html.contains("width=\"2560\" height=\"1440\" srcset=\"/img/big.webp/w640-"), "{html}");
+        assert!(html.contains("width=\"2560\" height=\"1440\" srcset=\"/img/big.webp/"), "{html}");
+        assert!(html.contains("-v2w1920.jpg 1920w\""), "nothing shines through this one: {html}");
     }
 
     #[test]

@@ -90,8 +90,33 @@ body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Son
 
 .picture-field .cover{margin:0}
 .picture-field .avatar{width:132px}
+.switch{display:flex;gap:26px;border:0;margin:0 0 6px;padding:0;min-width:0}
+.write .switch label{cursor:pointer;font-size:inherit}
+.switch input{position:absolute;opacity:0;width:1px;height:1px;padding:0}
+.switch label:hover span,.switch :checked+span{color:var(--ink)}
+.switch :checked+span{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.35em}
+.switch :focus-visible+span{outline:2px solid currentColor;outline-offset:4px;border-radius:2px}
+.bench:has(.switch [value=computer]:checked) [data-for=phone],.bench:has(.switch [value=phone]:checked) [data-for=computer]{display:none}
+.picture-field:not(:has([data-frame][hidden]))+.meta{display:none}
+:is(.computer,.phone){display:block;position:relative;overflow:hidden;border-radius:3px;background:var(--wash)}
+.computer{width:min(640px,100%);aspect-ratio:16/9}
+.phone{width:min(191px,100%);aspect-ratio:9/17}
+:is(.computer,.phone) img{display:block;width:100%;height:100%;object-fit:cover}
+.write .check{display:flex;align-items:center;gap:12px;width:fit-content;color:inherit;font-size:inherit;cursor:pointer}
+.check input{appearance:none;flex:none;width:15px;height:15px;margin:0;padding:0;border:1px solid currentColor;border-radius:50%;background:none}
+.check input:checked{background:currentColor;box-shadow:inset 0 0 0 3px var(--sky)}
+.samples{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;max-width:900px}
+.samples[data-for=phone]{max-width:560px}
+.samples figure{margin:0}
+.samples figure>div{width:100%}
+.samples img{filter:saturate(var(--vivid))}
+.samples figure>div::before,.samples figure>div::after{content:"";position:absolute;inset:0}
+.samples figure>div::before{z-index:1;background:var(--light);mix-blend-mode:multiply}
+.samples figure>div::after{z-index:1;background:linear-gradient(transparent 20%,var(--sky-veil) 70%)}
+.samples p{position:absolute;z-index:2;inset:auto 0 10%;text-align:center;font:400 26px/1.3 var(--title);color:var(--ink)}
+.samples figcaption{margin-top:6px;font-size:15px}
 .picture-field img{user-select:none;-webkit-user-drag:none}
-.picture-tools{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:10px}
+.picture-tools{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 24px;margin-top:10px}
 .write .picture-tools label,.picture-tools label,.document label{display:inline-flex;align-items:baseline;gap:8px;cursor:pointer;font-size:inherit;color:inherit}
 .pick input[type=file]{font-size:14px;width:auto;margin:0;padding:3px 8px}
 ::file-selector-button{font:inherit;border:0;border-radius:2px;background:var(--ink);color:var(--sky);padding:4px 14px;margin:0 12px 0 0;cursor:pointer}
@@ -141,7 +166,8 @@ body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Son
    reaches the bottom of the screen and scrolls by itself. */
 .editor{display:contents}
 body:has(.editor) .bottom{display:none}
-.editor .side{height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));padding-bottom:0;overflow:hidden}
+.editor .side{height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));margin-bottom:0;padding-bottom:0;overflow:hidden;background:var(--pale)}
+.editor .side::after{display:none}
 .commands{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 20px;width:100%;flex:none;padding-bottom:22px}
 .commands>:is(.back,.state,.meta,.views){grid-column:1/-1;justify-self:start}
 .commands .state{margin-top:14px;line-height:1.6}
@@ -228,9 +254,9 @@ body:has(.editor) .bottom{display:none}
 .framing{display:none}
 .moving .framing{display:flex;align-items:center}
 .moving .picture-tools:not(.framing){display:none}
-.moving :is(.cover,.avatar){cursor:grab;touch-action:none;outline:2px solid var(--ink);outline-offset:4px;border-radius:3px}
+.moving :is(.cover,.avatar,.computer,.phone){cursor:grab;touch-action:none;outline:2px solid var(--ink);outline-offset:4px;border-radius:3px}
 .moving .avatar{width:min(280px,100%);border-radius:50%}
-.moving.held :is(.cover,.avatar){cursor:grabbing}
+.moving.held :is(.cover,.avatar,.computer,.phone){cursor:grabbing}
 .write .framing .zoom,.framing .zoom{display:flex;align-items:center;gap:14px;flex:0 1 300px;white-space:nowrap;color:var(--soft)}
 .zoom input[type=range]{appearance:none;flex:1;min-width:60px;height:26px;padding:0;margin:0;background:none;cursor:pointer}
 .zoom input::-webkit-slider-runnable-track{height:2px;background:var(--line)}
@@ -241,14 +267,13 @@ body:has(.editor) .bottom{display:none}
 :is(.problem,.notice) button{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.28em}
 
 @media (min-width:1280px){
-  html:has(.editor){--half:calc((100vw - var(--left))/2);--planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0 calc(100% - var(--half)),var(--deep) 0)}
+  html:has(.editor){--half:calc((100vw - var(--left))/2)}
   main:has(>.editor){grid-template-columns:var(--left) minmax(0,1fr) var(--half);height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));flex:none}
   .editor>:is(.side,.stage,.more){position:static;height:100%}
   .editor>:is(.stage,.more){overflow-y:auto;overscroll-behavior:contain}
   .editor .views{display:none!important}
 }
 @media (max-width:1279px){
-  html:has(.editor){--planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0)!important}
   .editor .side{grid-row:1/3}
   .editor>.more{grid-column:2;background:none;padding:26px clamp(48px,3.4vw,66px) 60px}
   .editor[data-show=write] .more,.editor[data-show=read] :is(.source,.hint){display:none}

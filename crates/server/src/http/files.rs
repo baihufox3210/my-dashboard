@@ -7,7 +7,7 @@ use crate::db::content::{upload_name, valid_name};
 use crate::error::{Error, Result};
 use crate::library::Entry;
 use crate::media::font::PACKED;
-use crate::media::{card, moon};
+use crate::media::{card, moon, pictures};
 use axum::body::Body;
 use axum::extract::{Path, Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
@@ -69,15 +69,9 @@ pub async fn upload(State(app): State<Arc<App>>, Path(name): Path<String>, reque
 
 pub async fn picture(State(app): State<Arc<App>>, Path((name, variant)): Path<(String, String)>) -> Result<Response> {
     let known = valid_name(&name).then(|| app.signer.check(&name, &variant)).flatten().ok_or_else(Error::not_found)?;
-    let source = app.config.uploads.join(&name);
-    let cache = PathBuf::from("img").join(&name).join(format!("{}.webp", known.key()));
-    let bytes = app
-        .cached(cache, move || {
-            let bytes = std::fs::read(&source).map_err(|_| Error::not_found())?;
-            known.render(&bytes)
-        })
-        .await?;
-    Ok(file(bytes, "image/webp", FOREVER))
+    let bytes = app.picture(&name, known).await?;
+    let mime = pictures::sniff(&bytes).ok_or_else(|| Error::internal("a smaller version of a picture is broken"))?;
+    Ok(file(bytes, mime, FOREVER))
 }
 
 pub async fn moon_picture(State(app): State<Arc<App>>, Path(name): Path<String>) -> Result<Response> {

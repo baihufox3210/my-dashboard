@@ -16,9 +16,10 @@ use baihu_core::time::{DAY, date_label, duration, full_date, relative, taipei, t
 use maud::{Html, html};
 use serde_json::json;
 
-// How wide covers are on the screen: on the front page, in the list of articles, and from one
-// side of the wide plane to the other.
-const HOME_SIZES: &str = "(min-width: 2088px) 32vw, (min-width: 1080px) 50vw, (min-width: 760px) 72vw, 100vw";
+// How wide covers are on the screen: on the front page, next to the articles there, in the list
+// of articles, and from one side of the wide plane to the other.
+const HOME_SIZES: &str = "(min-width: 2178px) 30vw, (min-width: 1080px) 52vw, (min-width: 760px) 72vw, 100vw";
+const WORKS_SIZES: &str = "(min-width: 1080px) 21vw, (min-width: 760px) 27vw, 100vw";
 const LIST_SIZES: &str = "(min-width: 1772px) 25vw, (min-width: 1149px) 36vw, (min-width: 760px) 72vw, 100vw";
 const WIDE_SIZES: &str = "(min-width: 760px) 80vw, 100vw";
 
@@ -38,35 +39,41 @@ const PLACES: [(&str, &str); 3] = [
     ),
 ];
 
-/// Who the site belongs to: the left plane of the front page and of the introduction, and on
-/// phones a first page that fills the screen, with an arrow to the next one.
-fn person(view: &View) -> Html {
+/// The way from a page that fills the screen to the next one.
+fn onward(to: &str) -> Html {
+    html! { a.down href=(to) aria-label="往下看" { svg viewBox="0 0 30 16" aria-hidden="true" { path d="M2 2l13 11L28 2" {} } } }
+}
+
+fn words(tags: &[String]) -> Html {
+    html! { @if !tags.is_empty() { p.words { @for tag in tags { span { "#" (tag) } } } } }
+}
+
+/// Whose site this is: the first page of the front page, and on wide screens the left plane of
+/// the introduction, which has the tags as well.
+fn person(view: &View, tags: &[String]) -> Html {
     let site = &view.library.site;
     html! {
-        aside.side.person {
-            button.portrait type="button" data-messages=(json!(site.avatar_messages)) aria-label="點頭像看一句話" {
-                @match view.library.avatar(&site.avatar, baihu_core::crop::CENTER, 300) {
-                    Some(picture) => (framed(&picture, "avatar", "300px", &format!("{} 的頭像", site.name), false)),
-                    None => span.avatar.letter aria-hidden="true" { (site.name.chars().next().unwrap_or('?')) }
-                }
+        button.portrait type="button" data-messages=(json!(site.avatar_messages)) aria-label="點頭像看一句話" {
+            @match view.library.avatar(&site.avatar, baihu_core::crop::CENTER, 300) {
+                Some(picture) => (framed(&picture, "avatar", "300px", &format!("{} 的頭像", site.name), false)),
+                None => span.avatar.letter aria-hidden="true" { (site.name.chars().next().unwrap_or('?')) }
             }
-            h1 { (site.name) }
-            @if !site.quote.is_empty() { p.quote { (site.quote) } }
-            @if !site.tags.is_empty() { p.words { @for tag in &site.tags { span { "#" (tag) } } } }
-            @if !site.socials.is_empty() {
-                p.places {
-                    @for social in &site.socials {
-                        a href=(social.url) rel="me noopener" target="_blank" title=(social.name) {
-                            @match PLACES.iter().find(|(name, _)| social.name.eq_ignore_ascii_case(name)) {
-                                Some((_, shape)) => { svg viewBox="0 0 24 24" aria-hidden="true" { path fill-rule="evenodd" d=(shape) {} } span.quiet { (social.name) } }
-                                None => (social.name)
-                            }
+        }
+        h1 { (site.name) }
+        @if !site.quote.is_empty() { p.quote { (site.quote) } }
+        (words(tags))
+        @if !site.socials.is_empty() {
+            p.places {
+                @for social in &site.socials {
+                    a href=(social.url) rel="me noopener" target="_blank" title=(social.name) {
+                        @match PLACES.iter().find(|(name, _)| social.name.eq_ignore_ascii_case(name)) {
+                            Some((_, shape)) => { svg viewBox="0 0 24 24" aria-hidden="true" { path fill-rule="evenodd" d=(shape) {} } span.quiet { (social.name) } }
+                            None => (social.name)
                         }
                     }
                 }
             }
         }
-        a.down href="#next" aria-label="往下看" { svg viewBox="0 0 30 16" aria-hidden="true" { path d="M2 2l13 11L28 2" {} } }
     }
 }
 
@@ -74,6 +81,7 @@ pub fn home(view: &View) -> Html {
     let library = &view.library;
     let site = &library.site;
     let phase = moon_phase(view.now);
+    let introduced = !library.statement.is_empty() || !site.update_text.is_empty();
     let mut head = Head::new(
         view,
         "個人介紹、作品集與 Blog",
@@ -94,24 +102,34 @@ pub fn home(view: &View) -> Html {
         view,
         &head,
         html! {
-            (person(view))
-            div.stage #next tabindex="0" role="region" aria-label="文章和作品" {
-                @if library.entries().next().is_none() { p.empty { "還沒有文章，晚點再來看看。" } }
-                (latest(view, Kind::Article, 8))
-                (latest(view, Kind::Project, 4))
+            section.person.page data-page aria-label="首頁" { (person(view, &[])) (onward(if introduced { "#introduction" } else { "#latest" })) }
+            @if introduced {
+                section.introduction.page #introduction data-page tabindex="-1" aria-label="介紹" {
+                    @if !library.statement.is_empty() { p.statement data-long[library.statement.chars().count() > 48] { (library.statement) } }
+                    div.now {
+                        @if !site.update_text.is_empty() { h2.label { (site.update_title) } div.prose { (Raw(&library.update)) } }
+                        (words(&site.tags))
+                        p { a href="/about" { "更多關於我" } }
+                    }
+                    (onward("#latest"))
+                }
             }
-            aside.more {
-                section.above {
-                    img.moon src=(moon_picture(phase)) width="960" height="960" alt=(format!("現在的月亮，亮了 {:.0}%", illumination(phase) * 100.0)) title=(tonight(view.now)) data-tonight fetchpriority="high";
-                    p.meta data-moon-day { (moon_day(view.now)) }
+            div.shelf.page #latest data-page tabindex="-1" {
+                div.stage role="region" aria-label="文章" {
+                    @if library.articles.is_empty() { p.empty { "還沒有文章，晚點再來看看。" } }
+                    (latest(view, Kind::Article, 8))
                 }
-                @if !site.update_text.is_empty() {
-                    section { h2.label { (site.update_title) } div.prose { (Raw(&library.update)) } }
-                }
-                @if let Some(track) = library.tracks.first() {
-                    noscript { p { (track.title) } audio controls preload="none" src=(track.file) {} }
-                    // The music, which is part of the frame, comes to stand here.
-                    div.dock {}
+                @if !library.projects.is_empty() { div.side.works role="region" aria-label="作品" { (latest(view, Kind::Project, 4)) } }
+                aside.more {
+                    section.above {
+                        img.moon src=(moon_picture(phase)) style=(format!("--picture:url({})", moon_picture(phase))) width="960" height="960" alt=(format!("現在的月亮，亮了 {:.0}%", illumination(phase) * 100.0)) title=(tonight(view.now)) data-tonight loading="lazy";
+                        p.meta data-moon-day { (moon_day(view.now)) }
+                    }
+                    @if let Some(track) = library.tracks.first() {
+                        noscript { p { (track.title) } audio controls preload="none" src=(track.file) {} }
+                        // The music, which is part of the frame, comes to stand here.
+                        div.dock {}
+                    }
                 }
             }
         },
@@ -120,12 +138,13 @@ pub fn home(view: &View) -> Html {
 
 fn latest(view: &View, kind: Kind, most: usize) -> Html {
     let entries = view.library.list(kind);
-    let (all, title) = if kind == Kind::Article { ("/blog", "最新文章") } else { ("/projects", "作品") };
+    let (all, title, sizes) =
+        if kind == Kind::Article { ("/blog", "最新文章", HOME_SIZES) } else { ("/projects", "作品", WORKS_SIZES) };
     html! {
         @if !entries.is_empty() {
             section {
                 h2.label { (title) small { a href=(all) aria-label=(format!("全部{}", kind.label())) { "全部" } } }
-                div.posts { @for (index, entry) in entries.iter().take(most).enumerate() { (post(view, entry, HOME_SIZES, index > 1)) } }
+                div.posts { @for (index, entry) in entries.iter().take(most).enumerate() { (post(view, entry, sizes, index > 1)) } }
             }
         }
     }
@@ -405,8 +424,8 @@ pub fn about(view: &View) -> Html {
         view,
         &head,
         html! {
-            (person(view))
-            div.stage #next tabindex="0" role="region" aria-label="關於我" {
+            aside.side.person data-page { (person(view, &site.tags)) (onward("#story")) }
+            div.stage #story data-page tabindex="0" role="region" aria-label="關於我" {
                 section {
                     h2.label { "關於我" }
                     @if library.biography.is_empty() { p.empty { "還沒寫。" } }
@@ -547,7 +566,11 @@ pub fn colophon(view: &View) -> Html {
                     h2.label { "怎麼做的" }
                     div.prose {
                         p { "全部用 Rust 寫成一個程式：伺服器、資料庫存取、圖片處理，還有在你瀏覽器裡執行的 WebAssembly。沒有前端框架，關掉 JavaScript 也能看文章、搜尋和留言。" }
-                        p { "背景是新莊現在的天色，由太陽的高度決定，從左邊的地平線一路深到右邊的天頂；月亮是照著今晚的月相算出來的。每篇文章日期旁邊的小月亮，是它發布那天的樣子，沒有封面的文章就用那天的月亮當封面。" }
+                        p {
+                            @if view.library.wall.is_some() { "背景的深淺跟著新莊現在的天色，由太陽的高度決定，天黑了桌布也會暗下來；" }
+                            @else { "背景是新莊現在的天色，由太陽的高度決定，從左邊的地平線一路深到右邊的天頂；" }
+                            "月亮是照著今晚的月相算出來的。每篇文章日期旁邊的小月亮，是它發布那天的樣子，沒有封面的文章就用那天的月亮當封面。"
+                        }
                         p {
                             "上線第 " (thousands((view.now - view.app.config.started).max(0) / DAY + 1)) " 天了，伺服器這次已經跑了 " (duration(view.now - view.app.awake_since)) "。"
                             @if let Some(changed) = view.library.changed() { "上次更新內容是" (relative(changed, view.now)) "，可以用 " a href="/feed.xml" data-plain { "RSS" } " 訂閱。" }
@@ -599,9 +622,11 @@ pub fn problem(view: &View, status: u16, message: &str, suggestion: Option<(&str
     )
 }
 
-/// For pages with nothing to say on the wide plane: the moon of tonight, as large as it gets.
+/// For pages with nothing to say on the wide plane: the picture behind it, or else the moon of
+/// tonight, as large as it gets.
 pub fn moonlight(view: &View) -> Html {
-    html! { div.stage.moonlight { img.moon src=(moon_picture(moon_phase(view.now))) width="960" height="960" alt=""; } }
+    let moon = view.library.wall.is_none().then(|| moon_picture(moon_phase(view.now)));
+    html! { div.stage.moonlight { @if let Some(moon) = moon { img.moon src=(moon) width="960" height="960" alt=""; } } }
 }
 
 /// What someone who asks for the settings file gets to read.

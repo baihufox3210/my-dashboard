@@ -4,7 +4,7 @@ use baihu_core::sky::{Sky, moon_day, tonight};
 use baihu_dom::js_sys::Reflect;
 use baihu_dom::wasm_bindgen::JsCast;
 use baihu_dom::web_sys::{Document, Event, HtmlElement, SubmitEvent};
-use baihu_dom::{Ext, after, document, every, find, find_all, now, on, root, window, within};
+use baihu_dom::{Ext, after, body, computed, document, every, find, find_all, make, now, on, root, window, within};
 
 const YEAR: i64 = 31_536_000;
 
@@ -54,8 +54,21 @@ fn show(sky: Sky) {
     }
     page.class("turning", true);
     page.set("data-sky", sky.key());
-    if let Some(meta) = find("meta[name=theme-color]") {
-        meta.set("content", sky.palette().pale);
-    }
+    frame(sky);
     after(1_000, move || page.class("turning", false)).forever();
+}
+
+/// Gives the bars of the browser the colour of the bar at the top. The page itself is still on
+/// its way from the old colours to the new ones, so something else is asked for them.
+fn frame(sky: Sky) {
+    let probe = make("i", "");
+    probe.set("data-sky", sky.key());
+    probe.set("data-choice", &root().attr("data-choice").unwrap_or_default());
+    probe.show(false);
+    body().add(&probe);
+    let colour = computed(&probe, "--pale");
+    probe.remove();
+    for meta in find_all("meta[name=theme-color]") {
+        meta.set("content", &colour);
+    }
 }

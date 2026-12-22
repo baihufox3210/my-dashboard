@@ -4,6 +4,7 @@ use crate::app::App;
 use crate::config::Config;
 use crate::db::{content, meta, posts, set_meta, visits};
 use crate::error::Result;
+use crate::media::pictures::Variant;
 use baihu_core::time::{DAY, HOUR, day_key, local_day, parse_day_key, taipei};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -108,7 +109,8 @@ fn empty_trash(directory: &Path, today: i64) -> Result<()> {
     Ok(())
 }
 
-/// Everything in the cache can be made again, so pictures of files that are gone are dropped.
+/// Everything in the cache can be made again, so pictures of files that are gone are dropped, and
+/// those that an earlier version of this program made.
 fn clean_cache(app: &App) -> Result<()> {
     let library = app.library();
     let Ok(entries) = std::fs::read_dir(app.config.cache().join("img")) else { return Ok(()) };
@@ -116,6 +118,13 @@ fn clean_cache(app: &App) -> Result<()> {
         let entry = entry?;
         if !entry.file_name().to_str().is_some_and(|name| library.uploads.contains_key(name)) {
             std::fs::remove_dir_all(entry.path())?;
+            continue;
+        }
+        for file in std::fs::read_dir(entry.path())? {
+            let path = file?.path();
+            if path.file_name().and_then(|name| name.to_str()).and_then(Variant::parse).is_none() {
+                std::fs::remove_file(path)?;
+            }
         }
     }
     Ok(())
@@ -171,8 +180,14 @@ mod tests {
         })
         .unwrap();
         let app = App::open(config, db).unwrap();
+        let current = format!("data/cache/img/used.webp/{}", Variant { width: 640, frame: None }.key());
+        for path in [&current, "data/cache/img/used.webp/w640.webp", "data/cache/img/gone.webp/w640.webp"] {
+            std::fs::create_dir_all(directory.join(path).parent().unwrap()).unwrap();
+            std::fs::write(directory.join(path), "x").unwrap();
+        }
         daily(&app, now).unwrap();
         let exists = |path: &str| directory.join(path).exists();
+        assert!(exists(&current) && !exists("data/cache/img/used.webp/w640.webp") && !exists("data/cache/img/gone.webp"));
         assert!(exists("data/backups/2026-12-22-120000.db"));
         assert!(exists("public/uploads/used.webp") && exists("public/uploads/old.webp"));
         assert!(!exists("public/uploads/unused.webp") && exists("data/trash/2026-12-22/unused.webp"));

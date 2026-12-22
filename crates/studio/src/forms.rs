@@ -42,7 +42,13 @@ fn warn(form: &Element) {
     let changed = Rc::new(Cell::new(false));
     for kind in ["input", "change"] {
         let changed = changed.clone();
-        on(form, kind, move |_: Event| changed.set(true)).forever();
+        on(form, kind, move |event: Event| {
+            // A switch only shows another part of the form.
+            if within(&event, ".switch").is_none() {
+                changed.set(true);
+            }
+        })
+        .forever();
     }
     let sent = changed.clone();
     on(form, "submit", move |_: SubmitEvent| sent.set(false)).forever();

@@ -12,6 +12,7 @@ mod library;
 mod media;
 mod pages;
 mod uploads;
+mod wallpaper;
 
 use app::App;
 use config::Config;
@@ -160,6 +161,7 @@ async fn run(app: Arc<App>, address: SocketAddr) -> std::io::Result<()> {
     let listener = tokio::net::TcpListener::bind(address).await?;
     tracing::info!("listening on http://{address}");
     let jobs = tokio::spawn(jobs::run(app.clone()));
+    tokio::spawn(wallpaper::prepare(app.clone()));
     let service = http::router(app).into_make_service_with_connect_info::<SocketAddr>();
     axum::serve(listener, service).with_graceful_shutdown(stopped()).await?;
     jobs.abort();

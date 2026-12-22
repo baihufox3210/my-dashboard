@@ -4,14 +4,21 @@ use crate::error::{Error, Result};
 use baihu_core::crop::Crop;
 use image::codecs::{gif::GifDecoder, png::PngDecoder, webp::WebPDecoder};
 use image::metadata::Orientation;
-use image::{AnimationDecoder, DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, imageops::FilterType};
-use std::io::Cursor;
+use image::{AnimationDecoder, DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, RgbImage, imageops::FilterType};
+use image_webp::{ColorType, EncoderParams, WebPEncoder};
+use std::io::{Cursor, Read};
+use std::path::Path;
 
 const LONGEST_SIDE: u32 = 2560;
-const STORED_QUALITY: u8 = 92;
-const SHOWN_QUALITY: u8 = 90;
+/// How good a picture is as a JPEG and as a WebP. The two encoders count differently.
+type Quality = [u8; 2];
+const STORED: Quality = [92, 92];
+const SHOWN: Quality = [85, 90];
 /// Files under this size are kept as they are when they hold no camera metadata.
 const SMALL: usize = 500 * 1024;
+/// Begins the address of every smaller version. Browsers keep those for a year, so a change to
+/// how they are made needs another one.
+const MADE: &str = "v2";
 
 /// Recognises a file by its first bytes; names and declared types are not trusted.
 pub fn sniff(bytes: &[u8]) -> Option<&'static str> {
@@ -87,22 +94,78 @@ fn decode(bytes: &[u8]) -> Result<DynamicImage> {
     Ok(picture)
 }
 
-pub fn encode_webp(picture: &DynamicImage, quality: u8) -> Result<Vec<u8>> {
+fn shines_through(picture: &DynamicImage) -> bool {
+    picture.color().has_alpha() && picture.to_rgba8().pixels().any(|pixel| pixel.0[3] < 255)
+}
+
+/// JPEG keeps a sky much smoother than the WebP encoder here does, which is only for pictures
+/// that something shines through.
+fn encode(picture: &DynamicImage, [jpeg, webp]: Quality) -> Result<Vec<u8>> {
+    if shines_through(picture) { encode_webp(picture, webp) } else { encode_jpeg(picture, jpeg) }
+}
+
+/// Whether the beginning of its file tells that nothing shines through a stored picture.
+pub fn opaque(path: &Path) -> bool {
+    let mut start = Vec::new();
+    let read = std::fs::File::open(path).and_then(|file| file.take(32).read_to_end(&mut start));
+    read.is_ok() && says_opaque(&start)
+}
+
+fn says_opaque(start: &[u8]) -> bool {
+    let flag = |at: usize| start.get(at).is_some_and(|byte| byte & 0x10 == 0);
+    match (sniff(start), start.get(12..16)) {
+        (Some("image/jpeg"), _) | (Some("image/webp"), Some(b"VP8 ")) => true,
+        (Some("image/webp"), Some(b"VP8X")) => flag(20),
+        (Some("image/webp"), Some(b"VP8L")) => flag(24),
+        _ => false,
+    }
+}
+
+fn webp(pixels: &[u8], width: u32, height: u32, colours: ColorType, quality: u8) -> Result<Vec<u8>> {
     let mut out = Vec::new();
-    let mut encoder = image_webp::WebPEncoder::new(&mut out);
-    let mut params = image_webp::EncoderParams::default();
+    let mut encoder = WebPEncoder::new(&mut out);
+    let mut params = EncoderParams::default();
     params.use_lossy = true;
     params.lossy_quality = quality;
     encoder.set_params(params);
-    let (width, height) = (picture.width(), picture.height());
-    let opaque = !picture.color().has_alpha() || picture.to_rgba8().pixels().all(|pixel| pixel.0[3] == 255);
-    let encoded = if opaque {
-        encoder.encode(picture.to_rgb8().as_raw(), width, height, image_webp::ColorType::Rgb8)
-    } else {
-        encoder.encode(picture.to_rgba8().as_raw(), width, height, image_webp::ColorType::Rgba8)
-    };
-    encoded.map_err(Error::internal)?;
+    encoder.encode(pixels, width, height, colours).map_err(Error::internal)?;
     Ok(out)
+}
+
+/// WebP pictures consist of blocks of 16 × 16 pixels. The encoder leaves what is missing in the
+/// last ones empty, which is green and stains the edge, and with an odd size it even forgets the
+/// last pixels. So it gets whole blocks, filled up with the edge, and the size is put right
+/// afterwards.
+fn whole_blocks(picture: &RgbImage, quality: u8) -> Result<Vec<u8>> {
+    let (width, height) = picture.dimensions();
+    let filled = RgbImage::from_fn(width.next_multiple_of(16), height.next_multiple_of(16), |x, y| {
+        *picture.get_pixel(x.min(width - 1), y.min(height - 1))
+    });
+    let mut file = webp(filled.as_raw(), filled.width(), filled.height(), ColorType::Rgb8, quality)?;
+    // It stands behind the 12 bytes of the file, 8 of the chunk and 6 of the frame.
+    for (at, size) in [(26, width), (28, height)] {
+        file[at..at + 2].copy_from_slice(&(size as u16).to_le_bytes());
+    }
+    Ok(file)
+}
+
+pub fn encode_webp(picture: &DynamicImage, quality: u8) -> Result<Vec<u8>> {
+    let colours = whole_blocks(&picture.to_rgb8(), quality)?;
+    if !shines_through(picture) {
+        return Ok(colours);
+    }
+    // What can be seen through has a chunk of its own, in front of the one with the colours.
+    let mut file = webp(picture.to_rgba8().as_raw(), picture.width(), picture.height(), ColorType::Rgba8, quality)?;
+    let mut at = 12;
+    while file.get(at..at + 4).is_some_and(|name| name != b"VP8 ") {
+        let size = u32::from_le_bytes([file[at + 4], file[at + 5], file[at + 6], file[at + 7]]);
+        at += 8 + size.next_multiple_of(2) as usize;
+    }
+    file.truncate(at);
+    file.extend(&colours[12..]);
+    let size = file.len() as u32 - 8;
+    file[4..8].copy_from_slice(&size.to_le_bytes());
+    Ok(file)
 }
 
 pub fn encode_jpeg(picture: &DynamicImage, quality: u8) -> Result<Vec<u8>> {
@@ -134,7 +197,8 @@ pub fn store(bytes: Vec<u8>) -> Result<Stored> {
         picture
     };
     let shape = Shape { width: picture.width(), height: picture.height(), animated: false };
-    Ok(Stored { bytes: encode_webp(&picture, STORED_QUALITY)?, mime: "image/webp", shape })
+    let bytes = encode(&picture, STORED)?;
+    Ok(Stored { mime: sniff(&bytes).unwrap_or(mime), bytes, shape })
 }
 
 /// A smaller version of a stored picture, cut to a frame when `frame` has a crop and a ratio.
@@ -148,13 +212,13 @@ impl Variant {
     /// Part of the address of the picture, so every crop has its own.
     pub fn key(self) -> String {
         match self.frame {
-            None => format!("w{}", self.width),
-            Some((crop, ratio)) => format!("w{}r{ratio:.3}x{:.2}y{:.2}z{:.3}", self.width, crop.x, crop.y, crop.scale),
+            None => format!("{MADE}w{}", self.width),
+            Some((crop, ratio)) => format!("{MADE}w{}r{ratio:.3}x{:.2}y{:.2}z{:.3}", self.width, crop.x, crop.y, crop.scale),
         }
     }
 
     pub fn parse(key: &str) -> Option<Self> {
-        let rest = key.strip_prefix('w')?;
+        let rest = key.strip_prefix(MADE)?.strip_prefix('w')?;
         let Some((width, rest)) = rest.split_once('r') else {
             return Some(Self { width: rest.parse().ok()?, frame: None });
         };
@@ -166,8 +230,7 @@ impl Variant {
     }
 
     pub fn render(self, bytes: &[u8]) -> Result<Vec<u8>> {
-        let picture = self.cut(&decode(bytes)?);
-        encode_webp(&picture, SHOWN_QUALITY)
+        encode(&self.cut(&decode(bytes)?), SHOWN)
     }
 
     pub fn cut(self, picture: &DynamicImage) -> DynamicImage {
@@ -232,7 +295,11 @@ mod tests {
     #[test]
     fn stores_photos_smaller_and_without_metadata() {
         let stored = store(file(&picture(4000, 2000), ImageFormat::Jpeg)).unwrap();
-        assert_eq!((stored.mime, stored.shape.width, stored.shape.height), ("image/webp", 2560, 1280));
+        assert_eq!((stored.mime, stored.shape.width, stored.shape.height), ("image/jpeg", 2560, 1280));
+        let mut glass = picture(4000, 2000).to_rgba8();
+        glass.put_pixel(9, 9, image::Rgba([0; 4]));
+        let glass = store(file(&DynamicImage::ImageRgba8(glass), ImageFormat::Png)).unwrap();
+        assert_eq!((glass.mime, glass.shape), ("image/webp", stored.shape));
         let small = file(&picture(40, 20), ImageFormat::Png);
         assert_eq!(store(small.clone()).unwrap().bytes, small);
         assert!(store(b"<?php system($_GET['c']);".to_vec()).is_err());
@@ -256,11 +323,38 @@ mod tests {
     }
 
     #[test]
+    fn edges_keep_their_colours() {
+        let off = |a: &DynamicImage, b: &DynamicImage, x: u32, y: u32| {
+            use image::GenericImageView;
+            a.get_pixel(x, y).0.into_iter().zip(b.get_pixel(x, y).0).map(|(a, b)| u32::from(a.abs_diff(b))).max().unwrap()
+        };
+        for (width, height) in [(64, 48), (65, 49), (79, 63), (72, 56), (33, 1), (1, 1)] {
+            let full = DynamicImage::ImageRgb8(RgbImage::from_pixel(width, height, Rgb([200, 120, 190])));
+            let clear = |x: u32, y: u32| image::Rgba([200, 120, 190, if (x + y).is_multiple_of(40) { 0 } else { 255 }]);
+            let glass = DynamicImage::ImageRgba8(image::RgbaImage::from_fn(width, height, clear));
+            let veiled = DynamicImage::ImageRgba8(full.to_rgba8());
+            for (picture, bytes, mime, solid) in [
+                (&full, encode(&full, SHOWN), "image/jpeg", true),
+                (&full, encode(&veiled, SHOWN), "image/jpeg", true),
+                (&full, encode_webp(&full, 90), "image/webp", true),
+                (&glass, encode(&glass, SHOWN), "image/webp", false),
+            ] {
+                let bytes = bytes.unwrap();
+                assert_eq!((sniff(&bytes), says_opaque(&bytes)), (Some(mime), solid));
+                assert_eq!(shape(&bytes), Some(Shape { width, height, animated: false }));
+                let shown = decode(&bytes).unwrap();
+                let worst = (0..width).flat_map(|x| (0..height).map(move |y| (x, y))).map(|(x, y)| off(picture, &shown, x, y)).max();
+                assert!(worst <= Some(6), "{mime} {width} × {height}: {worst:?}");
+            }
+        }
+    }
+
+    #[test]
     fn variants() {
         let cover = Variant { width: 480, frame: Some((Crop::new(50.0, 100.0, 1.0), 4.0)) };
         assert_eq!(Variant::parse(&cover.key()), Some(cover));
-        assert_eq!(Variant::parse("w640"), Some(Variant { width: 640, frame: None }));
-        for bad in ["", "640", "wx", "w1r4", "w1r4x5y6"] {
+        assert_eq!(Variant::parse("v2w640"), Some(Variant { width: 640, frame: None }));
+        for bad in ["", "640", "w640", "v2", "v2wx", "v2w1r4", "v2w1r4x5y6"] {
             assert_eq!(Variant::parse(bad), None, "{bad}");
         }
         let cut = cover.cut(&picture(1600, 900));
@@ -268,6 +362,6 @@ mod tests {
         // The bottom of the picture has the most green.
         assert!(cut.to_rgb8().get_pixel(10, 110).0[1] > 230);
         assert_eq!(cover.cut(&picture(100, 100)).width(), 100, "never larger than the source");
-        assert!(sniff(&cover.render(&file(&picture(800, 400), ImageFormat::Png)).unwrap()) == Some("image/webp"));
+        assert_eq!(sniff(&cover.render(&file(&picture(800, 400), ImageFormat::Png)).unwrap()), Some("image/jpeg"));
     }
 }

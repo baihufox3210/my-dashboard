@@ -1,13 +1,14 @@
 //! What the public pages do in the browser. Every page works without this; with it, links open
 //! in place, so music keeps playing and the moon travels from page to page.
 
-mod first;
 mod forms;
 mod here;
 mod nav;
+mod pages;
 mod player;
 mod reading;
 mod sky;
+mod wall;
 
 use baihu_dom::wasm_bindgen::{self, prelude::wasm_bindgen};
 use baihu_dom::web_sys::{Event, MouseEvent};
@@ -16,11 +17,12 @@ use baihu_dom::{Ext, after, announce, body, document, explain_panics, find, find
 #[wasm_bindgen(start)]
 fn start() {
     explain_panics();
+    wall::start();
     sky::start();
     forms::start();
     reading::start();
     nav::start();
-    first::start();
+    pages::start();
     player::start();
     here::start();
     // The letters of the titles may arrive after this program.
@@ -39,18 +41,16 @@ pub fn reveal() {
     fit();
 }
 
-/// Finds out whether everything has its place without scrolling: on phones what is on the first
-/// page, on wide screens the music under the rest of the plane on the right.
+/// Finds out which of the pages that should fill the screen have too much on them for that.
 fn fit() {
-    let page = root();
-    page.class("crowded", false);
-    let arrow = find(".down").filter(|arrow| arrow.client_height() > 0);
-    let crowded = if let (Some(arrow), Some(last)) = (arrow, find("#main>.person>:last-child")) {
-        last.html().offset_top() + last.html().offset_height() > arrow.html().offset_top()
-    } else {
-        find("#main>.more:has(>.dock)").is_some_and(|plane| plane.scroll_height() > plane.client_height())
-    };
-    page.class("crowded", crowded);
+    // The menu belongs to phones. One that is turned on its side can be too wide for it.
+    if let Some(menu) = find("#menu:popover-open").filter(|_| find(".menu").is_none_or(|button| button.client_height() == 0)) {
+        let _ = menu.html().hide_popover();
+    }
+    let room = root().client_height() - find(".top").map_or(0, |bar| bar.client_height());
+    for page in find_all("#main>[data-page]") {
+        page.class("crowded", page.client_height() > room + 1);
+    }
 }
 
 /// Runs for every page, whether it was loaded or opened in place.
@@ -58,7 +58,7 @@ pub fn opened() {
     reveal();
     reading::opened();
     forms::opened();
-    first::opened();
+    pages::opened();
     here::opened();
     announce("opened");
     if find("[data-unlock], [data-panel], [data-certificate]").is_some() {

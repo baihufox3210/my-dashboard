@@ -1,7 +1,7 @@
 //! The page with everything a visitor has found, and the certificate for finding it all.
 
 use crate::achievements::{found, on_the_way};
-use crate::effects::{canvas, palette};
+use crate::effects::{canvas, colours};
 use baihu_core::achievements::ACHIEVEMENTS;
 use baihu_core::astro::{lit_path, moon_picture};
 use baihu_core::lunar::lunar_date;
@@ -127,9 +127,9 @@ async fn draw(name: String) {
     else {
         return;
     };
-    let colours = palette();
+    let colours = colours();
     pen.set_global_alpha(1.0);
-    pen.set_fill_style_str(colours.sky);
+    pen.set_fill_style_str(&colours.sky);
     pen.fill_rect(0.0, 0.0, WIDTH, HEIGHT);
     if let Some(moon) = moon {
         let _ = pen.set_global_composite_operation("screen");
@@ -141,20 +141,20 @@ async fn draw(name: String) {
         pen.set_fill_style_str(colour);
         let _ = pen.fill_text(text, x, y);
     };
-    write("通關證書", 96.0, 214.0, 104, colours.ink);
-    write("茲證明", 100.0, 470.0, 34, colours.soft);
+    write("通關證書", 96.0, 214.0, 104, &colours.ink);
+    write("茲證明", 100.0, 470.0, 34, &colours.soft);
     let size = if name.chars().count() > 10 { 74 } else { 108 };
-    write(name, 94.0, 596.0, size, colours.ink);
-    write(&format!("找到了 baihu 的網站的所有彩蛋，{} 個成就", found().len()), 100.0, 684.0, 34, colours.ink);
+    write(name, 94.0, 596.0, size, &colours.ink);
+    write(&format!("找到了 baihu 的網站的所有彩蛋，{} 個成就", found().len()), 100.0, 684.0, 34, &colours.ink);
     let today = now();
-    write(&full_date(today - today.rem_euclid(MINUTE)), 100.0, 858.0, 28, colours.soft);
-    write(&format!("農曆{}", lunar_date(today).label()), 100.0, 900.0, 28, colours.soft);
+    write(&full_date(today - today.rem_euclid(MINUTE)), 100.0, 858.0, 28, &colours.soft);
+    write(&format!("農曆{}", lunar_date(today).label()), 100.0, 900.0, 28, &colours.soft);
     if let Ok(path) = Path2d::new_with_path_string(&lit_path(0.5, 9.0)) {
         pen.save();
         let _ = pen.translate(WIDTH - 236.0, 890.0);
-        pen.set_fill_style_str(colours.ink);
+        pen.set_fill_style_str(&colours.ink);
         pen.fill_with_path_2d(&path);
         pen.restore();
     }
-    write("baihu", WIDTH - 214.0, 900.0, 34, colours.ink);
+    write("baihu", WIDTH - 214.0, 900.0, 34, &colours.ink);
 }

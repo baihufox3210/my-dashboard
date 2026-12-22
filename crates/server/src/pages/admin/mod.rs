@@ -10,6 +10,7 @@ pub mod posts;
 pub mod profile;
 pub mod system;
 pub mod visits;
+pub mod wallpaper;
 
 use super::layout::{Head, Section, View, page};
 use baihu_core::crop::Crop;
@@ -24,17 +25,19 @@ pub enum Tab {
     Friends,
     Music,
     Profile,
+    Wallpaper,
     Visits,
     System,
 }
 
-const TABS: [(Tab, &str, &str); 8] = [
+const TABS: [(Tab, &str, &str); 9] = [
     (Tab::Overview, "/admin", "總覽"),
     (Tab::Posts, "/admin/posts", "文章與作品"),
     (Tab::Guestbook, "/admin/guestbook", "留言"),
     (Tab::Friends, "/admin/friends", "朋友"),
     (Tab::Music, "/admin/music", "音樂"),
     (Tab::Profile, "/admin/profile", "個人資料"),
+    (Tab::Wallpaper, "/admin/wallpaper", "桌布"),
     (Tab::Visits, "/admin/visits", "流量"),
     (Tab::System, "/admin/system", "系統"),
 ];
@@ -111,17 +114,18 @@ fn ago(at: i64, now: i64) -> Html {
 
 /// A picture that can be exchanged and moved inside its frame. In the browser the file is sent
 /// at once and `studio` fills in the hidden fields; without it the file goes with the form.
+///
+/// `name` is also the shape of the frame.
 fn picture_field(name: &str, url: &str, crop: Option<Crop>, words: &str) -> Html {
-    let wide = name == "cover";
     html! {
-        div.picture-field data-picture=(name) data-shape=(if wide { "cover" } else { "avatar" }) data-moves[crop.is_some()] {
+        div.picture-field data-picture=(name) data-moves[crop.is_some()] {
             input type="hidden" name=(name) value=(url);
             @if let Some(crop) = crop {
                 input type="hidden" name=(format!("{name}_x")) value=(format!("{:.2}", crop.x));
                 input type="hidden" name=(format!("{name}_y")) value=(format!("{:.2}", crop.y));
                 input type="hidden" name=(format!("{name}_scale")) value=(format!("{:.3}", crop.scale));
             }
-            span class=(if wide { "cover" } else { "avatar" }) data-frame hidden[url.is_empty()] {
+            span class=(name) data-frame hidden[url.is_empty()] {
                 @if !url.is_empty() { img src=(url) alt="" style=(crop.unwrap_or_default().style()); }
             }
             p.picture-tools {
