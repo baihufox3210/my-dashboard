@@ -52,6 +52,7 @@ async fn react(form: HtmlFormElement, kind: String) {
         Ok(reply) => return say(&reply.problem()),
         Err(problem) => return say(&problem),
     };
+    nav::forget();
     let answer = parse(&reply.text);
     for (index, (id, _, label)) in REACTIONS.iter().enumerate() {
         let Some(button) = form.one(&format!("button[value={id}]")) else { continue };
@@ -92,6 +93,7 @@ async fn send(form: HtmlFormElement) {
         Ok(reply) => return place(".problem", &reply.problem()),
         Err(problem) => return place(".problem", &problem),
     };
+    nav::forget();
     place(".problem", "");
     place(".sent", "謝謝你的留言！");
     if let Some(message) = form.one("[name=message]") {

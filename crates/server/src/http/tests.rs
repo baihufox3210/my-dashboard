@@ -179,7 +179,8 @@ async fn messages() {
 async fn guests_sign_in_with_github() {
     use crate::db::guestbook::{Guest, add_guest};
     let site = site_with(&[("GITHUB_CLIENT_ID", "the-id"), ("GITHUB_CLIENT_SECRET", "the-secret")]);
-    assert!(site.get("/guestbook").await.text().contains("href=\"/guestbook/github\""));
+    let page = site.get("/guestbook").await.text();
+    assert!(page.contains("href=\"/guestbook/github\" data-plain"), "it leads away, so the site must not fetch it as one of its pages");
 
     let leave = site.get("/guestbook/github").await;
     let to = leave.header("location");

@@ -51,8 +51,9 @@ canvas.egg{width:100%;height:100%}
 .banner p{font:400 24px/1.6 var(--title)}
 .banner small{opacity:.75}
 
-/* The whole page, in three parts that turn around the same point. */
-header.top,main,#frame>footer.bottom{transition:rotate .6s}
+/* The whole page, in three parts that turn around the same point. `:where` leaves the last word
+   to the site: on phones the page also fades, when the menu opens and closes. */
+:where(header.top,main,#frame>footer.bottom){transition:rotate .6s}
 html.unsteady{overflow:hidden;scrollbar-gutter:stable}
 html:has(main:is(.askew,.rolling,.flipped,.shaking)){background:var(--deep)}
 .askew{rotate:-2.2deg}
@@ -200,7 +201,7 @@ html:has(.panel){background:var(--sky)}
   .console .ask input{font-size:16px}
   .console .lines{padding-block:18px 22px}
   .console .leave{top:14px}
-  .finds-place{inset:calc(var(--bar) + 14px) 16px auto;display:block;width:auto}
+  .finds-place{inset:calc(var(--bar) + 14px) 16px auto;display:block;width:auto;transition:opacity .28s}
   .found{--rise:-14px}
   .complete{position:fixed;margin:auto;max-width:calc(100vw - 40px)}
   .way{display:flex;align-items:center;gap:16px;margin-top:18px}

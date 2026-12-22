@@ -20,6 +20,14 @@ pub async fn sleep(milliseconds: i32) {
     let _ = JsFuture::from(promise).await;
 }
 
+/// Waits until the browser is about to repaint.
+pub async fn repaint() {
+    let promise = Promise::new(&mut |done, _| {
+        let _ = window().request_animation_frame(&done);
+    });
+    let _ = JsFuture::from(promise).await;
+}
+
 /// Stops when it is dropped.
 #[must_use = "the timer is stopped when this is dropped; use `forever` to keep it"]
 pub struct Timer {

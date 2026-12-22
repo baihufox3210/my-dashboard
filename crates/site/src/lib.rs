@@ -4,6 +4,7 @@
 mod forms;
 mod here;
 mod menu;
+mod motion;
 mod nav;
 mod pages;
 mod player;
@@ -23,6 +24,7 @@ fn start() {
     forms::start();
     reading::start();
     menu::start();
+    motion::start();
     nav::start();
     pages::start();
     player::start();
