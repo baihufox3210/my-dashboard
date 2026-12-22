@@ -34,6 +34,7 @@ html{
   scrollbar-gutter:stable;scrollbar-color:color-mix(in srgb,var(--ink) 34%,var(--last)) var(--last);
 }
 html:has(main>.more){--planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0 calc(100% - var(--right)),var(--deep) 0);--last:var(--deep)}
+html:not(.unsteady):has(.posts.large,.reading>.cover){scrollbar-gutter:auto}
 html.turning{transition:--deep .9s,--sky .9s,--pale .9s,--ink .9s,--soft .9s}
 body{
   margin:0;min-height:100vh;display:flex;flex-direction:column;
@@ -47,6 +48,7 @@ a:hover{text-decoration-color:currentColor}
 h1,h2,h3,h4,h5,h6{font-family:var(--title);font-weight:400;margin:0;line-height:1.45;text-wrap:balance}
 h1{font-size:clamp(32px,3.3vw,54px);line-height:1.34;letter-spacing:.01em}
 small{font-size:15px}
+time{white-space:nowrap}
 mark{background:color-mix(in srgb,var(--ink) 20%,transparent);color:inherit;border-radius:2px;padding:0 .08em}
 ::selection{background:var(--ink);color:var(--sky)}
 :focus-visible{outline:2px solid currentColor;outline-offset:4px;border-radius:2px}

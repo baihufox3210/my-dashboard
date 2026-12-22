@@ -104,7 +104,7 @@ pub fn home(view: &View, messages: &[guestbook::Entry], messages_total: i64) -> 
                     p data-tonight { (tonight(view.now)) }
                     p.meta {
                         "伺服器已經跑了 " (duration(view.now - view.app.awake_since)) "。"
-                        @if let Some(changed) = library.changed() { "上次更新是" (relative(changed, view.now)) "。" }
+                        @if let Some(changed) = library.changed() { "上次更新是" time datetime=(to_iso(changed)) { (relative(changed, view.now)) } "。" }
                     }
                 }
                 @if !site.update_text.is_empty() {
