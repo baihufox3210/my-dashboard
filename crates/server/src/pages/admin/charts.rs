@@ -36,8 +36,8 @@ pub fn columns(title: &str, unit: &str, series: &[&str], items: &[Column]) -> Ht
             div.plot style=(format!("--top:{top}")) {
                 @for line in (step..=top).step_by(step as usize) { span.rule style=(format!("--v:{line}")) { (thousands(line)) } }
                 ol {
-                    @for item in items {
-                        li {
+                    @for (index, item) in items.iter().enumerate() {
+                        li style=(format!("--x:{:.3}", (index as f64 + 0.5) / items.len() as f64)) {
                             @for value in &item.values { b style=(format!("--v:{value}")) {} }
                             span style=(format!("--v:{}", item.values.iter().max().copied().unwrap_or(0))) {
                                 @for (index, value) in item.values.iter().enumerate() {

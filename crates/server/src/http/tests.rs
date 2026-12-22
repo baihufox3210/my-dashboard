@@ -34,7 +34,7 @@ async fn titles_have_their_font() {
     let titles = Regex::new(concat!(
         r#"(?s)<h[1-6][^>]*>(.*?)</h[1-6]>"#,
         r#"|<[a-z]+ class="label"[^>]*>(.*?)</(?:p|h2|h3|div)>"#,
-        r#"|<nav id="menu".*?</button>(.*?)</nav>"#,
+        r#"|<nav id="menu"[^>]*>(.*?)</nav>"#,
         r#"|<p class="quote">(.*?)</p>"#,
         r#"|<summary>(目錄)</summary>"#,
         r#"|<figure class="bars"><figcaption>(.*?)</figcaption>"#,

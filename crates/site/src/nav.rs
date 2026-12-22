@@ -84,8 +84,8 @@ pub fn start() {
         if let Some(url) = link(&event) {
             event.prevent_default();
             if SHOWN.with_borrow(|shown| *shown == url) {
-                if let Some(shut) = find("#menu:popover-open .shut") {
-                    shut.html().click();
+                if let Some(menu) = find("#menu:popover-open") {
+                    let _ = menu.html().hide_popover();
                 }
                 Place::default().show();
             } else {
@@ -255,6 +255,8 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
         } else {
             swap(&page, "#main");
             swap(&page, "header.top");
+            // Now, because the browser looks where things have moved to right after this.
+            crate::reveal();
         }
         document().set_title(&page.title());
         let target = if hash.is_empty() { landed.clone() } else { format!("{landed}#{hash}") };

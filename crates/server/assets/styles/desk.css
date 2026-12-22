@@ -47,8 +47,8 @@ body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Son
 .chart,.bars{margin:22px 0 0}
 .chart figcaption,.bars figcaption{color:var(--soft);font-size:15px}
 .plot{position:relative;height:176px;margin:26px 0 0 44px;border-bottom:1px solid var(--line)}
-.rule{position:absolute;left:-44px;right:0;bottom:calc(100% * var(--v) / var(--top));translate:0 50%;display:grid;grid-template-columns:36px 1fr;gap:8px;align-items:center;text-align:right;font-size:13px;line-height:1;color:var(--soft)}
-.rule::after{content:"";border-top:1px solid color-mix(in srgb,var(--ink) 11%,var(--sky))}
+.rule{position:absolute;left:-44px;right:0;bottom:calc(100% * var(--v) / var(--top));translate:0 50%;display:grid;grid-template-columns:36px 1fr;gap:8px;align-items:center;justify-items:end;white-space:nowrap;font-size:13px;letter-spacing:0;line-height:1;color:var(--soft)}
+.rule::after{content:"";justify-self:stretch;border-top:1px solid color-mix(in srgb,var(--ink) 11%,var(--sky))}
 .plot ol,.ticks{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);list-style:none;margin:0;padding:0}
 .plot ol{position:absolute;inset:0}
 .plot li{position:relative;display:flex;align-items:flex-end;justify-content:center;gap:2px}
@@ -56,12 +56,10 @@ body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Son
 .plot li b+b,.legend span+span i{background:color-mix(in srgb,var(--ink) 38%,var(--sky))}
 .plot li:has(b+b) b{width:min(20px,calc(50% - 4px))}
 .plot li:hover b{opacity:.78}
-.plot li>span{position:absolute;z-index:2;bottom:calc(100% * var(--v) / var(--top) + 9px);left:50%;translate:-50%;background:var(--ink);color:var(--sky);border-radius:3px;padding:5px 12px;font-size:14px;line-height:1.5;white-space:nowrap;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s}
+.plot li>span{position:absolute;z-index:2;bottom:calc(100% * var(--v) / var(--top) + 9px);left:50%;translate:calc(-100%*var(--x));background:var(--ink);color:var(--sky);border-radius:3px;padding:5px 12px;font-size:14px;line-height:1.5;white-space:nowrap;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s}
 .plot li>span strong{font-weight:600}
 .plot li>span small{display:block;font-size:13px;opacity:.8}
 .plot li:hover>span{opacity:1;visibility:visible}
-.plot li:nth-child(-n+2)>span{left:0;translate:0}
-.plot li:nth-last-child(-n+2)>span{left:auto;right:0;translate:0}
 .ticks{margin:7px 0 0 44px;font-size:13px;line-height:1.5;color:var(--soft)}
 .ticks li{white-space:nowrap;display:flex;justify-content:center}
 .legend{display:flex;gap:20px;font-size:14px;color:var(--soft);margin-top:6px}
@@ -173,15 +171,15 @@ body:has(.editor) .bottom{display:none}
 .editor .stage>.picture-field{margin-bottom:22px}
 .editor :is(.title,.summary){background:none;padding:0;border-radius:0;resize:none;min-height:0;overflow:hidden;field-sizing:content}
 .editor :is(.title,.summary):focus-visible{outline:0}
-.editor .title{font:400 clamp(28px,2.7vw,48px)/1.4 var(--title);letter-spacing:.01em}
+.editor .title{font:400 clamp(28px,2.7vw,48px)/1.4 var(--title);letter-spacing:.03em}
 .editor .summary{font-size:18px;color:var(--soft);margin-top:10px}
 .editor .hint{padding:18px 0 26px}
-.editor .more{display:block;max-width:none;padding:14px var(--edge) 40vh}
+.editor .more{display:block;max-width:none;padding:var(--air) var(--edge) 40vh}
 .editor .more>*{max-width:41em}
 .editor .more:empty::before{content:"寫的東西會出現在這裡。";color:var(--soft)}
 
 .source{position:relative;background:var(--wash);border-radius:3px;min-width:0}
-.source textarea{background:none;font:15px/1.8 var(--code);padding:14px 18px;margin:0;resize:vertical;min-height:max(60vh,100%);tab-size:4}
+.source textarea{background:none;font:15px/1.8 var(--code);letter-spacing:0;padding:14px 18px;margin:0;resize:vertical;min-height:max(60vh,100%);tab-size:4}
 .source.small textarea{min-height:0}
 .source.lined{padding:14px 0;min-height:60vh}
 .source.lined.small{min-height:0}
@@ -243,7 +241,7 @@ body:has(.editor) .bottom{display:none}
 :is(.problem,.notice) button{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.28em}
 
 @media (min-width:1280px){
-  html:has(.editor){--half:calc((100vw - var(--left))/2);--planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0 calc(100% - var(--half)),var(--deep) 0);--last:var(--deep)}
+  html:has(.editor){--half:calc((100vw - var(--left))/2);--planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0 calc(100% - var(--half)),var(--deep) 0)}
   main:has(>.editor){grid-template-columns:var(--left) minmax(0,1fr) var(--half);height:calc(100vh - var(--bar) - var(--strip));height:calc(100dvh - var(--bar) - var(--strip));flex:none}
   .editor>:is(.side,.stage,.more){position:static;height:100%}
   .editor>:is(.stage,.more){overflow-y:auto;overscroll-behavior:contain}
@@ -276,7 +274,7 @@ body:has(.editor) .bottom{display:none}
   .format i{width:100%;height:1px;margin:4px 6px}
 
   /* What is needed while writing stays at the top; the settings come after the text. */
-  html:has(.editor){--planes:linear-gradient(var(--pale) 0 0)!important;--last:var(--pale)!important}
+  html:has(.editor){background:var(--pale)}
   body:has(.editor) .top{position:static}
   main:has(>.editor){display:block}
   .editor{display:flex;flex-direction:column}

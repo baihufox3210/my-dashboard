@@ -180,13 +180,12 @@ fn header(view: &View, current: Section) -> Html {
     let here = |section| (section == current).then_some("page");
     html! {
         header.top {
-            a.mark href="/" aria-label=(format!("{}，回首頁", site.site_name)) { (moon_glyph(view.now)) span { (site.site_name) } }
-            button.menu type="button" popovertarget="menu" { "選單" }
+            a.mark href="/" aria-label=(format!("{}，回首頁", site.site_name)) { (Raw(assets::LOGO)) span.quiet { (site.site_name) } }
+            button.menu type="button" popovertarget="menu" { span { "選單" } span { "關閉" } }
             nav #menu popover="auto" aria-label="主選單" {
-                button.shut type="button" popovertarget="menu" popovertargetaction="hide" { "關閉" }
                 @for (section, path, label) in NAVIGATION { a href=(path) aria-current=[here(section)] { (label) } }
                 a href="/search" aria-current=[here(Section::Search)] { "搜尋" }
-                @if view.admin { a.desk href="/admin" aria-current=[here(Section::Admin)] { "管理" } }
+                @if view.admin { a href="/admin" aria-current=[here(Section::Admin)] { "管理" } }
             }
         }
     }
@@ -210,17 +209,19 @@ fn preview(view: &View, head: &Head, path: &str) -> Html {
     }
 }
 
-/// On wide screens this sits at the bottom of the left plane.
 fn footer(view: &View, fools: bool, admin: bool) -> Html {
     let (today, total) = view.app.views.get(view.now);
     let online = view.app.presence.count(view.now).max(1);
     html! {
         footer.bottom {
-            p.numbers { "今天 " span data-today { (thousands(today)) } " 次瀏覽，累計 " span data-total { (thousands(total)) } " 次" }
-            p.numbers { "現在 " span data-online { (online) } " 人在看" @if fools { "，今天寫的都是真的 🤥" } }
+            p.whose { "© " (taipei(view.now).year) " " (view.library.site.site_name) }
+            p.counts {
+                span { "今天 " span data-today { (thousands(today)) } " 次瀏覽，累計 " span data-total { (thousands(total)) } " 次" }
+                " "
+                span { "現在 " span data-online { (online) } " 人在看" @if fools { "，今天寫的都是真的 🤥" } }
+            }
             (sky_form(view))
             p.links {
-                span { "© " (taipei(view.now).year) }
                 a href="/feed.xml" data-plain { "RSS" }
                 a href="/colophon" { "這個網站" }
                 @if !admin { button.terminal type="button" hidden aria-label="開啟終端機" title="終端機（按 ` 也可以）" { ">_" } }

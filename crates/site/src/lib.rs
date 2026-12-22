@@ -25,11 +25,16 @@ fn start() {
     later();
 }
 
-/// Runs for every page, whether it was loaded or opened in place.
-pub fn opened() {
+/// Shows what is hidden from people without this program.
+pub fn reveal() {
     for hidden in find_all("[data-share][hidden], .player[hidden], .progress[hidden], .terminal[hidden]") {
         hidden.show(true);
     }
+}
+
+/// Runs for every page, whether it was loaded or opened in place.
+pub fn opened() {
+    reveal();
     reading::opened();
     forms::opened();
     player::opened();
