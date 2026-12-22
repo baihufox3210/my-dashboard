@@ -176,6 +176,18 @@ main:has(>.more)>:is(.stage,.more){overflow-y:auto;overscroll-behavior:contain}
 /* A link to a page shows it from its first line, not with a strip of the one before. */
 [data-page]{scroll-margin-top:-20px}
 main:has(>.page){display:block}
+@media not (prefers-reduced-transparency:reduce){
+  [data-wall] main>:is(.introduction,#latest){
+    --sky-veil:color-mix(in srgb,var(--sky) calc(var(--sky-over) - 8%),transparent);
+  }
+  [data-wall] main>#latest{
+    --pale-veil:color-mix(in srgb,var(--pale) calc(var(--pale-over) - 8%),transparent);
+    --deep-veil:color-mix(in srgb,var(--deep) calc(var(--deep-over) - 8%),transparent);
+  }
+  @media (max-width:759px){
+    [data-wall] main>#latest{--pale-veil:var(--sky-veil);--deep-veil:var(--sky-veil)}
+  }
+}
 /* The gradient ends where the small text begins. */
 .person.page{--below:clamp(92px,14vh,150px);--from:24%;--to:calc(100% - var(--below) - clamp(18px,3.4vh,36px) - 56px);--into:var(--sky-veil);display:flex;flex-direction:column;justify-content:flex-end;padding:40px var(--edge) var(--below)}
 .introduction{overflow:clip;display:grid;grid-template:auto minmax(120px,1fr)/minmax(0,1.6fr) minmax(0,1fr);gap:0 clamp(48px,8vw,150px);padding:clamp(56px,13vh,150px) clamp(48px,9vw,190px) 0}
