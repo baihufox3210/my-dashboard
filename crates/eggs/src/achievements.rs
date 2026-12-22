@@ -24,9 +24,11 @@ thread_local! {
 }
 
 pub fn start() {
-    let place = make("div", "finds-place");
+    let corner = make("div", "finds-place");
+    let place = make("div", "");
     place.set("role", "status");
-    body().add(&place);
+    corner.add(&place);
+    body().add(&corner);
     SHOWN.set(Some(place));
 }
 
@@ -119,8 +121,8 @@ fn celebrate() {
     let banner = from_html(
         r#"<div class="complete" role="status"><b>全成就達成</b><p>月亮圓了，你找到了這個網站的所有彩蛋。</p><p class="links"><a href="/certificate">領取通關證書</a><button type="button">稍後</button></p></div>"#,
     );
-    if let Some(banner) = banner {
-        body().add(&banner);
+    if let (Some(banner), Some(corner)) = (banner, SHOWN.with_borrow(|place| place.as_ref().and_then(|place| place.parent_element()))) {
+        corner.add(&banner);
         let gone = banner.clone();
         on(&banner, "click", move |event: MouseEvent| {
             if baihu_dom::within(&event, "a,button").is_some() {

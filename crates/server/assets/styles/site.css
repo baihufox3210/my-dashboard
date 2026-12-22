@@ -485,7 +485,7 @@ pre .c{color:var(--soft);font-style:italic}
 }
 
 @media (max-width:759px){
-  :root{--edge:22px;--foot:0px}
+  :root{--edge:22px;--foot:38px}
   html{scroll-padding-top:calc(var(--bar) + 14px)}
   [data-page]{scroll-margin-top:-14px}
   .wall img{object-position:var(--phone-at);transform-origin:var(--phone-at);scale:var(--phone-zoom)}
@@ -525,9 +525,10 @@ pre .c{color:var(--soft);font-style:italic}
   [data-wall] .side:has(>h1):not(.person)::before{content:"";--from:16%;--to:100%;--into:var(--pale-veil);z-index:-1;flex:none;align-self:stretch;max-width:none;height:min(33svh,270px);margin:0 calc(-1*var(--edge)) -26px;box-shadow:0 0 0 200vmax var(--pale-veil)}
   .stage{padding:30px var(--edge) 52px}
   .more{padding:40px var(--edge) 44px;gap:40px}
-  .bottom{display:grid;grid-template-columns:none;justify-items:center;gap:2px;padding:22px var(--edge);text-align:center}
-  .corner{order:-1;justify-self:center;margin-bottom:8px}
-  .player{right:16px;bottom:16px}
+  .bottom{grid-template-columns:minmax(0,1fr);justify-items:center;padding:6px var(--edge);text-align:center}
+  .bottom>:is(.views,.corner){display:none}
+  .copyright a:not(:hover){text-decoration:none}
+  .player{right:16px;bottom:calc(var(--foot) + 12px)}
   .player.open,.controls{width:min(360px,100vw - 32px)}
   .bubble{max-width:min(300px,84vw)}
   .person.page,.side.person{--from:26%;--to:calc(100% - 180px);--into:var(--sky-veil);position:relative;min-height:calc(100svh - var(--bar));justify-content:flex-end;padding:24px var(--edge) 96px}
@@ -566,11 +567,6 @@ pre .c{color:var(--soft);font-style:italic}
   .prose h3{font-size:21px}
   .around{grid-template-columns:1fr}
   .around [rel=next]{grid-column:1}
-}
-/* Keep the floating music button clear of the centered footer on narrow phones. */
-@media (max-width:420px){
-  body:has(.player:not([hidden])) .bottom{padding-inline:64px}
-  .corner{gap:12px}
 }
 /* The narrowest phones have no room for the moon in the bar. */
 @media (max-width:349px){
