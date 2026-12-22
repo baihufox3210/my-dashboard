@@ -575,15 +575,18 @@ pre .c{color:var(--soft);font-style:italic}
      browsers that would take it away at once.
      Only `transform` and `opacity` change, because the browser moves those apart from the page: it
      stays smooth while the next page is put together. A link goes to the middle of the moon, turns
-     to its angle, goes out to the edge and turns back, so that it moves along the edge upright. */
+     to its angle, goes out to the edge and turns back, so that it moves along the edge upright.
+     What should fade a little later does not wait: Safari only starts it once the page has time.
+     It starts together with the rest and hardly changes at first. */
+  html{--late:cubic-bezier(.8,0,.3,1)}
   .top nav{--r:min(80vw,62svh - 90px);--limb:41vw;--turn:46deg;--low:34svh;position:fixed;inset:var(--bar) 0 0;display:none;overflow:hidden;background:none;color:var(--ink);font:400 min(31px,7svh)/1.4 var(--title);pointer-events:none;transition:display .68s,overlay .68s;transition-behavior:allow-discrete}
   .top nav.held{display:block;transition:none}
   .top nav.gone{display:none;transition:none}
   .top nav:popover-open{--turn:0deg;--low:0px;display:block;pointer-events:auto}
-  .top nav .disc{display:block;position:absolute;left:var(--limb);top:calc(50% - var(--r));width:calc(2*var(--r));height:calc(2*var(--r));border:1px solid var(--line);border-radius:50%;transform:translateY(var(--low)) rotate(calc(-1*var(--turn)));transition:transform .68s cubic-bezier(.32,.12,.66,.62),opacity .46s .2s;will-change:transform}
+  .top nav .disc{display:block;position:absolute;left:var(--limb);top:calc(50% - var(--r));width:calc(2*var(--r));height:calc(2*var(--r));border:1px solid var(--line);border-radius:50%;transform:translateY(var(--low)) rotate(calc(-1*var(--turn)));transition:transform .68s cubic-bezier(.32,.12,.66,.62),opacity .66s var(--late);will-change:transform}
   .disc .moon{display:block;width:100%;height:100%}
-  #menu::after{content:"";position:absolute;inset:0;z-index:-1;background:var(--sky-veil);transition:opacity .46s .2s}
-  #menu a{--at:calc((var(--nth)/var(--last) - .5)*108deg + var(--turn));position:absolute;right:calc(100% - var(--limb) - var(--r));top:calc(50% - .7em - 5px);height:calc(1.4em + 10px);margin:0;padding:8px 0 0;color:var(--ink);white-space:nowrap;transform-origin:100% 50%;transform:translateY(var(--low)) rotate(calc(-1*var(--at))) translateX(calc(-1*var(--r) - 26px)) rotate(var(--at));transition:transform .68s cubic-bezier(.32,.12,.66,.62),opacity .2s calc(.03s*(var(--last) - var(--nth)))}
+  #menu::after{content:"";position:absolute;inset:0;z-index:-1;background:var(--sky-veil);transition:opacity .66s var(--late)}
+  #menu a{--at:calc((var(--nth)/var(--last) - .5)*108deg + var(--turn));position:absolute;right:calc(100% - var(--limb) - var(--r));top:calc(50% - .7em - 5px);height:calc(1.4em + 10px);margin:0;padding:8px 0 0;color:var(--ink);white-space:nowrap;transform-origin:100% 50%;transform:translateY(var(--low)) rotate(calc(-1*var(--at))) translateX(calc(-1*var(--r) - 26px)) rotate(var(--at));transition:transform .68s cubic-bezier(.32,.12,.66,.62),opacity calc(.15s + .05s*(var(--last) - var(--nth))) var(--late)}
   #menu .disc,#menu a,#menu::after{opacity:0}
   #menu:popover-open .disc,#menu:popover-open a,#menu:popover-open::after{opacity:1}
   #menu:popover-open .disc{transition:transform .85s cubic-bezier(.16,.84,.26,1),opacity .26s}
@@ -596,8 +599,8 @@ pre .c{color:var(--soft);font-style:italic}
   #menu.held :is(.landing,.landing span){transition:transform .62s cubic-bezier(.5,0,.12,1)}
   .away #menu.held::after,.away #menu.held a.chosen{opacity:1}
   #menu a:focus-visible::after{inset:3px -9px -7px}
-  main,.bottom{transition:opacity .42s .2s,rotate .6s}
-  .player{--fade:.42s .2s}
+  main,.bottom{transition:opacity .62s var(--late),rotate .6s}
+  .player{--fade:.62s var(--late)}
   #frame.page-arriving>:is(main,.bottom){animation:page-arrival .38s ease-out}
   @keyframes page-arrival{from{opacity:0}}
   html:is(:has(#menu:popover-open),.away) :is(main,.bottom,.player,.finds-place,.own img){opacity:0}
