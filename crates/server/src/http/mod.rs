@@ -4,6 +4,7 @@ mod admin;
 mod feeds;
 mod files;
 mod form;
+mod leftover;
 pub mod limits;
 mod session;
 mod site;
@@ -116,8 +117,9 @@ fn foreign(request: &Request, visitor: &Visitor) -> bool {
 }
 
 /// Finds out who is asking, refuses forms from other sites, logs, and adds security headers.
-async fn around(State(app): State<Arc<App>>, mut request: Request, next: Next) -> Response {
+async fn around(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
     let start = Instant::now();
+    let mut request = leftover::read_to_the_end(request);
     let visitor = Visitor::read(&app, &request);
     let (method, address, ip) = (request.method().clone(), visitor.address.clone(), visitor.ip);
     let refused = foreign(&request, &visitor);

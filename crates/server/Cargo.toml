@@ -12,6 +12,7 @@ axum = { version = "0.8", default-features = false, features = ["form", "http1",
 baihu-core.workspace = true
 brotli = "9"
 fontcull = { version = "2", default-features = false }
+http-body = "1"
 image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 image-webp = "0.2.5"
 lofty = "0.26"
@@ -36,6 +37,7 @@ wasm-bindgen-cli-support = "=0.2.130"
 
 [dev-dependencies]
 http-body-util = "0.1"
+tokio = { version = "1", features = ["io-util"] }
 
 [lints]
 workspace = true

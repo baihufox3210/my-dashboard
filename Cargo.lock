@@ -200,6 +200,7 @@ dependencies = [
  "baihu-core",
  "brotli",
  "fontcull",
+ "http-body",
  "http-body-util",
  "image",
  "image-webp",
