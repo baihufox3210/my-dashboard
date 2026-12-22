@@ -7,7 +7,7 @@ use crate::library::{Framed, Library};
 use baihu_core::astro::{lit_path, moon_phase};
 use baihu_core::sky::Sky;
 use baihu_core::text::thousands;
-use baihu_core::time::{DAY, taipei};
+use baihu_core::time::taipei;
 use maud::{DOCTYPE, Html, Output, ToHtml, html};
 use std::sync::Arc;
 
@@ -135,7 +135,7 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
                 meta name="viewport" content="width=device-width, initial-scale=1";
                 title { (head.title) }
                 @if !head.description.is_empty() { meta name="description" content=(head.description); }
-                meta name="theme-color" content=(sky.palette().sky);
+                meta name="theme-color" content=(sky.palette().pale);
                 meta name="google-site-verification" content=(GOOGLE_VERIFICATION);
                 @match &head.canonical {
                     Some(path) => {
@@ -177,17 +177,18 @@ fn april_fools(now: i64) -> bool {
 
 fn header(view: &View, current: Section) -> Html {
     let site = &view.library.site;
+    let here = |section| (section == current).then_some("page");
     html! {
-                header.top.row {
-                    a.mark href="/" aria-label=(format!("{}，回首頁", site.name)) { (moon_glyph(view.now)) span { (site.name) } }
-                    nav aria-label="主選單" {
-                        @for (section, path, label) in NAVIGATION {
-                            a href=(path) aria-current=[(section == current).then_some("page")] { (label) }
-                        }
-                        a.find href="/search" aria-current=[(current == Section::Search).then_some("page")] { "搜尋" }
-                        @if view.admin { a href="/admin" aria-current=[(current == Section::Admin).then_some("page")] { "管理" } }
-                    }
-                }
+        header.top {
+            a.mark href="/" aria-label=(format!("{}，回首頁", site.site_name)) { (moon_glyph(view.now)) span { (site.site_name) } }
+            button.menu type="button" popovertarget="menu" { "選單" }
+            nav #menu popover="auto" aria-label="主選單" {
+                button.shut type="button" popovertarget="menu" popovertargetaction="hide" { "關閉" }
+                @for (section, path, label) in NAVIGATION { a href=(path) aria-current=[here(section)] { (label) } }
+                a href="/search" aria-current=[here(Section::Search)] { "搜尋" }
+                @if view.admin { a href="/admin" aria-current=[here(Section::Admin)] { "管理" } }
+            }
+        }
     }
 }
 
@@ -209,40 +210,30 @@ fn preview(view: &View, head: &Head, path: &str) -> Html {
     }
 }
 
+/// On wide screens this sits at the bottom of the left plane.
 fn footer(view: &View, fools: bool, admin: bool) -> Html {
-    let site = &view.library.site;
     let (today, total) = view.app.views.get(view.now);
-    let days = (view.now - view.app.config.started).max(0) / DAY + 1;
     let online = view.app.presence.count(view.now).max(1);
     html! {
-        footer.bottom.row {
-            div.rail {
-                p { "© " (taipei(view.now).year) " " (site.site_name) }
-                @if fools { p { "今天寫的都是真的 🤥" } }
-            }
-            div {
-                p.numbers {
-                    "這個網站上線第 " (thousands(days)) " 天。今天有 "
-                    span data-today { (thousands(today)) } " 次瀏覽，累計 " span data-total { (thousands(total)) } " 次，現在 "
-                    span data-online { (online) } " 個人在看。"
-                }
-                (sky_form(view))
-                p.links {
-                    @for social in &site.socials { a href=(social.url) rel="me noopener" target="_blank" { (social.name) } }
-                    a href="/feed.xml" data-plain { "RSS" }
-                    a href="/colophon" { "關於這個網站" }
-                    @if !admin { button.terminal type="button" hidden aria-label="開啟終端機" title="終端機（按 ` 也可以）" { ">_" } }
-                }
+        footer.bottom {
+            p.numbers { "今天 " span data-today { (thousands(today)) } " 次瀏覽，累計 " span data-total { (thousands(total)) } " 次" }
+            p.numbers { "現在 " span data-online { (online) } " 人在看" @if fools { "，今天寫的都是真的 🤥" } }
+            (sky_form(view))
+            p.links {
+                span { "© " (taipei(view.now).year) }
+                a href="/feed.xml" data-plain { "RSS" }
+                a href="/colophon" { "這個網站" }
+                @if !admin { button.terminal type="button" hidden aria-label="開啟終端機" title="終端機（按 ` 也可以）" { ">_" } }
             }
         }
     }
 }
 
 fn sky_form(view: &View) -> Html {
-    let choices = [("auto", "跟著新莊的天色"), ("day", "白天"), ("night", "夜晚")];
+    let choices = [("auto", "跟著天色"), ("day", "白天"), ("night", "夜晚")];
     let chosen = view.visitor.sky.map_or("auto", Sky::key);
     html! {
-        form.sky method="post" action="/sky" {
+        form.sky method="post" action="/sky" aria-label="天色" {
             @for (key, label) in choices {
                 button name="sky" value=(key) aria-pressed=(if key == chosen { "true" } else { "false" }) { (label) }
             }

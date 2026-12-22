@@ -366,8 +366,12 @@ impl Source {
             passed += length;
         }
         let Some((node, offset, length)) = found else {
+            // An empty line: its text would start after the number.
             let place = row.get_bounding_client_rect();
-            return Some((place.left() + 58.0 - origin.left(), place.top() - origin.top(), place.bottom() - origin.top()));
+            let style = window().get_computed_style(row).ok().flatten();
+            let numbers = style.and_then(|style| style.get_property_value("padding-left").ok()?.trim_end_matches("px").parse::<f64>().ok());
+            let left = place.left() + numbers.unwrap_or_default() - origin.left();
+            return Some((left, place.top() - origin.top(), place.bottom() - origin.top()));
         };
         let range = document().create_range().ok()?;
         // After the last character there is nothing to measure, so its right side counts.
@@ -453,9 +457,13 @@ impl Source {
             || window().inner_height().ok().and_then(|height| height.as_f64()).unwrap_or_default(),
             |seen| seen.offset_top() + seen.height(),
         );
-        // The commands stay at the top of the window.
-        let covered =
-            document().query_selector(".commands").ok().flatten().map_or(0.0, |bar| bar.get_bounding_client_rect().bottom().max(0.0));
+        // The header stays at the top of the window, and on phones the commands do.
+        let covered = [".top", ".commands"]
+            .into_iter()
+            .filter_map(|bar| document().query_selector(bar).ok().flatten().map(|bar| bar.get_bounding_client_rect()))
+            .filter(|bar| bar.right() > origin.left() + 1.0)
+            .map(|bar| bar.bottom())
+            .fold(0.0, f64::max);
         let (room_below, room_above) = (window_height - (origin.top() + bottom), origin.top() + top - covered);
         let below = if below { room_below > height + 12.0 || room_below > room_above } else { room_above < height + 12.0 };
         let y = if below { bottom + 7.0 } else { top - height - 7.0 };
@@ -699,11 +707,15 @@ impl Source {
         if self.active() {
             let selected = self.selection(&text);
             let (x, y) = (window().scroll_x().unwrap_or_default(), window().scroll_y().unwrap_or_default());
+            let plane = self.root.closest(".stage").ok().flatten().map(|plane| (plane.scroll_top(), plane));
             self.replace(&text, &edit);
             let now = self.text();
             let at = |place: usize| units(&now[..edit::shifted(place, &edit).min(now.len())]);
             let _ = self.field.set_selection_range(at(selected.start), at(selected.end));
             window().scroll_to_with_x_and_y(x, y);
+            if let Some((top, plane)) = plane {
+                plane.set_scroll_top(top);
+            }
             self.look();
         } else {
             let from = units(&text[..edit.range.start]);

@@ -503,7 +503,7 @@ async fn song(console: &'static Console, what: String) {
     // The first song may have to be looked up first.
     for _ in 0..20 {
         sleep(100).await;
-        if let Some(title) = find(".player .name").map(|name| name.words()).filter(|title| !title.is_empty()) {
+        if let Some(title) = find("body>.player .name").map(|name| name.words()).filter(|title| !title.is_empty()) {
             return console.print(Tone::Strong, &format!("♫ {title}"));
         }
     }

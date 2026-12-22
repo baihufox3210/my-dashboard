@@ -54,7 +54,7 @@ fn show(sky: Sky) {
     page.class("turning", true);
     page.set("data-sky", sky.key());
     if let Some(meta) = find("meta[name=theme-color]") {
-        meta.set("content", sky.palette().sky);
+        meta.set("content", sky.palette().pale);
     }
     after(1_000, move || page.class("turning", false)).forever();
 }

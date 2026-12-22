@@ -27,7 +27,7 @@ fn start() {
 
 /// Runs for every page, whether it was loaded or opened in place.
 pub fn opened() {
-    for hidden in find_all("[data-share][hidden], [data-play][hidden], .progress[hidden], .terminal[hidden]") {
+    for hidden in find_all("[data-share][hidden], .player[hidden], .progress[hidden], .terminal[hidden]") {
         hidden.show(true);
     }
     reading::opened();

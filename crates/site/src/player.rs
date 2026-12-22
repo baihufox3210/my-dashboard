@@ -1,11 +1,11 @@
-//! Music: a strip at the bottom that appears with the first song and stays while the pages
-//! above it change. Songs start only when someone asks for them, and repeat until told
-//! otherwise.
+//! Music. The front page has the controls; with the first song a copy of them appears along the
+//! bottom of the screen and stays while the pages above it change. Songs start only when someone
+//! asks for them, and repeat until told otherwise.
 
 use baihu_core::text::clock;
 use baihu_dom::wasm_bindgen::{JsCast, JsValue};
-use baihu_dom::web_sys::{CustomEvent, DomParser, Element, Event, HtmlAudioElement, HtmlElement, MouseEvent, SupportedType};
-use baihu_dom::{Ext, announce, body, document, find, from_html, get, member, on, parse, spawn, within};
+use baihu_dom::web_sys::{CustomEvent, DomParser, Element, Event, HtmlAudioElement, MouseEvent, SupportedType};
+use baihu_dom::{Ext, announce, body, document, find, find_all, get, member, on, parse, spawn, within};
 use std::cell::RefCell;
 
 struct Track {
@@ -29,25 +29,21 @@ thread_local! {
 const PLAY: &str = "M3 1.5v13l11-6.5z";
 const PAUSE: &str = "M3 2h3.6v12H3zM9.4 2H13v12H9.4z";
 
-const STRIP: &str = r#"<section class="player" aria-label="音樂">
-<button type="button" data-do="previous" aria-label="上一首"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 2v12L5 8zM3 2h1.6v12H3z"/></svg></button>
-<button type="button" data-do="toggle" aria-label="播放"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg></button>
-<button type="button" data-do="next" aria-label="下一首"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2v12l8-6zM11.4 2H13v12h-1.6z"/></svg></button>
-<p class="name"></p>
-<input type="range" min="0" max="1" step="any" value="0" aria-label="播放位置">
-<p class="time"></p>
-<button type="button" data-do="close" aria-label="關掉音樂"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 2.3 8 6.9l4.6-4.6 1.1 1.1L9.1 8l4.6 4.6-1.1 1.1L8 9.1l-4.6 4.6-1.1-1.1L6.9 8 2.3 3.4z"/></svg></button>
-</section>"#;
-
 pub fn start() {
     on(&document(), "click", |event: MouseEvent| {
-        if within(&event, "[data-play]").is_some() {
-            control("toggle");
-        } else if let Some(button) = within(&event, ".player [data-do]") {
+        if let Some(button) = within(&event, ".player [data-do]") {
             control(&button.attr("data-do").unwrap_or_default());
         }
     })
     .forever();
+    for (kind, dragging) in [("input", true), ("change", false)] {
+        on(&document(), kind, move |event: Event| {
+            if let Some(slider) = within(&event, ".player input") {
+                drag(&slider, dragging);
+            }
+        })
+        .forever();
+    }
     // The terminal can do this too.
     on(&document(), "baihu-music", |event: CustomEvent| control(&event.detail().as_string().unwrap_or_default())).forever();
 }
@@ -56,7 +52,7 @@ fn control(what: &str) {
     match (what, playing()) {
         ("close", _) => close(),
         ("pause", None) => {}
-        (_, None) => spawn(begin()),
+        (_, None) => spawn(begin(0.0)),
         ("previous", _) => skip(-1),
         ("next", _) => skip(1),
         ("play", Some(true)) | ("pause", Some(false)) => {}
@@ -64,7 +60,7 @@ fn control(what: &str) {
     }
 }
 
-/// The button on the front page shows what the strip does.
+/// The controls on the front page show what is going on when it is opened.
 pub fn opened() {
     show();
 }
@@ -77,16 +73,17 @@ fn playing() -> Option<bool> {
     with(|player| !player.audio.paused())
 }
 
-/// The list is part of the front page, so on other pages that is fetched first.
-async fn tracks() -> Vec<Track> {
-    let mut holder = find("[data-tracks]");
-    if holder.is_none()
-        && let Ok(home) = get("/").await
-        && let Ok(home) = DomParser::new().and_then(|parser| parser.parse_from_string(&home.text, SupportedType::TextHtml))
-    {
-        holder = home.query_selector("[data-tracks]").ok().flatten();
+/// The part of the front page with the list and the controls. On other pages that is fetched.
+async fn source() -> Option<Element> {
+    if let Some(here) = find("[data-tracks]") {
+        return Some(here);
     }
-    let list: JsValue = parse(&holder.and_then(|holder| holder.attr("data-tracks")).unwrap_or_default());
+    let home = get("/").await.ok()?;
+    DomParser::new().ok()?.parse_from_string(&home.text, SupportedType::TextHtml).ok()?.query_selector("[data-tracks]").ok()?
+}
+
+fn tracks(list: &str) -> Vec<Track> {
+    let list = parse(list);
     (0..)
         .map(|index: usize| member(&list, &index.to_string()))
         .take_while(JsValue::is_object)
@@ -97,40 +94,31 @@ async fn tracks() -> Vec<Track> {
         .collect()
 }
 
-async fn begin() {
-    let tracks = tracks().await;
+async fn begin(at: f64) {
+    let Some(source) = source().await else { return };
+    let tracks = tracks(&source.attr("data-tracks").unwrap_or_default());
     if tracks.is_empty() || playing().is_some() {
         return;
     }
-    let (Ok(audio), Some(strip)) = (HtmlAudioElement::new(), from_html(STRIP)) else { return };
+    let copy = source.one(".player").and_then(|controls| document().import_node_with_deep(&controls, true).ok());
+    let (Ok(audio), Some(strip)) = (HtmlAudioElement::new(), copy.and_then(|copy| copy.dyn_into::<Element>().ok())) else { return };
+    strip.unset("hidden");
     audio.set_loop(true);
     for kind in ["play", "pause", "timeupdate", "durationchange", "emptied"] {
         on(&audio, kind, |_: Event| show()).forever();
     }
     on(&audio, "error", |_: Event| {
-        if let Some(name) = find(".player .name") {
+        for name in find_all(".player .name") {
             name.say("這首歌放不出來，換一首試試。");
         }
     })
     .forever();
-    if let Some(slider) = strip.one("input") {
-        on(&slider, "input", |_: Event| {
-            with(|player| player.dragging = true);
-            show_time();
-        })
-        .forever();
-        on(&slider, "change", |event: Event| {
-            let Some(slider) = event.target().and_then(|slider| slider.dyn_into::<Element>().ok()) else { return };
-            with(|player| {
-                player.dragging = false;
-                player.audio.set_current_time(slider.value().parse().unwrap_or(0.0));
-            });
-        })
-        .forever();
-    }
     body().add(&strip);
     PLAYER.set(Some(Player { audio, strip, tracks, current: 0, dragging: false }));
     load(0);
+    if at > 0.0 {
+        with(|player| player.audio.set_current_time(at));
+    }
     announce("dj");
 }
 
@@ -139,16 +127,10 @@ fn load(index: usize) {
         player.current = index;
         let track = &player.tracks[index];
         player.audio.set_src(&track.url);
-        if let Some(name) = player.strip.one(".name") {
-            name.say(&track.title);
-        }
-        let several = player.tracks.len() > 1;
-        for button in player.strip.all("[data-do=previous], [data-do=next]") {
-            button.show(several);
-        }
         describe(&track.title);
         play(player);
     });
+    show();
 }
 
 /// Browsers answer with a promise that fails when the song is changed too quickly.
@@ -168,6 +150,22 @@ fn skip(by: isize) {
     }
 }
 
+/// Moving the slider before anything plays starts the song there.
+fn drag(slider: &Element, dragging: bool) {
+    let at = slider.value().parse().unwrap_or(0.0);
+    let moved = with(|player| {
+        player.dragging = dragging;
+        if !dragging {
+            player.audio.set_current_time(at);
+        }
+    });
+    if moved.is_some() {
+        show_time(at);
+    } else if !dragging {
+        spawn(begin(at));
+    }
+}
+
 fn close() {
     if let Some(player) = PLAYER.take() {
         let _ = player.audio.pause();
@@ -178,46 +176,42 @@ fn close() {
 }
 
 fn show() {
-    let on = playing();
-    let icon = if on == Some(true) { PAUSE } else { PLAY };
-    let label = if on == Some(true) { "暫停" } else { "播放" };
-    for (selector, labelled) in [("[data-do=toggle]", true), ("[data-play]", false)] {
-        let Some(button) = find(selector) else { continue };
-        if labelled {
-            button.set("aria-label", label);
-        }
+    let on = playing() == Some(true);
+    for button in find_all(".player [data-do=toggle]") {
+        button.set("aria-label", if on { "暫停" } else { "播放" });
         if let Some(path) = button.one("path") {
-            path.set("d", icon);
+            path.set("d", if on { PAUSE } else { PLAY });
         }
     }
-    if let (Some(title), Some(name)) = (with(|player| player.tracks[player.current].title.clone()), find("[data-play] span")) {
-        name.say(&title);
+    if let Some(title) = with(|player| player.tracks[player.current].title.clone()) {
+        for name in find_all(".player .name") {
+            name.say(&title);
+        }
     }
-    show_time();
+    if let Some(at) = with(|player| if player.dragging { None } else { Some(player.audio.current_time()) }) {
+        if let Some(at) = at {
+            show_time(at);
+        }
+    } else {
+        for slider in find_all(".player input") {
+            slider.set_value("0");
+            slider.css("--played", "0%");
+        }
+    }
 }
 
-fn show_time() {
-    with(|player| {
-        let whole = player.audio.duration();
-        let whole = if whole.is_finite() { whole } else { 0.0 };
-        let Some(slider) = player.strip.one("input") else { return };
-        let at = if player.dragging { slider.value().parse().unwrap_or(0.0) } else { player.audio.current_time() };
+fn show_time(at: f64) {
+    let Some(whole) = with(|player| player.audio.duration()).filter(|whole| whole.is_finite()) else { return };
+    let time = format!("{}／{}", clock(at), clock(whole));
+    for slider in find_all(".player input") {
         slider.set("max", &format!("{:.1}", whole.max(1.0)));
-        if !player.dragging {
-            slider.set_value(&at.to_string());
-        }
-        slider
-            .html()
-            .unchecked_ref::<HtmlElement>()
-            .style()
-            .set_property("--played", &format!("{:.2}%", if whole > 0.0 { at / whole * 100.0 } else { 0.0 }))
-            .ok();
-        let time = format!("{}／{}", clock(at), clock(whole));
+        slider.set_value(&at.to_string());
+        slider.css("--played", &format!("{:.2}%", if whole > 0.0 { at / whole * 100.0 } else { 0.0 }));
         slider.set("aria-valuetext", &time);
-        if let Some(place) = player.strip.one(".time") {
-            place.say(&time);
-        }
-    });
+    }
+    for place in find_all(".player .time") {
+        place.say(&time);
+    }
 }
 
 /// What phones show on the lock screen.

@@ -31,12 +31,18 @@ async fn titles_have_their_font() {
     let id = site.publish(Kind::Article, fields("成大資工特選心得", "## 時程\n\n### 面試\n\n內文")).await;
     site.publish(Kind::Project, fields("會叫你去睡覺的機器人", "")).await;
     let cookie = site.sign_in().await;
-    let titles =
-        Regex::new(r#"(?s)<h[1-6][^>]*>(.*?)</h[1-6]>|<[a-z]+ class="label"[^>]*>(.*?)</(?:p|h2|h3|div)>|<summary>(目錄)</summary>|<figure class="bars"><figcaption>(.*?)</figcaption>"#)
-            .unwrap();
+    let titles = Regex::new(concat!(
+        r#"(?s)<h[1-6][^>]*>(.*?)</h[1-6]>"#,
+        r#"|<[a-z]+ class="label"[^>]*>(.*?)</(?:p|h2|h3|div)>"#,
+        r#"|<nav id="menu".*?</button>(.*?)</nav>"#,
+        r#"|<p class="quote">(.*?)</p>"#,
+        r#"|<summary>(目錄)</summary>"#,
+        r#"|<figure class="bars"><figcaption>(.*?)</figcaption>"#,
+    ))
+    .unwrap();
     let markup = Regex::new(r"(?s)<small.*?</small>|<[^>]+>|&[a-z]+;").unwrap();
     let post = format!("/blog/post/{id}");
-    let (mut checked, mut problems) = (0, String::new());
+    let mut pages = Vec::new();
     for path in PAGES.iter().chain(ADMIN_PAGES).copied().chain([
         post.as_str(),
         "/nothing-here",
@@ -44,9 +50,18 @@ async fn titles_have_their_font() {
         "/b/00000000",
         "/search?q=特選",
         "/blog?tag=特選",
+        "/blog?category=升學",
     ]) {
-        let page = site.get_as(path, &cookie).await.text();
-        for found in titles.captures_iter(&page) {
+        pages.push((path, site.get_as(path, &cookie).await.text()));
+    }
+    let injection = site.post("/login", "username=%27+OR+1%3D1+--&password=x").await.text();
+    assert!(injection.contains("Bobby Tables"));
+    let trouble = site.post("/blog", "").await.text();
+    assert!(trouble.contains("這裡出了點問題"), "{trouble}");
+    pages.extend([("an injection", injection), ("a problem", trouble)]);
+    let (mut checked, mut problems) = (0, String::new());
+    for (path, page) in &pages {
+        for found in titles.captures_iter(page) {
             let title = found.iter().skip(1).flatten().next().unwrap().as_str();
             let title = markup.replace_all(title, "");
             let missing = site.app.library().font.missing(&title);
@@ -441,7 +456,7 @@ async fn writing_and_publishing() {
     let published = send_form(&site, &path, &cookie, PAGE, &form, &[("cover_file", "a.png", &picture)]).await;
     assert_eq!((published.status, published.header("location")), (303, format!("/blog/post/{id}").as_str()));
     let page = site.get(&format!("/blog/post/{id}")).await.text();
-    assert!(page.contains("第一篇") && page.contains("class=\"cover wide\""), "{page}");
+    assert!(page.contains("第一篇") && page.contains("<span class=\"cover\"><img src=\"/img/"), "{page}");
 
     // Changes to something published wait as a draft, and going back to the same text drops it.
     let current = version(&site.get_as(&path, &cookie).await.text());

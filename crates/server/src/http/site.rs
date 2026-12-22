@@ -32,7 +32,7 @@ pub async fn view(app: Arc<App>, visitor: Visitor) -> Result<View> {
 }
 
 pub async fn home(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Html> {
-    let (messages, total) = app.db.read(|c| Ok((guestbook::page(c, 0, 3)?, guestbook::count(c)?))).await?;
+    let (messages, total) = app.db.read(|c| Ok((guestbook::page(c, 0, 6)?, guestbook::count(c)?))).await?;
     Ok(public::home(&view(app, visitor).await?, &messages, total))
 }
 

@@ -1,15 +1,14 @@
-/* The owner's pages: the same sky and grid, with tighter rows because there is more to see. */
+/* The owner's pages: the same planes, with tighter rows because there is more to see. */
 
 body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Songti TC",PMingLiU,serif}
 
-main>.row.desk{padding:clamp(30px,4vw,56px) 0 var(--between);grid-template-columns:minmax(150px,17%) minmax(0,1fr)}
-.tabs{position:sticky;top:32px;display:grid;gap:3px;justify-items:start}
-.tabs :is(a,button){color:var(--soft);text-decoration:none}
-.tabs :is(a,button):hover,.tabs [aria-current]{color:var(--ink)}
-.tabs [aria-current]{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.35em}
-.tabs form{margin-top:16px}
-.bench{min-width:0}
-.bench h1{font-size:clamp(30px,3.4vw,42px)}
+.top nav{min-width:0;gap:0 18px}
+.side .filters{gap:3px}
+.heading .filters{flex-flow:row wrap;gap:2px 22px;margin-top:10px}
+.leave{margin-top:18px}
+.leave button{color:var(--soft)}
+.leave button:hover{color:var(--ink)}
+.bench h1{font-size:clamp(30px,3.2vw,46px)}
 .bench h2{font-size:26px;margin-bottom:12px}
 .bench>section{margin-top:clamp(38px,4.2vw,58px)}
 .bench>section:first-of-type{margin-top:clamp(28px,3vw,40px)}
@@ -69,12 +68,12 @@ main>.row.desk{padding:clamp(30px,4vw,56px) 0 var(--between);grid-template-colum
 .legend{display:flex;gap:20px;font-size:14px;color:var(--soft);margin-top:6px}
 .legend span{display:inline-flex;align-items:center;gap:8px}
 .legend i{width:11px;height:11px;border-radius:2px;background:var(--ink)}
-.numbers{margin-top:10px;font-size:14px;color:var(--soft)}
+.bench .numbers{margin-top:10px;font-size:14px;color:var(--soft)}
 .numbers summary{cursor:pointer;list-style:none;display:inline-block;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.28em}
 .numbers summary::-webkit-details-marker{display:none}
 .numbers .table{max-height:320px;overflow:auto;margin-top:8px;color:var(--ink)}
 
-.pairs-of-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:20px var(--gap)}
+.pairs-of-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:20px var(--edge)}
 .pairs-of-charts .bars{margin:0 0 22px}
 .bars figcaption{font:400 21px/1.6 var(--title);color:var(--ink)}
 .bars ol{list-style:none;margin:8px 0 0;padding:0}
@@ -133,7 +132,7 @@ main>.row.desk{padding:clamp(30px,4vw,56px) 0 var(--between);grid-template-colum
 .track:has(.grip) .confirm[open]{grid-column:2/-1}
 
 .bench .write{max-width:640px}
-.bench .profile{max-width:760px}
+.bench .profile{max-width:820px}
 .write .actions{align-items:center;margin-top:2px}
 .pairs{border:0;margin:0;padding:0;min-width:0;display:grid;gap:8px}
 .pairs legend{color:var(--soft);font-size:15px;padding:0 0 4px}
@@ -141,34 +140,43 @@ main>.row.desk{padding:clamp(30px,4vw,56px) 0 var(--between);grid-template-colum
 .write .pair input{margin:0}
 .field>label{margin-bottom:4px}
 
-/* The editor. */
-.editor{padding-bottom:var(--between)}
-.commands{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px 26px;padding:16px 0 14px;margin:14px 0 clamp(14px,2vw,26px);background:var(--sky)}
-.commands>a{text-decoration:none;color:var(--soft)}
-.commands>a:hover{color:var(--ink)}
-.commands .state{flex:1 1 auto;color:var(--soft);font-size:15px}
-.commands .views{display:none}
+/* The editor: settings on the left, writing in the middle, reading on the right. Every plane
+   reaches the bottom of the screen and scrolls by itself. */
+.editor{display:contents}
+body:has(.editor) .bottom{display:none}
+.editor .side{height:calc(100vh - var(--bar) - var(--strip));height:calc(100dvh - var(--bar) - var(--strip));padding-bottom:0;overflow:hidden}
+.commands{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 20px;width:100%;flex:none;padding-bottom:22px}
+.commands>:is(.back,.state,.meta,.views){grid-column:1/-1;justify-self:start}
+.commands .state{margin-top:14px;line-height:1.6}
+.side .commands .meta{margin:0;padding:0}
+.commands .views{display:flex;gap:20px;margin-top:10px}
+.commands>.button{margin-top:14px}
+.commands>button:not(.button){justify-self:start;margin-top:14px}
 .commands button:not(.button){color:var(--soft)}
 .commands button:not(.button):hover,.views [aria-pressed=true]{color:var(--ink)!important}
-.editor>.problem{margin-bottom:22px}
-.editor>.picture-field{margin-bottom:clamp(20px,2.4vw,32px)}
+.views [aria-pressed=true]{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.35em}
+.particulars{flex:1 1 0;min-height:0;max-width:none!important;width:calc(100% + 2*var(--edge));margin-inline:calc(-1*var(--edge));padding:2px var(--edge) 36px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.particulars .write :is(input,textarea){font-size:16px}
+.endings{margin-top:30px}
+.endings .confirm{margin-top:8px}
+.document{display:grid;gap:4px}
+.write .document>label{display:block;color:var(--soft);font-size:15px}
+.document .meta{display:flex;flex-wrap:wrap;gap:0 24px;margin:0!important;padding:0!important}
+.document input[type=file]{padding:5px;font-size:14px!important}
+.document ::file-selector-button{margin-right:9px;padding-inline:11px}
+
+.editor .stage{--edge:clamp(48px,3.4vw,66px);display:flex;flex-direction:column;padding-bottom:0}
+.editor .stage>*{flex:none}
+.editor .stage>:is(.problem,.notice){margin-bottom:22px}
+.editor .stage>.picture-field{margin-bottom:22px}
 .editor :is(.title,.summary){background:none;padding:0;border-radius:0;resize:none;min-height:0;overflow:hidden;field-sizing:content}
 .editor :is(.title,.summary):focus-visible{outline:0}
-.editor .title{font:400 clamp(31px,4.1vw,52px)/1.4 var(--title);letter-spacing:.01em}
-.editor .summary{font-size:19px;color:var(--soft);margin-top:12px}
-.panes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,3.4vw,52px);margin-top:clamp(22px,2.8vw,36px)}
-.panes .prose{min-width:0;max-width:none;padding-top:12px}
-.panes .prose:empty::before{content:"寫的東西會出現在這裡。";color:var(--soft)}
-@media (min-width:821px){
-  .panes .prose{position:sticky;top:78px;align-self:start;max-height:calc(100vh - 96px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-}
-.count{margin-top:16px}
-.editor>.row{padding-top:clamp(44px,5vw,68px)}
-.editor>.row .write{max-width:640px}
-.editor .endings .confirm{margin-top:12px}
-.document{display:grid;gap:4px}
-.document>label{display:block}
-.document .meta{display:flex;gap:4px 24px}
+.editor .title{font:400 clamp(28px,2.7vw,48px)/1.4 var(--title);letter-spacing:.01em}
+.editor .summary{font-size:18px;color:var(--soft);margin-top:10px}
+.editor .hint{padding:18px 0 26px}
+.editor .more{display:block;max-width:none;padding:14px var(--edge) 40vh}
+.editor .more>*{max-width:41em}
+.editor .more:empty::before{content:"寫的東西會出現在這裡。";color:var(--soft)}
 
 .source{position:relative;background:var(--wash);border-radius:3px;min-width:0}
 .source textarea{background:none;font:15px/1.8 var(--code);padding:14px 18px;margin:0;resize:vertical;min-height:max(60vh,100%);tab-size:4}
@@ -187,6 +195,12 @@ main>.row.desk{padding:clamp(30px,4vw,56px) 0 var(--between);grid-template-colum
 .source.lined:focus-within{box-shadow:0 0 0 1px var(--line)}
 .source{--numbers:58px}
 .source.small{--numbers:44px}
+/* The plane is the paper, and the numbers stand in its margin. */
+.editor .source{--numbers:var(--edge);background:none;border-radius:0;margin:20px calc(-1*var(--edge)) 0}
+.editor .source.lined{flex:1 0 auto;min-height:50vh}
+.editor .source.lined :where(textarea,.lines>div){padding-right:var(--edge)}
+.editor .source:not(.lined) textarea{padding-inline:var(--edge)}
+.editor .source.lined:focus-within{box-shadow:none}
 .lines{counter-reset:line;pointer-events:none;user-select:none}
 .lines>div{position:relative;min-height:1.8em;counter-increment:line}
 .lines>div::before{content:counter(line);position:absolute;left:0;width:calc(var(--numbers) - 18px);text-align:right;color:var(--soft);opacity:.7;font-size:13px}
@@ -203,7 +217,7 @@ main>.row.desk{padding:clamp(30px,4vw,56px) 0 var(--between);grid-template-colum
 .slash button[aria-selected=true]{background:color-mix(in srgb,var(--sky) 20%,var(--ink))}
 .slash small{opacity:.7;font:13px/1.95 var(--code)}
 .slash p{padding:4px 11px;opacity:.75}
-.format{display:flex;padding:4px;max-width:calc(100% - 12px)}
+.format{display:flex;flex-wrap:wrap;padding:4px;width:max-content;max-width:calc(100% - 12px)}
 .format button{min-width:32px;height:32px;padding:0 8px;text-align:center;border-radius:2px;line-height:32px}
 .format button:hover{background:color-mix(in srgb,var(--sky) 20%,var(--ink))}
 .format [aria-pressed=true]{background:var(--sky);color:var(--ink)}
@@ -226,10 +240,24 @@ main>.row.desk{padding:clamp(30px,4vw,56px) 0 var(--between);grid-template-colum
 .problem:has(a,button),.notice.inline{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline}
 :is(.problem,.notice) button{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.28em}
 
-@media (max-width:820px){
-  main>.row.desk{grid-template-columns:minmax(0,1fr);padding-top:20px}
-  .tabs{position:static;display:flex;flex-wrap:wrap;gap:2px 18px;margin-bottom:26px;font-size:15.5px}
-  .tabs form{margin:0}
+@media (min-width:1280px){
+  html:has(.editor){--right:calc((100vw - var(--left))/2);--planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0 calc(100% - var(--right)),var(--deep) 0)}
+  main:has(>.editor){grid-template-columns:var(--left) minmax(0,1fr) minmax(0,1fr);height:calc(100vh - var(--bar) - var(--strip));height:calc(100dvh - var(--bar) - var(--strip));flex:none}
+  .editor>:is(.side,.stage,.more){position:static;height:100%}
+  .editor>:is(.stage,.more){overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  .editor .views{display:none!important}
+}
+@media (max-width:1279px){
+  html:has(.editor){--planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0)!important}
+  .editor .side{grid-row:1/3}
+  .editor>.more{grid-column:2;background:none;padding:26px clamp(48px,3.4vw,66px) 60px}
+  .editor[data-show=write] .more,.editor[data-show=read] :is(.source,.hint){display:none}
+  .editor[data-show=write] .stage{min-height:calc(100dvh - var(--bar))}
+}
+
+@media (max-width:759px){
+  .side .filters{gap:2px 18px}
+  .leave{margin-top:2px}
   .bars li{grid-template-columns:minmax(0,1fr) 28% 3em}
   .plot,.ticks{margin-left:34px}
   .rule{left:-34px;grid-template-columns:28px 1fr;gap:6px}
@@ -239,15 +267,27 @@ main>.row.desk{padding:clamp(30px,4vw,56px) 0 var(--between);grid-template-colum
   .track:has(.grip){grid-template-columns:24px minmax(0,1fr)}
   .track:has(.grip)>:not(.grip,.track-name){grid-column:2}
   .answerable form{grid-template-columns:auto auto;justify-content:start}
-  .commands{gap:6px 18px;padding:10px 0}
-  .commands .state{order:9;flex-basis:100%}
-  .commands .views{display:inline-flex;gap:14px;margin-right:auto}
-  .panes{grid-template-columns:minmax(0,1fr)}
-  .format{flex-wrap:wrap;width:max-content}
-  .format button{min-width:44px;height:40px;line-height:40px;flex:1}
-  .format i{width:100%;height:1px;margin:4px 6px}
-  .panes[data-show=write] .prose,.panes[data-show=read] .source{display:none}
   .source,.source.small{--numbers:40px}
   .source textarea,.source.lined :where(textarea,.lines>div){font-size:16px;padding-right:12px}
   .lines>div::before{width:calc(var(--numbers) - 12px);font-size:12px}
+  .format button{min-width:44px;height:40px;line-height:40px;flex:1}
+  .format i{width:100%;height:1px;margin:4px 6px}
+
+  /* What is needed while writing stays at the top; the settings come after the text. */
+  html:has(.editor){--planes:var(--pale)!important}
+  body:has(.editor) .top{position:static}
+  main:has(>.editor){display:block}
+  .editor{display:flex;flex-direction:column}
+  .editor .side{display:contents}
+  .commands{order:0;position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;gap:4px 18px;padding:9px var(--edge);background:var(--pale)}
+  .commands .back,.commands>.meta{display:none}
+  .commands>*{margin:0!important}
+  .commands .state{order:9;flex:1 0 100%;font-size:14px;line-height:1.5}
+  .commands .views{margin-right:auto!important}
+  .editor .stage{--edge:22px;order:1;padding-top:22px}
+  .editor[data-show=write] .stage{min-height:0}
+  .editor>.more{order:2;padding:22px 22px 50px;background:var(--sky)}
+  .editor .source{--numbers:34px;margin-inline:-22px}
+  .editor .source.lined :where(textarea,.lines>div){padding-right:22px}
+  .particulars{order:3;flex:none;width:auto;margin:0;padding:30px var(--edge) 60px;overflow:visible}
 }

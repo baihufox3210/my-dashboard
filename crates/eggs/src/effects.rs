@@ -37,9 +37,9 @@ pub enum Effect {
 }
 
 /// The parts of a page that can go their own way.
-const THINGS: &str = ".mark,.top nav a,.moon,.portrait,h1,.lead,.tonight,.listen,.row>.label,.post,.friend,.message,.prose>*,\
-    .intro p,.filters,.cover.wide,.toc,.progress,.reactions,.share,.around a,.write label,.write .button,.links,.words,.numbers,.sky,\
-    .search,.finds li,.reading>header .meta";
+const THINGS: &str = ".mark,.top nav a,.moon,.above p,.portrait,h1,.quote,.lead,.words,.places a,.label,.lines,.listen,.post,.friend,\
+    .message,.prose>*,.filters a,.back,.facts,.toc,.progress,.side .meta,.reading>.cover,.actions,.reactions,.share,.around a,\
+    .write label,.moods,.write .button,.search,.links,.numbers,.sky,.finds li,.way";
 const PAGE: &str = "header.top,main,footer.bottom";
 
 pub fn start() {
@@ -143,13 +143,13 @@ pub fn things() -> Vec<Element> {
 /// Turns the page around the middle of the screen. The header, the text and the footer are
 /// moved separately, around the same point, so that the music strip stays where it is.
 fn move_page(how: &'static str, milliseconds: i32) {
-    let (_, height) = screen();
+    let (width, height) = screen();
     let parts = find_all(PAGE);
     root().class("unsteady", true);
     for part in &parts {
         part.class(how, false);
-        let middle = height / 2.0 - part.get_bounding_client_rect().top();
-        part.css("transform-origin", &format!("50% {middle:.0}px"));
+        let place = part.get_bounding_client_rect();
+        part.css("transform-origin", &format!("{:.0}px {:.0}px", width / 2.0 - place.left(), height / 2.0 - place.top()));
         part.class(how, true);
     }
     after(milliseconds, move || {

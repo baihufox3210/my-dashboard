@@ -9,8 +9,8 @@ use baihu_core::time::relative;
 use baihu_dom::js_sys::{JSON, Object, Reflect};
 use baihu_dom::wasm_bindgen::{JsCast, JsValue};
 use baihu_dom::web_sys::{
-    BeforeUnloadEvent, Element, Event, FormData, HtmlElement, HtmlFormElement, KeyboardEvent, MouseEvent, PageTransitionEvent, SubmitEvent,
-    VisibilityState,
+    BeforeUnloadEvent, Element, Event, EventTarget, FormData, HtmlElement, HtmlFormElement, KeyboardEvent, MouseEvent, PageTransitionEvent,
+    SubmitEvent, VisibilityState,
 };
 use baihu_dom::{
     Ext, Reply, Store, Timer, after, document, find, frames, make, member, now, on, parse, sleep, spawn, submit, window, within,
@@ -134,9 +134,12 @@ impl Editor {
             }
         })
         .forever();
-        for kind in ["scroll", "resize"] {
+        // On wide screens the text scrolls on its own plane, on others with the window.
+        let mut moving: Vec<(EventTarget, &str)> = vec![(window().into(), "scroll"), (window().into(), "resize")];
+        moving.extend(self.form.one(".stage").map(|stage| (stage.into(), "scroll")));
+        for (what, kind) in moving {
             let editor = self.clone();
-            on(&window(), kind, move |_: Event| {
+            on(&what, kind, move |_: Event| {
                 if editor.scrolling.replace(true) {
                     return;
                 }
@@ -188,14 +191,15 @@ impl Editor {
         .forever();
     }
 
-    /// Phones have no room for both sides, so there is a switch.
+    /// Smaller screens have no room for the text and the preview, so there is a switch.
     fn listen_to_views(self: &Rc<Self>) {
-        let (Some(views), Some(panes)) = (self.form.one(".views"), self.form.one(".panes")) else { return };
+        let Some(views) = self.form.one(".views") else { return };
         views.show(true);
-        panes.set("data-show", "write");
+        self.form.set("data-show", "write");
+        let form = self.form.clone();
         on(&views.clone(), "click", move |event: MouseEvent| {
             let Some(chosen) = within(&event, "[data-show]").and_then(|button| button.attr("data-show")) else { return };
-            panes.set("data-show", &chosen);
+            form.set("data-show", &chosen);
             for button in views.all("[data-show]") {
                 button.set("aria-pressed", if button.attr("data-show").as_ref() == Some(&chosen) { "true" } else { "false" });
             }
@@ -514,9 +518,7 @@ impl Editor {
                 line.remove();
             })
             .forever();
-            if let Some(commands) = self.form.one(".commands") {
-                let _ = commands.after_with_node_1(&notice);
-            }
+            let _ = self.problem.before_with_node_1(&notice);
             return;
         }
     }

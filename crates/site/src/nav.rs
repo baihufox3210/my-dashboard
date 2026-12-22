@@ -5,8 +5,8 @@ use baihu_dom::wasm_bindgen::closure::Closure;
 use baihu_dom::wasm_bindgen::{JsCast, JsValue};
 use baihu_dom::wasm_bindgen_futures::{JsFuture, future_to_promise};
 use baihu_dom::web_sys::{
-    Document, DomParser, Element, Event, HtmlAnchorElement, HtmlFormElement, MouseEvent, PointerEvent, PopStateEvent, ScrollRestoration,
-    SubmitEvent, SupportedType, Url, UrlSearchParams,
+    Document, DomParser, Element, Event, HtmlAnchorElement, HtmlFormElement, KeyboardEvent, MouseEvent, PointerEvent, PopStateEvent,
+    ScrollRestoration, SubmitEvent, SupportedType, Url, UrlSearchParams,
 };
 use baihu_dom::{Ext, Reply, Timer, after, calm, document, find, get, make, member, now, on, root, spawn, window, within};
 use std::cell::{Cell, RefCell};
@@ -24,6 +24,26 @@ enum Move {
     Refresh,
 }
 
+/// How far the window is scrolled, and the wide plane on pages that fit the screen.
+#[derive(Clone, Copy, Default)]
+struct Place {
+    window: f64,
+    stage: i32,
+}
+
+impl Place {
+    fn now() -> Self {
+        Self { window: window().scroll_y().unwrap_or_default(), stage: find("#main>.stage").map_or(0, |stage| stage.scroll_top()) }
+    }
+
+    fn show(self) {
+        window().scroll_to_with_x_and_y(0.0, self.window);
+        if let Some(stage) = find("#main>.stage") {
+            stage.set_scroll_top(self.stage);
+        }
+    }
+}
+
 struct Fetched {
     url: String,
     at: i64,
@@ -35,7 +55,7 @@ thread_local! {
     static ASKED: Cell<u32> = const { Cell::new(0) };
     static ENTRY: Cell<u32> = const { Cell::new(0) };
     static LAST_ENTRY: Cell<u32> = const { Cell::new(0) };
-    static SCROLLED: RefCell<HashMap<u32, f64>> = RefCell::default();
+    static SCROLLED: RefCell<HashMap<u32, Place>> = RefCell::default();
     static FETCHED: RefCell<Option<Fetched>> = const { RefCell::new(None) };
     static REPLY: RefCell<Option<Reply>> = const { RefCell::new(None) };
     static RESTING: RefCell<Option<Timer>> = const { RefCell::new(None) };
@@ -64,10 +84,23 @@ pub fn start() {
         if let Some(url) = link(&event) {
             event.prevent_default();
             if SHOWN.with_borrow(|shown| *shown == url) {
-                window().scroll_to_with_x_and_y(0.0, 0.0);
+                if let Some(shut) = find("#menu:popover-open .shut") {
+                    shut.html().click();
+                }
+                Place::default().show();
             } else {
                 go(url, Move::Forward);
             }
+        }
+    })
+    .forever();
+    // The window does not scroll on pages that fit the screen, so these keys go to the wide plane.
+    on(&document(), "keydown", |event: KeyboardEvent| {
+        if matches!(event.key().as_str(), " " | "PageDown" | "PageUp" | "ArrowDown" | "ArrowUp" | "Home" | "End")
+            && document().active_element().is_none_or(|at| matches!(at.tag_name().as_str(), "BODY" | "MAIN"))
+            && let Some(stage) = find("#main>.stage[tabindex]")
+        {
+            stage.focus();
         }
     })
     .forever();
@@ -84,7 +117,7 @@ pub fn start() {
     .forever();
     on(&window(), "popstate", |event: PopStateEvent| {
         let entry = member(&event.state(), "entry").as_f64().unwrap_or(0.0) as u32;
-        SCROLLED.with_borrow_mut(|scrolled| scrolled.insert(ENTRY.get(), window().scroll_y().unwrap_or_default()));
+        SCROLLED.with_borrow_mut(|scrolled| scrolled.insert(ENTRY.get(), Place::now()));
         if SHOWN.with_borrow(|shown| *shown == address()) {
             // Only the part after `#` changed.
             ENTRY.set(entry);
@@ -215,7 +248,7 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
     }
     let swap = move || {
         // Read before the content changes, because a shorter page moves it.
-        let scrolled_to = window().scroll_y().unwrap_or_default();
+        let left = Place::now();
         if how == Move::Refresh {
             swap(&page, "[data-results]");
             swap(&page, "[data-found]");
@@ -227,7 +260,7 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
         let target = if hash.is_empty() { landed.clone() } else { format!("{landed}#{hash}") };
         match how {
             Move::Forward => {
-                SCROLLED.with_borrow_mut(|scrolled| scrolled.insert(ENTRY.get(), scrolled_to));
+                SCROLLED.with_borrow_mut(|scrolled| scrolled.insert(ENTRY.get(), left));
                 let entry = LAST_ENTRY.get() + 1;
                 remember(entry, Some(&target));
             }
@@ -243,7 +276,7 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
             name_cover(&leaving);
             match how {
                 Move::Back(entry) => restore(entry),
-                _ if hash.is_empty() => window().scroll_to_with_x_and_y(0.0, 0.0),
+                _ if hash.is_empty() => Place::default().show(),
                 _ => scroll_to_hash(),
             }
         }
@@ -345,7 +378,7 @@ fn remember(entry: u32, url: Option<&str>) {
 
 fn restore(entry: u32) {
     match SCROLLED.with_borrow(|scrolled| scrolled.get(&entry).copied()) {
-        Some(y) => window().scroll_to_with_x_and_y(0.0, y),
+        Some(place) => place.show(),
         None => scroll_to_hash(),
     }
 }
@@ -355,6 +388,6 @@ fn scroll_to_hash() {
     let id = baihu_dom::js_sys::decode_uri_component(hash.trim_start_matches('#')).ok().and_then(|id| id.as_string()).unwrap_or_default();
     match document().get_element_by_id(&id) {
         Some(place) if !id.is_empty() => place.scroll_into_view(),
-        _ => window().scroll_to_with_x_and_y(0.0, 0.0),
+        _ => Place::default().show(),
     }
 }
