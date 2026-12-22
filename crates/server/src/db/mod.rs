@@ -141,6 +141,21 @@ pub fn set_meta(connection: &Connection, key: &str, value: &str) -> rusqlite::Re
         .map(drop)
 }
 
+/// A random value made when the database was created. It signs picture addresses.
+pub fn secret(connection: &Connection) -> rusqlite::Result<String> {
+    if let Some(secret) = meta(connection, "secret")? {
+        return Ok(secret);
+    }
+    let secret = random_token();
+    set_meta(connection, "secret", &secret)?;
+    Ok(secret)
+}
+
+/// 256 random bits in hexadecimal.
+pub fn random_token() -> String {
+    rand::random::<[u8; 32]>().iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 pub fn record(connection: &Connection, action: &str, subject: &str, title: &str) -> rusqlite::Result<()> {
     connection
         .prepare_cached("INSERT INTO activity (at, action, subject, title) VALUES (?1, ?2, ?3, ?4)")?

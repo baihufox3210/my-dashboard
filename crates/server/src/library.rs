@@ -20,7 +20,7 @@ const INLINE_WIDTHS: [u32; 3] = [640, 1280, 1920];
 const COVER_WIDTHS: [u32; 3] = [640, 1280, 1920];
 
 /// Titles that are part of the pages themselves; their characters go into the title font.
-const FIXED_TITLES: &str = "文章作品朋友關於留言近況搜尋登入管理全部篇件位則找不到這一頁現在經歷興趣網站怎麼做的隱私出處年月日總覽流量音樂個人資料系統草稿新增編輯設定，。？！、：「」（）…";
+const FIXED_TITLES: &str = "文章作品朋友關於留言近況搜尋登入管理全部篇件位則找不到這一頁現在經歷興趣網站怎麼做的隱私出處年月日總覽流量音樂個人資料系統草稿新增編輯設定會記錄用到最近造訪看目呢，。？！、：「」（）…";
 
 pub struct Entry {
     pub post: Post,
@@ -117,7 +117,7 @@ impl Library {
             let plain = markdown::plain(&post.fields.body);
             let f = &post.fields;
             let entry = Entry {
-                excerpt: if f.summary.is_empty() { text::shorten(&text::squeeze(&plain), 110) } else { f.summary.clone() },
+                excerpt: if f.summary.is_empty() { markdown::excerpt(&f.body, 110) } else { f.summary.clone() },
                 stats: text::stats(&plain),
                 haystack: [&f.title, &f.category, &f.tags.join(" "), &f.summary, &f.seo_title, &plain].map(|part| part.to_lowercase()).join("\n"),
                 html: page.html,
@@ -185,6 +185,13 @@ impl Library {
             srcset: widths.iter().map(|width| format!("{} {width}w", address(*width))).collect::<Vec<_>>().join(", "),
             style: String::new(),
         }
+    }
+
+    /// The preview picture of a post. The version changes with everything that is in the picture.
+    pub fn card_address(&self, entry: &Entry) -> String {
+        let f = &entry.post.fields;
+        let parts = format!("{}|{}|{}|{}|{}", f.title, f.cover, f.cover_x, f.cover_y, self.site.site_name);
+        format!("/card/{}/{}.jpg", entry.post.id, font::hash(parts.as_bytes()))
     }
 
     /// Posts that contain every word of the query, best matches first.

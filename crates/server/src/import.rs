@@ -6,7 +6,7 @@ use crate::db::content::{self, Friend, Site, Social, Track, Upload};
 use crate::db::guestbook::{self, Entry};
 use crate::db::posts::{self, Fields, Kind, Post};
 use crate::db::visits::{self, Session, Visit};
-use crate::db::{Db, meta, set_meta};
+use crate::db::{Db, meta, secret, set_meta};
 use crate::error::{Error, Result};
 use crate::media::pictures;
 use baihu_core::crop::Crop;
@@ -368,13 +368,14 @@ fn copy_analytics(old: &Connection, new: &Connection, summary: &mut Summary) -> 
     }
     visits::set_total(new, summary.views)?;
     if table("article_reactions")? {
+        let secret = secret(new)?;
         let mut statement = old.prepare("SELECT article_id, reaction, voter, at FROM article_reactions")?;
         let mut rows = statement.query([])?;
         while let Some(row) = rows.next()? {
             let at = parse_iso(&row.get::<_, String>(3)?).unwrap_or(0);
             summary.reactions += new.execute(
                 "INSERT OR IGNORE INTO reactions (post_id, kind, voter, at) VALUES (?1, ?2, ?3, ?4)",
-                (row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, at),
+                (row.get::<_, String>(0)?, row.get::<_, String>(1)?, visits::voter(&secret, &row.get::<_, String>(2)?), at),
             )?;
         }
     }

@@ -2,7 +2,7 @@
 //! single line breaks kept, bare links made clickable and raw HTML left out.
 
 use crate::highlight::highlight;
-use crate::text::{escape, escape_into, is_cjk_punctuation, squeeze};
+use crate::text::{escape, escape_into, is_cjk_punctuation, shorten, squeeze};
 use pulldown_cmark::{Alignment, BlockQuoteKind, CodeBlockKind, Event, Options as Extensions, Parser, Tag};
 use std::borrow::Cow;
 
@@ -60,7 +60,7 @@ const SENTINEL: char = '\u{205f}';
 pub fn render(source: &str, options: &Options) -> Page {
     let eased = ease_emphasis(source);
     let nodes = parse(&eased);
-    let mut writer = Writer { options, page: Page::default(), notes: Vec::new(), in_link: false };
+    let mut writer = Writer { options, page: Page::default(), notes: Vec::new(), in_link: false, top: top_heading(&nodes).unwrap_or(1) };
     writer.blocks(&nodes);
     writer.footnotes(&nodes);
     writer.page
@@ -72,6 +72,23 @@ pub fn plain(source: &str) -> String {
     let mut out = String::new();
     plain_into(&mut out, &parse(&eased));
     out.lines().map(squeeze).filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n")
+}
+
+/// The beginning of the running text. Headings, lists and tables are left out, because they make
+/// no sense away from their place.
+pub fn excerpt(source: &str, limit: usize) -> String {
+    let eased = ease_emphasis(source);
+    let mut text = String::new();
+    for node in &parse(&eased) {
+        if let Node::Element(Tag::Paragraph, children) = node {
+            plain_into(&mut text, children);
+            text.push('\n');
+        }
+    }
+    if text.trim().is_empty() {
+        text = plain(source);
+    }
+    shorten(&squeeze(&text), limit)
 }
 
 /// Names of the uploaded files a text refers to.
@@ -318,6 +335,8 @@ struct Writer<'a> {
     /// Labels of footnotes, in the order they are first mentioned.
     notes: Vec<String>,
     in_link: bool,
+    /// The highest heading level in this text.
+    top: u8,
 }
 
 impl Writer<'_> {
@@ -410,7 +429,7 @@ impl Writer<'_> {
                 self.push(&format!("<sup id=\"ref-{number}\"><a href=\"#note-{number}\">{number}</a></sup>"));
             }
             Node::Spoiler(children) => {
-                self.push("<span class=\"spoiler\" role=\"button\" tabindex=\"0\" aria-expanded=\"false\" aria-label=\"顯示暴雷內容\"><span>");
+                self.push("<span class=\"spoiler\" data-nosnippet role=\"button\" tabindex=\"0\" aria-expanded=\"false\" aria-label=\"顯示暴雷內容\"><span>");
                 self.blocks(children);
                 self.push("</span></span>");
             }
@@ -505,7 +524,8 @@ impl Writer<'_> {
         }
     }
 
-    /// The page title is the only `h1`, so headings start one level down.
+    /// The page title is the only `h1`, so the highest heading of a text becomes `h2`, whether
+    /// it was written with one `#` or with three.
     fn heading(&mut self, level: u8, children: &[Node]) {
         let mut text = String::new();
         plain_into(&mut text, children);
@@ -527,7 +547,7 @@ impl Writer<'_> {
             let number = (2..).find(|number| !taken(&format!("{id}-{number}"))).unwrap_or(0);
             id = format!("{id}-{number}");
         }
-        let shown = (level + 1).min(6);
+        let shown = (level - self.top + 2).min(6);
         self.push(&format!("<h{shown} id=\"{}\">", escape(&id)));
         self.blocks(children);
         self.push(&format!("</h{shown}>"));
@@ -581,10 +601,27 @@ impl Writer<'_> {
             if let Some(inside) = definition {
                 self.blocks(inside);
             }
-            self.push(&format!("<a href=\"#ref-{index}\" aria-label=\"回到內文\">↩</a></li>"));
+            let back = format!(" <a href=\"#ref-{index}\" aria-label=\"回到內文\">↩\u{fe0e}</a>");
+            if self.page.html.ends_with("</p>") {
+                self.page.html.truncate(self.page.html.len() - "</p>".len());
+                self.push(&format!("{back}</p></li>"));
+            } else {
+                self.push(&format!("{back}</li>"));
+            }
         }
         self.push("</ol></section>");
     }
+}
+
+fn top_heading(nodes: &[Node]) -> Option<u8> {
+    nodes
+        .iter()
+        .filter_map(|node| match node {
+            Node::Element(Tag::Heading { level, .. }, _) => Some(*level as u8),
+            Node::Element(_, inside) => top_heading(inside),
+            _ => None,
+        })
+        .min()
 }
 
 fn has_check(nodes: &[Node]) -> bool {
@@ -604,7 +641,7 @@ mod tests {
     }
 
     fn spoiler(inside: &str) -> String {
-        format!("<span class=\"spoiler\" role=\"button\" tabindex=\"0\" aria-expanded=\"false\" aria-label=\"顯示暴雷內容\"><span>{inside}</span></span>")
+        format!("<span class=\"spoiler\" data-nosnippet role=\"button\" tabindex=\"0\" aria-expanded=\"false\" aria-label=\"顯示暴雷內容\"><span>{inside}</span></span>")
     }
 
     #[test]
@@ -684,17 +721,34 @@ mod tests {
     }
 
     #[test]
+    fn the_highest_heading_is_always_level_two() {
+        let levels = |source: &str| render(source, &Options::default()).headings.iter().map(|h| h.level).collect::<Vec<_>>();
+        assert_eq!(levels("### 一\n\n#### 二\n\n### 三"), [2, 3, 2]);
+        assert_eq!(levels("## 一\n\n# 二"), [3, 2]);
+        assert_eq!(levels("> ## 一\n\n###### 二"), [2, 6]);
+    }
+
+    #[test]
     fn lists_tasks_and_notes() {
         assert_eq!(html("- [x] 好\n- [ ] 還沒"), "<ul class=\"tasks\"><li><input type=\"checkbox\" disabled checked>好</li><li><input type=\"checkbox\" disabled>還沒</li></ul>");
         assert_eq!(html("3. a\n4. b"), "<ol start=\"3\"><li>a</li><li>b</li></ol>");
         let out = html("字[^a]\n\n[^a]: 註解");
-        assert!(out.contains("<sup id=\"ref-1\">") && out.contains("<li id=\"note-1\"><p>註解</p>"), "{out}");
+        assert!(out.contains("<sup id=\"ref-1\">") && out.contains("<li id=\"note-1\"><p>註解 <a href=\"#ref-1\""), "{out}");
     }
 
     #[test]
     fn plain_text() {
         let text = plain("# 標題\n\n第一段**粗體**，||祕密||。\n還是第一段\n\n- 一\n- 二\n\n```rust\nlet x;\n```\n\n![圖](/uploads/a.png)");
         assert_eq!(text, "標題\n第一段粗體，▒▒▒。\n還是第一段\n一\n二");
+    }
+
+    #[test]
+    fn excerpts_skip_what_is_not_running_text() {
+        let source = "# 標題\n\n先說結論。\n\n| 時間 | 做什麼 |\n|-|-|\n| 高二 | 作品 |\n\n- 一\n\n再說**過程**。";
+        assert_eq!(excerpt(source, 50), "先說結論。再說過程。");
+        assert_eq!(excerpt("- 只有清單\n- 兩項", 50), "只有清單兩項");
+        assert_eq!(excerpt("一二三四五六七八九十", 5), "一二三四五…");
+        assert_eq!(excerpt("![圖](/uploads/a.png)", 50), "");
     }
 
     #[test]

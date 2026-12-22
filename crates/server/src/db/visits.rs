@@ -3,7 +3,8 @@
 use super::{meta, set_meta};
 use baihu_core::limits::REACTIONS;
 use baihu_core::time::{DAY, day_key, day_start, local_day};
-use rusqlite::{Connection, Row};
+use rusqlite::{Connection, OptionalExtension, Row};
+use sha2::{Digest, Sha256};
 
 const TOTAL: &str = "lifetime_views";
 
@@ -263,6 +264,11 @@ pub struct Reactions {
     pub mine: [bool; REACTIONS.len()],
 }
 
+/// Tells visitors apart without keeping their address.
+pub fn voter(secret: &str, ip: &str) -> String {
+    Sha256::digest(format!("{secret}|reaction|{ip}")).iter().take(16).map(|byte| format!("{byte:02x}")).collect()
+}
+
 pub fn reactions(connection: &Connection, post_id: &str, voter: &str) -> rusqlite::Result<Reactions> {
     let mut result = Reactions::default();
     let mut statement =
@@ -301,6 +307,14 @@ pub fn add_session(connection: &Connection, session: &Session) -> rusqlite::Resu
             (&session.token, &session.ip, &session.browser, session.created_at, session.expires_at),
         )
         .map(drop)
+}
+
+/// When a session ends, or `None` when there is no such session any more.
+pub fn session_until(connection: &Connection, token: &str, now: i64) -> rusqlite::Result<Option<i64>> {
+    connection
+        .prepare_cached("SELECT expires_at FROM sessions WHERE token = ?1 AND expires_at > ?2")?
+        .query_row((token, now), |row| row.get(0))
+        .optional()
 }
 
 pub fn sessions(connection: &Connection, now: i64) -> rusqlite::Result<Vec<Session>> {
@@ -376,6 +390,7 @@ mod tests {
                 add_session(c, &Session { token: token.into(), ip: String::new(), browser: String::new(), created_at: 0, expires_at })?;
             }
             assert_eq!(sessions(c, 15)?.len(), 1);
+            assert_eq!((session_until(c, "a", 15)?, session_until(c, "b", 15)?), (None, Some(20)));
             assert_eq!(end_other_sessions(c, "b")?, 1);
             assert!(end_session(c, "b")?);
             Ok(())
