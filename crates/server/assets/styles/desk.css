@@ -141,7 +141,7 @@ body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Son
    reaches the bottom of the screen and scrolls by itself. */
 .editor{display:contents}
 body:has(.editor) .bottom{display:none}
-.editor .side{height:calc(100vh - var(--bar) - var(--strip));height:calc(100dvh - var(--bar) - var(--strip));padding-bottom:0;overflow:hidden}
+.editor .side{height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));padding-bottom:0;overflow:hidden}
 .commands{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 20px;width:100%;flex:none;padding-bottom:22px}
 .commands>:is(.back,.state,.meta,.views){grid-column:1/-1;justify-self:start}
 .commands .state{margin-top:14px;line-height:1.6}
@@ -242,7 +242,7 @@ body:has(.editor) .bottom{display:none}
 
 @media (min-width:1280px){
   html:has(.editor){--half:calc((100vw - var(--left))/2);--planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0 calc(100% - var(--half)),var(--deep) 0)}
-  main:has(>.editor){grid-template-columns:var(--left) minmax(0,1fr) var(--half);height:calc(100vh - var(--bar) - var(--strip));height:calc(100dvh - var(--bar) - var(--strip));flex:none}
+  main:has(>.editor){grid-template-columns:var(--left) minmax(0,1fr) var(--half);height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));flex:none}
   .editor>:is(.side,.stage,.more){position:static;height:100%}
   .editor>:is(.stage,.more){overflow-y:auto;overscroll-behavior:contain}
   .editor .views{display:none!important}

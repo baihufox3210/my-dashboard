@@ -87,7 +87,9 @@ pub fn start() {
                 if let Some(menu) = find("#menu:popover-open") {
                     let _ = menu.html().hide_popover();
                 }
-                Place::default().show();
+                if !crate::first::to_first() {
+                    Place::default().show();
+                }
             } else {
                 go(url, Move::Forward);
             }

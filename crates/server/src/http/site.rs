@@ -32,8 +32,7 @@ pub async fn view(app: Arc<App>, visitor: Visitor) -> Result<View> {
 }
 
 pub async fn home(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Html> {
-    let (messages, total) = app.db.read(|c| Ok((guestbook::page(c, 0, 6)?, guestbook::count(c)?))).await?;
-    Ok(public::home(&view(app, visitor).await?, &messages, total))
+    Ok(public::home(&view(app, visitor).await?))
 }
 
 #[derive(Deserialize)]
@@ -349,9 +348,8 @@ pub async fn sign_of_life(State(app): State<Arc<App>>, visitor: Visitor, Json(si
     } else {
         app.limits.take(Action::Presence, visitor.ip, now)?;
     }
-    let online = app.presence.seen(&sign.session, now);
-    let (today, total) = app.views.get(now);
-    Ok(Json(json!({ "online": online, "today": today, "total": total })).into_response())
+    app.presence.seen(&sign.session, now);
+    Ok(Json(json!({ "today": app.views.get(now).0 })).into_response())
 }
 
 #[derive(Deserialize, Default)]

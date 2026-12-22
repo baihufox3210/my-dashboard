@@ -125,13 +125,12 @@ impl Presence {
     const MOST: usize = 5_000;
     const LASTS: i64 = MINUTE + 10_000;
 
-    pub fn seen(&self, session: &str, now: i64) -> usize {
+    pub fn seen(&self, session: &str, now: i64) {
         let mut tabs = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         tabs.retain(|_, seen| now - *seen <= Self::LASTS);
         if tabs.len() < Self::MOST || tabs.contains_key(session) {
             tabs.insert(session.to_owned(), now);
         }
-        tabs.len()
     }
 
     pub fn count(&self, now: i64) -> usize {
@@ -148,8 +147,8 @@ mod tests {
     fn tabs_fade_away() {
         let presence = Presence::default();
         presence.seen("a", 0);
-        assert_eq!(presence.seen("b", 40_000), 2);
-        assert_eq!(presence.count(80_000), 1);
+        presence.seen("b", 40_000);
+        assert_eq!((presence.count(40_000), presence.count(80_000)), (2, 1));
     }
 
     #[test]

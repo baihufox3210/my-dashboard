@@ -37,7 +37,7 @@ pub enum Effect {
 }
 
 /// The parts of a page that can go their own way.
-const THINGS: &str = ".mark,.top nav a,.moon,.above p,.portrait,h1,.quote,.lead,.words,.places a,.label,.lines,.listen,.post,.friend,\
+const THINGS: &str = ".mark,.top nav a,.moon,.above p,.portrait,h1,.quote,.lead,.words,.places a,.label,.lines,.player,.post,.friend,\
     .message,.prose>*,.filters a,.back,.facts,.toc,.progress,.side .meta,.reading>.cover,.actions,.reactions,.share,.around a,\
     .write label,.moods,.write .button,.search,.links,.numbers,.sky,.finds li,.way";
 const PAGE: &str = "header.top,main,footer.bottom";

@@ -36,7 +36,7 @@ async fn titles_have_their_font() {
         r#"|<[a-z]+ class="label"[^>]*>(.*?)</(?:p|h2|h3|div)>"#,
         r#"|<nav id="menu"[^>]*>(.*?)</nav>"#,
         r#"|<p class="quote">(.*?)</p>"#,
-        r#"|<summary>(目錄)</summary>"#,
+        r#"|<details class="fold[^>]*><summary>(.*?)</summary>"#,
         r#"|<figure class="bars"><figcaption>(.*?)</figcaption>"#,
     ))
     .unwrap();
@@ -204,7 +204,7 @@ async fn views_are_counted_by_the_browser() {
     assert_eq!(site.app.views.get(crate::now()).1, 0, "asking for a page is not a view");
     let opened =
         here(format!(r#"{{"session":"tab-000001","opened":"/blog/post/{id}","from":"www.google.com"}}"#), String::new()).await.json();
-    assert_eq!((opened["total"].as_i64(), opened["today"].as_i64(), opened["online"].as_i64()), (Some(1), Some(1), Some(1)));
+    assert_eq!((opened.to_string(), site.app.presence.count(crate::now())), (r#"{"today":1}"#.into(), 1));
     here(r#"{"session":"tab-000001"}"#.into(), String::new()).await;
     here(r#"{"session":"tab-000001","opened":"/no-such-page"}"#.into(), String::new()).await;
     here(r#"{"session":"tab-000002","opened":"/"}"#.into(), cookie).await;

@@ -1,6 +1,6 @@
 //! Keeps the sky and the sentence about it up to date.
 
-use baihu_core::sky::{Sky, tonight};
+use baihu_core::sky::{Sky, moon_day, tonight};
 use baihu_dom::js_sys::Reflect;
 use baihu_dom::wasm_bindgen::JsCast;
 use baihu_dom::web_sys::{Document, Event, HtmlElement, SubmitEvent};
@@ -39,8 +39,9 @@ fn set_cookie(document: &Document, cookie: &str) {
 }
 
 fn refresh() {
-    if let Some(line) = find("[data-tonight]") {
-        line.say(&tonight(now()));
+    if let (Some(moon), Some(day)) = (find("[data-tonight]"), find("[data-moon-day]")) {
+        moon.set("title", &tonight(now()));
+        day.say(&moon_day(now()));
     }
     let chosen = root().attr("data-choice").as_deref().and_then(Sky::from_key);
     show(chosen.unwrap_or_else(|| Sky::at(now())));

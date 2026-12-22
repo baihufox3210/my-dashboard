@@ -10,8 +10,8 @@ use crate::http::visitor::describe_agent;
 use crate::library::{Entry, Hit};
 use baihu_core::astro::{illumination, moon_phase, moon_picture};
 use baihu_core::limits::{GUEST_MESSAGE, GUEST_NAME, MOODS, REACTIONS, mood_emoji};
-use baihu_core::sky::tonight;
-use baihu_core::text::{clock, shorten, squeeze, thousands};
+use baihu_core::sky::{moon_day, tonight};
+use baihu_core::text::{shorten, squeeze, thousands};
 use baihu_core::time::{DAY, date_label, duration, full_date, relative, taipei, to_iso};
 use maud::{Html, html};
 use serde_json::json;
@@ -38,7 +38,8 @@ const PLACES: [(&str, &str); 3] = [
     ),
 ];
 
-/// Who the site belongs to: the left plane of the front page and of the introduction.
+/// Who the site belongs to: the left plane of the front page and of the introduction, and on
+/// phones a first page that fills the screen, with an arrow to the next one.
 fn person(view: &View) -> Html {
     let site = &view.library.site;
     html! {
@@ -65,10 +66,11 @@ fn person(view: &View) -> Html {
                 }
             }
         }
+        a.down href="#next" aria-label="往下看" { svg viewBox="0 0 30 16" aria-hidden="true" { path d="M2 2l13 11L28 2" {} } }
     }
 }
 
-pub fn home(view: &View, messages: &[guestbook::Entry], messages_total: i64) -> Html {
+pub fn home(view: &View) -> Html {
     let library = &view.library;
     let site = &library.site;
     let phase = moon_phase(view.now);
@@ -93,67 +95,36 @@ pub fn home(view: &View, messages: &[guestbook::Entry], messages_total: i64) -> 
         &head,
         html! {
             (person(view))
-            div.stage tabindex="0" role="region" aria-label="文章和作品" {
+            div.stage #next tabindex="0" role="region" aria-label="文章和作品" {
                 @if library.entries().next().is_none() { p.empty { "還沒有文章，晚點再來看看。" } }
                 (latest(view, Kind::Article, 8))
                 (latest(view, Kind::Project, 4))
             }
             aside.more {
                 section.above {
-                    img.moon src=(moon_picture(phase)) width="960" height="960" alt=(format!("現在的月亮，亮了 {:.0}%", illumination(phase) * 100.0)) fetchpriority="high";
-                    p data-tonight { (tonight(view.now)) }
-                    p.meta {
-                        "伺服器已經跑了 " (duration(view.now - view.app.awake_since)) "。"
-                        @if let Some(changed) = library.changed() { "上次更新是" time datetime=(to_iso(changed)) { (relative(changed, view.now)) } "。" }
-                    }
+                    img.moon src=(moon_picture(phase)) width="960" height="960" alt=(format!("現在的月亮，亮了 {:.0}%", illumination(phase) * 100.0)) title=(tonight(view.now)) data-tonight fetchpriority="high";
+                    p.meta data-moon-day { (moon_day(view.now)) }
                 }
                 @if !site.update_text.is_empty() {
                     section { h2.label { (site.update_title) } div.prose { (Raw(&library.update)) } }
                 }
-                (player(view))
-                section.guests {
-                    h2.label { "留言" small { a href="/guestbook" { @if messages_total == 0 { "留下第一句話" } @else { "寫一句" } } } }
-                    div.few { @for entry in messages { (message(entry, view.now)) } }
+                @if let Some(track) = library.tracks.first() {
+                    noscript { p { (track.title) } audio controls preload="none" src=(track.file) {} }
+                    // The music, which is part of the frame, comes to stand here.
+                    div.dock {}
                 }
             }
         },
     )
 }
 
-/// The browser copies the controls to the bottom of the screen when the first song starts, so
-/// that it goes on while other pages are open.
-fn player(view: &View) -> Html {
-    let tracks: Vec<_> =
-        view.library.tracks.iter().map(|track| json!({ "title": track.title, "file": track.file, "seconds": track.seconds })).collect();
-    let button = |what: &str, label: &str, shape: &str| {
-        html! { button type="button" data-do=(what) aria-label=(label) { svg viewBox="0 0 16 16" aria-hidden="true" { path d=(shape) {} } } }
-    };
-    html! {
-        @if let Some(track) = view.library.tracks.first() {
-            section.listen data-tracks=(json!(tracks)) {
-                h2.label { "聽歌" }
-                div.player hidden role="group" aria-label="音樂" {
-                    @if tracks.len() > 1 { (button("previous", "上一首", "M13 2v12L5 8zM3 2h1.6v12H3z")) }
-                    (button("toggle", "播放", "M3 1.5v13l11-6.5z"))
-                    @if tracks.len() > 1 { (button("next", "下一首", "M3 2v12l8-6zM11.4 2H13v12h-1.6z")) }
-                    p.name { (track.title) }
-                    input type="range" min="0" max=(track.seconds.max(1)) step="any" value="0" aria-label="播放位置";
-                    p.time { "0:00／" (clock(track.seconds as f64)) }
-                    (button("close", "關掉音樂", "M3.4 2.3 8 6.9l4.6-4.6 1.1 1.1L9.1 8l4.6 4.6-1.1 1.1L8 9.1l-4.6 4.6-1.1-1.1L6.9 8 2.3 3.4z"))
-                }
-                noscript { p { (track.title) } audio controls preload="none" src=(track.file) {} }
-            }
-        }
-    }
-}
-
 fn latest(view: &View, kind: Kind, most: usize) -> Html {
     let entries = view.library.list(kind);
-    let (all, title, unit) = if kind == Kind::Article { ("/blog", "最新文章", "篇") } else { ("/projects", "作品", "件") };
+    let (all, title) = if kind == Kind::Article { ("/blog", "最新文章") } else { ("/projects", "作品") };
     html! {
         @if !entries.is_empty() {
             section {
-                h2.label { (title) small { a href=(all) { "全部 " (entries.len()) " " (unit) } } }
+                h2.label { (title) small { a href=(all) aria-label=(format!("全部{}", kind.label())) { "全部" } } }
                 div.posts { @for (index, entry) in entries.iter().take(most).enumerate() { (post(view, entry, HOME_SIZES, index > 1)) } }
             }
         }
@@ -167,7 +138,6 @@ fn meta(view: &View, entry: &Entry) -> Html {
             (moon_glyph(entry.post.published_at))
             time datetime=(to_iso(entry.post.published_at)) title=(full_date(entry.post.published_at)) { (date_label(entry.post.published_at, view.now)) }
             @if !f.category.is_empty() { "，" (f.category) }
-            @if entry.post.kind == Kind::Article { "，約 " (entry.stats.minutes) " 分鐘" }
         }
     }
 }
@@ -223,7 +193,6 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
         head.canonical = None;
     }
     let link = |key: &str, value: &str| format!("{path}?{key}={}", encode(value));
-    let words: usize = library.list(kind).iter().map(|entry| entry.stats.words).sum();
     page(
         view,
         &head,
@@ -231,19 +200,21 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
             aside.side {
                 h1 { @match filter.tag { Some(tag) => { "#" (tag) } None => (filter.category.unwrap_or(kind.label())) } }
                 nav.filters aria-label="分類" {
-                    a href=(path) aria-current=[filtered.is_none().then_some("true")] { "全部 " (library.list(kind).len()) }
-                    @for (name, count) in library.categories(kind) {
-                        a href=(link("category", name)) aria-current=[(filter.category == Some(name)).then_some("true")] { (name) " " (count) }
+                    a href=(path) aria-current=[filtered.is_none().then_some("true")] { "全部" }
+                    @for (name, _) in library.categories(kind) {
+                        a href=(link("category", name)) aria-current=[(filter.category == Some(name)).then_some("true")] { (name) }
                     }
                 }
                 @if !library.tags(kind).is_empty() {
-                    nav.filters.tags aria-label="標籤" {
-                        @for (name, _) in library.tags(kind).into_iter().take(24) {
-                            a href=(link("tag", name)) aria-current=[(filter.tag == Some(name)).then_some("true")] { "#" (name) }
+                    details.fold open[filter.tag.is_some()] {
+                        summary { "標籤" }
+                        nav.filters.tags aria-label="標籤" {
+                            @for (name, _) in library.tags(kind).into_iter().take(24) {
+                                a href=(link("tag", name)) aria-current=[(filter.tag == Some(name)).then_some("true")] { "#" (name) }
+                            }
                         }
                     }
                 }
-                @if kind == Kind::Article && words > 0 { p.meta { "到現在一共寫了 " (thousands(words as i64)) " 字。" } }
             }
             div.stage {
                 @if shown.is_empty() {
@@ -338,11 +309,11 @@ pub fn reading(view: &View, entry: &Entry, reactions: &Reactions) -> Html {
                     p.meta { time datetime=(to_iso(post.published_at)) { (full_date(post.published_at)) } }
                     @if post.updated_at > post.published_at + DAY { p.meta { (date_label(post.updated_at, view.now)) "更新過" } }
                     @if !f.category.is_empty() { p.meta { a href=(format!("{list_path}?category={}", encode(&f.category))) { (f.category) } } }
-                    @if article { p.meta { "約 " (entry.stats.minutes) " 分鐘，" (thousands(entry.stats.words as i64)) " 字" } }
+                    @if article { p.meta { "約 " (entry.stats.minutes) " 分鐘" } }
                     @if view.admin { p.meta { a href=(format!("/admin/edit/{}", post.id)) { "編輯" } } }
                 }
                 @if entry.headings.len() > 1 {
-                    details.toc open[!on_phone] {
+                    details.fold.toc open[!on_phone] {
                         summary { "目錄" }
                         ol { @for heading in &entry.headings { li data-level=(heading.level) { a href=(format!("#{}", heading.id)) { (heading.text) } } } }
                     }
@@ -398,10 +369,7 @@ pub fn friends(view: &View) -> Html {
         view,
         &head,
         html! {
-            aside.side {
-                h1 { "朋友" }
-                p.lead { "喜歡的創作者，和朋友的網站。" }
-            }
+            aside.side { h1 { "朋友" } }
             div.stage {
                 @if list.is_empty() { p.empty { "還沒有朋友的網站，晚點再來看看。" } }
                 div.friends { @for friend in list { (friend_card(view, friend)) } }
@@ -419,9 +387,8 @@ fn friend_card(view: &View, friend: &Friend) -> Html {
                 None => span.avatar.letter aria-hidden="true" { (friend.name.chars().next().unwrap_or('?')) }
             }
             div {
-                h2 { a href=(friend.url) target="_blank" rel="noopener" { (friend.name) } }
+                h2 { a href=(friend.url) target="_blank" rel="noopener" title=(host) { (friend.name) } }
                 @if !friend.introduction.is_empty() { p { (friend.introduction) } }
-                p.meta { (host) }
             }
         }
     }
@@ -439,7 +406,7 @@ pub fn about(view: &View) -> Html {
         &head,
         html! {
             (person(view))
-            div.stage tabindex="0" role="region" aria-label="關於我" {
+            div.stage #next tabindex="0" role="region" aria-label="關於我" {
                 section {
                     h2.label { "關於我" }
                     @if library.biography.is_empty() { p.empty { "還沒寫。" } }
@@ -581,7 +548,10 @@ pub fn colophon(view: &View) -> Html {
                     div.prose {
                         p { "全部用 Rust 寫成一個程式：伺服器、資料庫存取、圖片處理，還有在你瀏覽器裡執行的 WebAssembly。沒有前端框架，關掉 JavaScript 也能看文章、搜尋和留言。" }
                         p { "背景是新莊現在的天色，由太陽的高度決定，從左邊的地平線一路深到右邊的天頂；月亮是照著今晚的月相算出來的。每篇文章日期旁邊的小月亮，是它發布那天的樣子，沒有封面的文章就用那天的月亮當封面。" }
-                        p { "這個網站上線第 " (thousands((view.now - view.app.config.started).max(0) / DAY + 1)) " 天了。" }
+                        p {
+                            "上線第 " (thousands((view.now - view.app.config.started).max(0) / DAY + 1)) " 天了，伺服器這次已經跑了 " (duration(view.now - view.app.awake_since)) "。"
+                            @if let Some(changed) = view.library.changed() { "上次更新內容是" (relative(changed, view.now)) "，可以用 " a href="/feed.xml" data-plain { "RSS" } " 訂閱。" }
+                        }
                     }
                 }
                 section {

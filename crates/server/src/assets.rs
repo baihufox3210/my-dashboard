@@ -22,8 +22,6 @@ pub static WHOLE_FONT: LazyLock<String> = LazyLock::new(|| {
 });
 
 pub static ICON: &[u8] = include_bytes!("../assets/static/icon.png");
-/// The name of the site. Its dark strokes take the colour of the text around them.
-pub static LOGO: &str = include_str!("../assets/static/logo.svg");
 pub static FAVICON: &[u8] = include_bytes!("../assets/static/favicon.png");
 pub static COMIC: &[u8] = include_bytes!("../assets/static/xkcd-327-bobby-tables.jpg");
 /// By ManaAlchemist; see the credits in `pages/public.rs`.

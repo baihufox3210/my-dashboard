@@ -103,6 +103,13 @@ pub fn tonight(now: i64) -> String {
     format!("新莊現在是{}，農曆{}，{festival}月亮亮了 {lit:.0}%。", clock_label(now), lunar.label())
 }
 
+/// The day in the calendar that follows the moon, and the festival it is.
+pub fn moon_day(now: i64) -> String {
+    let lunar = lunar_date(now);
+    let festival = lunar.festival().map(|name| format!("，{name}")).unwrap_or_default();
+    format!("農曆{}{festival}", lunar.label())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

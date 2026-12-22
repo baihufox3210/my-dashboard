@@ -284,7 +284,7 @@ fn run(console: &'static Console, line: &str) {
         "read" => spawn(read(console, first.parse().unwrap_or(0))),
         "guestbook" => go(console, "/guestbook"),
         "certificate" => go(console, "/certificate"),
-        "music" => spawn(song(console, first.to_lowercase())),
+        "music" => song(console, &first.to_lowercase()),
         "sky" => sky(console, &first.to_lowercase()),
         "moon" => {
             say(Tone::Plain, &moon(moon_phase(now()), 13));
@@ -492,22 +492,17 @@ async fn read(console: &'static Console, number: usize) {
     }
 }
 
-async fn song(console: &'static Console, what: String) {
-    let what = match what.as_str() {
+fn song(console: &'static Console, what: &str) {
+    music(match what {
         "" => "toggle",
-        "play" | "pause" | "next" => &what,
+        "play" | "pause" | "next" => what,
         "prev" | "previous" => "previous",
         _ => return console.print(Tone::Bad, "music: 可以用 play、pause、next、prev"),
-    };
-    music(what);
-    // The first song may have to be looked up first.
-    for _ in 0..20 {
-        sleep(100).await;
-        if let Some(title) = find("body>.player .name").map(|name| name.words()).filter(|title| !title.is_empty()) {
-            return console.print(Tone::Strong, &format!("♫ {title}"));
-        }
+    });
+    match find(".player[data-state] .name") {
+        Some(name) => console.print(Tone::Strong, &format!("♫ {}", name.words())),
+        None => console.print(Tone::Quiet, "現在沒有音樂。"),
     }
-    console.print(Tone::Quiet, "現在沒有音樂。");
 }
 
 fn sky(console: &'static Console, wanted: &str) {
