@@ -41,6 +41,8 @@
   --pale-veil:color-mix(in srgb,var(--pale) var(--pale-over),transparent);
 }
 html{
+  /* The same again, for browsers that do not read `@property`. */
+  --deep-over:100%;--sky-over:100%;--pale-over:100%;--turn:0deg;--low:0px;
   background:var(--pale);-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--bar) + 20px);
   scrollbar-color:color-mix(in srgb,var(--ink) 34%,var(--pale)) var(--pale);
 }
@@ -569,12 +571,26 @@ pre .c{color:var(--soft);font-style:italic}
 /* From a page that does not fit the screen on, everything scrolls as usual. */
 .crowded>.down{display:none!important}
 .introduction.crowded::after{--open:var(--sky-veil)}
+
+/* Browsers from before 2023: the links are in the bar, and the planes let nothing through. */
 @supports not selector(:popover-open){
   @media (max-width:759px){
-    .menu{display:none}
+    .menu,.top nav .moon,#menu::before{display:none}
     .top{height:auto;flex-wrap:wrap;padding:14px var(--edge)}
-    .top nav{position:static;display:flex;flex-wrap:wrap;padding:0;font:inherit;gap:0 20px}
+    .top nav{position:static;display:flex;flex-wrap:wrap;padding:0;font:inherit;gap:0 20px;opacity:1;background:none}
+    #menu a{position:static;translate:none;padding:0}
   }
+}
+@supports not (color:color-mix(in srgb,red,blue)){
+  [data-sky]{--deep-veil:var(--deep);--sky-veil:var(--sky);--pale-veil:var(--pale)}
+  .wall{display:none}
+}
+/* People who asked for the same. */
+@media (prefers-reduced-transparency:reduce){
+  html[data-sky][data-choice]{--deep-over:100%;--sky-over:100%;--pale-over:100%}
+}
+@media (forced-colors:active){
+  .wall{display:none}
 }
 
 /* The first of April. */
