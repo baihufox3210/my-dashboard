@@ -1,0 +1,17 @@
+[package]
+name = "baihu-studio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Writing, uploading and sorting in the browser"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+baihu-core.workspace = true
+baihu-dom.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,623 @@
+//! Requests against the whole site.
+
+use super::{distance, guess};
+use crate::db::posts::{Fields, Kind};
+use crate::testing::{Answer, PASSWORD, Site, USERNAME, site, site_with};
+use axum::body::Body;
+use axum::http::Request;
+use regex::Regex;
+
+fn fields(title: &str, body: &str) -> Fields {
+    Fields { title: title.into(), body: body.into(), category: "升學".into(), tags: vec!["特選".into()], ..Fields::default() }
+}
+
+#[test]
+fn guesses_pages() {
+    for (path, page) in
+        [("/blgo", "/blog"), ("/projets/1", "/projects"), ("/abuot", "/about"), ("/articles", "/blog"), ("/Friend", "/friends")]
+    {
+        assert_eq!(guess(path).map(|(page, _)| page), Some(page), "{path}");
+    }
+    for path in ["/", "/xyzzy", "/q", "/completely-different"] {
+        assert_eq!(guess(path), None, "{path}");
+    }
+    assert_eq!(distance("kitten", "sitting"), 3);
+}
+
+/// Characters missing from the title font would show up in another typeface, one by one.
+#[tokio::test]
+async fn titles_have_their_font() {
+    let site = site();
+    let id = site.publish(Kind::Article, fields("成大資工特選心得", "## 時程\n\n### 面試\n\n內文")).await;
+    site.publish(Kind::Project, fields("會叫你去睡覺的機器人", "")).await;
+    let cookie = site.sign_in().await;
+    let titles =
+        Regex::new(r#"(?s)<h[1-6][^>]*>(.*?)</h[1-6]>|<[a-z]+ class="label"[^>]*>(.*?)</(?:p|h2|h3|div)>|<summary>(目錄)</summary>|<figure class="bars"><figcaption>(.*?)</figcaption>"#)
+            .unwrap();
+    let markup = Regex::new(r"(?s)<small.*?</small>|<[^>]+>|&[a-z]+;").unwrap();
+    let post = format!("/blog/post/{id}");
+    let (mut checked, mut problems) = (0, String::new());
+    for path in PAGES.iter().chain(ADMIN_PAGES).copied().chain([
+        post.as_str(),
+        "/nothing-here",
+        "/wp-admin",
+        "/b/00000000",
+        "/search?q=特選",
+        "/blog?tag=特選",
+    ]) {
+        let page = site.get_as(path, &cookie).await.text();
+        for found in titles.captures_iter(&page) {
+            let title = found.iter().skip(1).flatten().next().unwrap().as_str();
+            let title = markup.replace_all(title, "");
+            let missing = site.app.library().font.missing(&title);
+            if !missing.is_empty() {
+                problems += &format!("\n{path}: {missing} in {title}");
+            }
+            checked += 1;
+        }
+    }
+    assert!(problems.is_empty(), "add these to FIXED_TITLES:{problems}");
+    assert!(checked > 30, "{checked}");
+}
+
+const PAGES: &[&str] =
+    &["/", "/blog", "/projects", "/friends", "/about", "/guestbook", "/search", "/colophon", "/login", "/certificate", "/panel"];
+const ADMIN_PAGES: &[&str] = &[
+    "/admin",
+    "/admin/posts",
+    "/admin/guestbook",
+    "/admin/friends",
+    "/admin/music",
+    "/admin/profile",
+    "/admin/visits",
+    "/admin/visits/log",
+    "/admin/system",
+    "/admin/edit/7d9f0c3e-9a3c-4a53-8f0e-0d6b8a1c2e3f?new=article",
+    "/admin/edit/7d9f0c3e-9a3c-4a53-8f0e-0d6b8a1c2e3f?new=project",
+];
+
+#[tokio::test]
+async fn pages_answer() {
+    let site = site();
+    for path in PAGES {
+        let answer = site.get(path).await;
+        assert_eq!(answer.status, 200, "{path}");
+        let page = answer.text();
+        assert!(page.starts_with("<!DOCTYPE html>") && page.ends_with("</html>"), "{path}");
+        assert_eq!(page.matches("<h1").count(), 1, "{path} needs one main heading");
+        assert!(answer.header("content-security-policy").contains("script-src 'self'"), "{path}");
+        assert_eq!(answer.header("cache-control"), "private, no-cache", "{path}");
+    }
+}
+
+#[tokio::test]
+async fn unchanged_pages_are_not_sent_again() {
+    let site = site();
+    let tag = site.get("/colophon").await.header("etag").to_owned();
+    assert!(tag.starts_with("W/\""));
+    let again =
+        site.send(Request::get("/colophon").header("accept", "text/html").header("if-none-match", tag).body(Body::empty()).unwrap()).await;
+    assert_eq!((again.status, again.body.len()), (304, 0));
+}
+
+#[tokio::test]
+async fn articles_and_their_short_links() {
+    let site = site_with(&[("SITE_URL", "https://example.com")]);
+    let id = site.publish(Kind::Article, fields("一篇文章", "開頭的第一句話。\n\n![圖](/uploads/a.png)")).await;
+    let page = site.get(&format!("/blog/post/{id}")).await.text();
+    assert!(page.contains("<title>一篇文章 | "), "{page}");
+    assert!(page.contains(&format!("<link rel=\"canonical\" href=\"https://example.com/blog/post/{id}\">")));
+    assert!(page.contains("og:image\" content=\"https://example.com/card/"));
+    let preview = Regex::new(r#"og:description" content="([^"]*)""#).unwrap().captures(&page).unwrap()[1].to_owned();
+    assert!(!preview.contains("第一句話") && preview.contains("升學"), "previews do not quote the article: {preview}");
+
+    let short = site.get(&format!("/b/{}x7k", &id[..8])).await;
+    assert_eq!(short.status, 200, "a shared link shows the page without a redirect");
+    assert!(short.text().contains(&format!("https://example.com/blog/post/{id}")));
+
+    for missing in ["/blog/post/00000000-0000-0000-0000-000000000000", "/b/00000000", &format!("/projects/{id}")] {
+        assert_eq!(site.get(missing).await.status, 404, "{missing}");
+    }
+    assert!(site.get("/sitemap.xml").await.text().contains(&id));
+    let feed = site.get("/feed.xml").await;
+    assert!(feed.text().contains("一篇文章") && feed.header("content-type").contains("charset=utf-8"));
+}
+
+#[tokio::test]
+async fn text_from_people_is_escaped() {
+    let site = site();
+    let id = site.publish(Kind::Article, fields("<script>alert(1)</script>", "<img src=x onerror=alert(1)>")).await;
+    site.post("/guestbook", "name=%3Cb%3EA%3C/b%3E&message=%3Cscript%3Ealert(2)%3C/script%3E&mood=").await;
+    for path in ["/", "/blog", "/guestbook", "/search?q=%3Cscript%3E", &format!("/blog/post/{id}"), "/feed.xml"] {
+        let page = site.get(path).await.text();
+        assert!(!page.contains("<script>alert") && !page.contains("<img src=x") && !page.contains("<b>A"), "{path}");
+    }
+}
+
+#[tokio::test]
+async fn messages() {
+    let site = site();
+    let sent = site
+        .post(
+            "/guestbook",
+            "name=%E5%B0%8F%E5%AE%87&message=%E5%97%A8%EF%BC%8C%E4%BD%A0%E7%9A%84%E6%96%87%E7%AB%A0%E5%BE%88%E6%9C%89%E7%94%A8&mood=",
+        )
+        .await;
+    assert_eq!((sent.status, sent.header("location")), (303, "/guestbook?sent=1"));
+    assert!(site.get("/guestbook").await.text().contains("你的文章很有用"));
+    let twice = site
+        .post("/guestbook", "name=a&message=%E5%97%A8%EF%BC%8C%E4%BD%A0%E7%9A%84%E6%96%87%E7%AB%A0%E5%BE%88%E6%9C%89%E7%94%A8&mood=")
+        .await;
+    assert_eq!(twice.status, 400);
+    let impolite = site.post("/guestbook", "name=a&message=%E7%89%B9%E9%81%B8&mood=").await;
+    assert_eq!(impolite.status, 400);
+    assert!(impolite.text().contains("拿出你們的禮貌"));
+    let program = site.post("/guestbook", "name=a&message=buy+this+now&mood=&website=http://spam.example").await;
+    assert_eq!(program.status, 303, "programs are not told that they were noticed");
+    assert!(!site.get("/guestbook").await.text().contains("buy this now"));
+}
+
+#[tokio::test]
+async fn reactions_can_be_taken_back() {
+    let site = site();
+    let id = site.publish(Kind::Article, fields("一篇文章", "內文")).await;
+    let react = |kind: &'static str| {
+        let request = Request::post(format!("/react/{id}"))
+            .header("content-type", "application/x-www-form-urlencoded")
+            .body(Body::from(format!("kind={kind}")))
+            .unwrap();
+        site.send(request)
+    };
+    let first = react("love").await.json();
+    assert_eq!((first["counts"][1].as_i64(), first["mine"][1].as_bool()), (Some(1), Some(true)), "{first}");
+    assert_eq!(react("love").await.json()["counts"][1], 0);
+    let wrong = react("hate").await;
+    assert_eq!((wrong.status, wrong.json()["error"].as_str()), (400, Some("沒有這種反應。")));
+}
+
+#[tokio::test]
+async fn views_are_counted_by_the_browser() {
+    let site = site();
+    let id = site.publish(Kind::Article, fields("一篇文章", "內文")).await;
+    let cookie = site.sign_in().await;
+    let here = |body: String, cookie: String| {
+        let request =
+            Request::post("/api/here").header("content-type", "application/json").header("cookie", cookie).body(Body::from(body)).unwrap();
+        site.send(request)
+    };
+    site.get("/").await;
+    assert_eq!(site.app.views.get(crate::now()).1, 0, "asking for a page is not a view");
+    let opened =
+        here(format!(r#"{{"session":"tab-000001","opened":"/blog/post/{id}","from":"www.google.com"}}"#), String::new()).await.json();
+    assert_eq!((opened["total"].as_i64(), opened["today"].as_i64(), opened["online"].as_i64()), (Some(1), Some(1), Some(1)));
+    here(r#"{"session":"tab-000001"}"#.into(), String::new()).await;
+    here(r#"{"session":"tab-000001","opened":"/no-such-page"}"#.into(), String::new()).await;
+    here(r#"{"session":"tab-000002","opened":"/"}"#.into(), cookie).await;
+    assert_eq!(site.app.views.get(crate::now()).1, 1, "signs of life, unknown pages and the owner do not count");
+    assert_eq!(here(r#"{"session":"x"}"#.into(), String::new()).await.status, 400);
+}
+
+#[tokio::test]
+async fn signing_in() {
+    let site = site();
+    let wrong = site.post("/login", "username=tester&password=nope").await;
+    assert_eq!(wrong.status, 401);
+    assert!(wrong.text().contains("帳號或密碼不對") && wrong.header("set-cookie").is_empty());
+    let right = site.post("/login", &format!("username={USERNAME}&password={PASSWORD}&next=/about")).await;
+    assert_eq!((right.status, right.header("location")), (303, "/about"));
+    let cookie = right.header("set-cookie");
+    assert!(cookie.contains("HttpOnly") && cookie.contains("SameSite=Lax"), "{cookie}");
+    let cookie = cookie.split(';').next().unwrap();
+    assert!(site.get_as("/", cookie).await.text().contains("href=\"/admin\""));
+    assert!(!site.get("/").await.text().contains("href=\"/admin\""));
+    site.post_as("/logout", "", cookie).await;
+    assert!(!site.get_as("/", cookie).await.text().contains("href=\"/admin\""), "the session is over");
+
+    for _ in 0..5 {
+        site.post("/login", "username=tester&password=nope").await;
+    }
+    assert_eq!(site.post("/login", &format!("username={USERNAME}&password={PASSWORD}")).await.status, 429);
+}
+
+#[tokio::test]
+async fn sign_in_eggs() {
+    let site = site();
+    let panel = site.post("/login", "username=admin&password=admin123").await;
+    assert_eq!((panel.status, panel.header("location")), (303, "/panel"));
+    let injection = site.post("/login", "username=%27+OR+1%3D1+--&password=x").await;
+    assert_eq!(injection.status, 200);
+    assert!(injection.text().contains("/eggs/xkcd-327-bobby-tables.jpg") && injection.header("set-cookie").is_empty());
+}
+
+#[tokio::test]
+async fn forms_from_other_sites_are_refused() {
+    let site = site();
+    for (name, value) in [("origin", "https://evil.example"), ("sec-fetch-site", "cross-site"), ("origin", "null")] {
+        let request = Request::post("/guestbook")
+            .header("host", "localhost")
+            .header(name, value)
+            .header("content-type", "application/x-www-form-urlencoded");
+        let answer = site.send(request.body(Body::from("name=a&message=hello there&mood=")).unwrap()).await;
+        assert_eq!(answer.status, 403, "{name}: {value}");
+    }
+}
+
+#[tokio::test]
+async fn problems_are_explained() {
+    let site = site();
+    let missing = site.get("/blgo").await;
+    assert_eq!(missing.status, 404);
+    assert!(missing.text().contains("href=\"/blog\"") && missing.text().contains("noindex"));
+    assert!(missing.text().contains("data-unlock=\"lost\""));
+    let trap = site.get("/wp-login.php").await;
+    assert_eq!(trap.status, 404);
+    assert!(trap.text().contains("data-unlock=\"scanner\""));
+    let script = site.send(Request::get("/nothing").body(Body::empty()).unwrap()).await;
+    assert!(script.json()["error"].is_string());
+    let slash = site.get("/blog/?tag=a").await;
+    assert_eq!((slash.status, slash.header("location")), (308, "/blog?tag=a"));
+    assert_eq!(site.send(Request::delete("/").body(Body::empty()).unwrap()).await.status, 405);
+}
+
+#[tokio::test]
+async fn the_sky_is_remembered() {
+    let site = site();
+    let chosen = site.post("/sky", "sky=night").await;
+    assert_eq!(chosen.status, 303);
+    assert!(chosen.header("set-cookie").starts_with("sky=night;"));
+    assert!(site.get_as("/", "sky=night").await.text().contains("data-sky=\"night\" data-choice=\"night\""));
+    assert!(site.get("/").await.text().contains("data-choice=\"auto\""));
+}
+
+#[tokio::test]
+async fn files() {
+    let site = site();
+    let uploads = site.app.config.uploads.clone();
+    std::fs::write(uploads.join("a.svg"), "<svg/>").unwrap();
+    std::fs::write(uploads.join("song.mp3"), b"ID3 not really a song").unwrap();
+    std::fs::write(site.app.config.data.join("secret.txt"), "secret").unwrap();
+    let song = site.send(Request::get("/uploads/song.mp3").header("range", "bytes=0-2").body(Body::empty()).unwrap()).await;
+    assert_eq!((song.status, song.body.as_slice(), song.header("content-range")), (206, b"ID3".as_slice(), "bytes 0-2/21"));
+    assert!(song.header("cache-control").contains("immutable"));
+    assert!(
+        site.get("/uploads/a.svg").await.header("content-disposition").starts_with("attachment"),
+        "pictures that could hold scripts are not shown"
+    );
+    for path in [
+        "/uploads/../data/secret.txt",
+        "/uploads/..%2Fdata%2Fsecret.txt",
+        "/uploads/%2e%2e",
+        "/uploads/nothing.png",
+        "/img/nothing.png/abc",
+    ] {
+        assert_eq!(site.get(path).await.status, 404, "{path}");
+    }
+    let library = site.app.library();
+    for (path, kind) in [
+        (format!("/font/{}.ttf", library.font.hash), "font/ttf"),
+        (format!("/style/{}.css", library.styles.0), "text/css"),
+        ("/moon/0.webp".into(), "image/webp"),
+        ("/card/site.jpg".into(), "image/jpeg"),
+        ("/icon.png".into(), "image/png"),
+        ("/favicon.ico".into(), "image/png"),
+        ("/robots.txt".into(), "text/plain"),
+        ("/google9c172585145d0cb6.html".into(), "text/html"),
+        ("/healthz".into(), "text/plain"),
+    ] {
+        let answer = site.get(&path).await;
+        assert_eq!(answer.status, 200, "{path}");
+        assert!(answer.header("content-type").starts_with(kind), "{path}: {}", answer.header("content-type"));
+        assert!(!answer.body.is_empty(), "{path}");
+    }
+}
+
+/// The body of a form with files, and its content type.
+fn multipart(values: &[(&str, &str)], files: &[(&str, &str, &[u8])]) -> (String, Vec<u8>) {
+    let mark = "----------------------------baihu-test";
+    let mut body = Vec::new();
+    for (name, value) in values {
+        body.extend(format!("--{mark}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n").bytes());
+    }
+    for (name, file, bytes) in files {
+        body.extend(format!("--{mark}\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"{file}\"\r\n\r\n").bytes());
+        body.extend(*bytes);
+        body.extend(b"\r\n");
+    }
+    body.extend(format!("--{mark}--\r\n").bytes());
+    (format!("multipart/form-data; boundary={mark}"), body)
+}
+
+async fn send_form(site: &Site, path: &str, cookie: &str, accept: &str, values: &[(&str, &str)], files: &[(&str, &str, &[u8])]) -> Answer {
+    let (kind, body) = multipart(values, files);
+    let request = Request::post(path).header("accept", accept).header("cookie", cookie).header("content-type", kind);
+    site.send(request.body(Body::from(body)).unwrap()).await
+}
+
+const PAGE: &str = "text/html";
+const SCRIPT: &str = "*/*";
+
+fn png(width: u32, height: u32) -> Vec<u8> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_pixel(width, height, image::Rgb([90, 120, 180])).write_to(&mut out, image::ImageFormat::Png).unwrap();
+    out.into_inner()
+}
+
+#[tokio::test]
+async fn admin_pages_are_only_for_the_owner() {
+    let site = site();
+    let cookie = site.sign_in().await;
+    for path in ADMIN_PAGES {
+        let stranger = site.get(path).await;
+        assert_eq!(stranger.status, 303, "{path}");
+        assert!(stranger.header("location").starts_with("/login?next=%2Fadmin"), "{path}");
+        let owner = site.get_as(path, &cookie).await;
+        assert_eq!((owner.status, owner.header("cache-control")), (200, "private, no-store"), "{path}");
+        let page = owner.text();
+        assert_eq!(page.matches("<h1").count(), 1, "{path}");
+        assert!(page.contains("name=\"robots\" content=\"noindex\"") && page.contains("/style/desk-"), "{path}");
+    }
+    for path in [
+        "/admin/edit/7d9f0c3e-9a3c-4a53-8f0e-0d6b8a1c2e3f",
+        "/admin/history/7d9f0c3e-9a3c-4a53-8f0e-0d6b8a1c2e3f/1",
+        "/admin/upload?kind=picture",
+        "/admin/guestbook/x",
+        "/admin/friends",
+        "/admin/friends/order",
+        "/admin/friends/x",
+        "/admin/music",
+        "/admin/music/order",
+        "/admin/music/x",
+        "/admin/profile",
+        "/admin/system/sessions",
+        "/admin/system/backup",
+        "/admin/system/restore/1",
+    ] {
+        assert_eq!(site.post(path, "").await.status, 401, "{path}");
+        assert_eq!(
+            site.post_as(path, "", "admin_session=0000000000000000000000000000000000000000000000000000000000000000").await.status,
+            401,
+            "{path}"
+        );
+    }
+    assert_eq!(site.get("/admin/system/backup/2026-12-22-120000.db").await.status, 303);
+    assert_eq!(site.get("/blog/new").await.status, 303);
+    let moved = site.get_as("/blog/edit/abc", &cookie).await;
+    assert_eq!((moved.status, moved.header("location")), (308, "/admin/edit/abc"));
+}
+
+fn version(page: &str) -> String {
+    Regex::new(r#"name="version" value="([^"]*)""#).unwrap().captures(page).unwrap()[1].to_owned()
+}
+
+#[tokio::test]
+async fn writing_and_publishing() {
+    let site = site();
+    let cookie = site.sign_in().await;
+    let new = site.get_as("/admin/new/article", &cookie).await;
+    assert_eq!(new.status, 303);
+    let address = new.header("location").to_owned();
+    let path = address.split('?').next().unwrap().to_owned();
+    let id = path.rsplit('/').next().unwrap().to_owned();
+    let open = version(&site.get_as(&address, &cookie).await.text());
+    assert_eq!(site.get_as(&path, &cookie).await.status, 404, "nothing is saved by looking");
+
+    // Saving while writing.
+    let first = [
+        ("kind", "article"),
+        ("version", open.as_str()),
+        ("do", "save"),
+        ("title", "草稿"),
+        ("body", "一段\r\n文字"),
+        ("tags", "特選、Rust, 特選"),
+    ];
+    let saved = send_form(&site, &path, &cookie, SCRIPT, &first, &[]).await.json();
+    assert_eq!((saved["draft"].as_bool(), saved["published"].as_bool()), (Some(true), Some(false)), "{saved}");
+    let page = site.get_as(&path, &cookie).await.text();
+    assert!(page.contains("一段\n文字</textarea>") && page.contains("value=\"特選、Rust\""), "{page}");
+    assert!(!site.get("/blog").await.text().contains("草稿"));
+    assert_eq!(site.get(&format!("/blog/post/{id}")).await.status, 404);
+
+    // An old tab cannot overwrite it.
+    let stale = send_form(&site, &path, &cookie, SCRIPT, &[("kind", "article"), ("version", "0-0"), ("title", "舊的分頁")], &[]).await;
+    assert_eq!(stale.status, 409);
+    let stale = send_form(&site, &path, &cookie, PAGE, &[("kind", "article"), ("version", "0-0"), ("title", "舊的分頁")], &[]).await;
+    assert!(stale.status == 409 && stale.text().contains("舊的分頁</textarea>") && stale.text().contains("name=\"force\""));
+
+    // Publishing.
+    let current = version(&page);
+    let empty = send_form(
+        &site,
+        &path,
+        &cookie,
+        PAGE,
+        &[("kind", "article"), ("version", &current), ("do", "publish"), ("title", ""), ("body", "寫了很多")],
+        &[],
+    )
+    .await;
+    assert!(empty.status == 400 && empty.text().contains("寫了很多</textarea>") && empty.text().contains("發布前要先寫標題"));
+    let picture = png(40, 30);
+    let form =
+        [("kind", "article"), ("version", current.as_str()), ("do", "publish"), ("title", "第一篇"), ("body", "內文"), ("cover_y", "20")];
+    let published = send_form(&site, &path, &cookie, PAGE, &form, &[("cover_file", "a.png", &picture)]).await;
+    assert_eq!((published.status, published.header("location")), (303, format!("/blog/post/{id}").as_str()));
+    let page = site.get(&format!("/blog/post/{id}")).await.text();
+    assert!(page.contains("第一篇") && page.contains("class=\"cover wide\""), "{page}");
+
+    // Changes to something published wait as a draft, and going back to the same text drops it.
+    let current = version(&site.get_as(&path, &cookie).await.text());
+    let changed =
+        send_form(&site, &path, &cookie, SCRIPT, &[("version", &current), ("title", "改過的"), ("body", "內文")], &[]).await.json();
+    assert_eq!((changed["draft"].as_bool(), changed["published"].as_bool()), (Some(true), Some(true)));
+    assert!(site.get("/blog").await.text().contains("第一篇"));
+    assert!(site.get_as("/admin/posts", &cookie).await.text().contains("有沒發布的修改"));
+    let discarded = send_form(&site, &path, &cookie, PAGE, &[("do", "discard")], &[]).await;
+    assert_eq!(discarded.header("location"), format!("{path}?done=discarded"));
+    assert!(site.get_as(&path, &cookie).await.text().contains("第一篇</textarea>"));
+
+    // Taking it offline keeps the text and the date.
+    let date = site.app.library().articles[0].post.published_at;
+    let current = version(&site.get_as(&path, &cookie).await.text());
+    let form = [("version", current.as_str()), ("do", "unpublish"), ("title", "下架前改的"), ("body", "內文")];
+    assert_eq!(send_form(&site, &path, &cookie, PAGE, &form, &[]).await.status, 303);
+    assert_eq!(site.get(&format!("/blog/post/{id}")).await.status, 404);
+    let page = site.get_as(&path, &cookie).await.text();
+    assert!(page.contains("下架前改的</textarea>"));
+    send_form(&site, &path, &cookie, PAGE, &[("version", &version(&page)), ("do", "publish"), ("title", "回來了"), ("body", "內文")], &[])
+        .await;
+    assert_eq!(site.app.library().articles[0].post.published_at, date);
+
+    // Deleting, and changing one's mind.
+    assert_eq!(send_form(&site, &path, &cookie, PAGE, &[("do", "delete")], &[]).await.header("location"), "/admin/posts?done=deleted");
+    assert!(site.app.library().articles.is_empty());
+    let page = site.get_as("/admin/system", &cookie).await.text();
+    let restore = Regex::new(r"/admin/system/restore/\d+").unwrap().find(&page).unwrap().as_str().to_owned();
+    assert_eq!(site.post_as(&restore, "", &cookie).await.header("location"), format!("{path}?done=restored"));
+    assert!(site.get_as(&path, &cookie).await.text().contains("回來了</textarea>"));
+}
+
+#[tokio::test]
+async fn earlier_versions() {
+    let site = site();
+    let cookie = site.sign_in().await;
+    let id = site.publish(Kind::Project, fields("第一版", "一")).await;
+    let path = format!("/admin/edit/{id}");
+    let current = version(&site.get_as(&path, &cookie).await.text());
+    send_form(&site, &path, &cookie, PAGE, &[("version", &current), ("do", "publish"), ("title", "第二版"), ("body", "二")], &[]).await;
+    let list = site.get_as(&format!("/admin/history/{id}"), &cookie).await.text();
+    let old = Regex::new(&format!("/admin/history/{id}/\\d+")).unwrap().find(&list).unwrap().as_str().to_owned();
+    assert!(site.get_as(&old, &cookie).await.text().contains("第一版"));
+    assert_eq!(site.post_as(&old, "", &cookie).await.header("location"), format!("{path}?done=revived"));
+    assert!(site.get_as(&path, &cookie).await.text().contains("第一版</textarea>"));
+    assert!(site.get(&format!("/projects/{id}")).await.text().contains("第二版"), "visitors see nothing of it");
+}
+
+#[tokio::test]
+async fn uploads() {
+    let site = site();
+    let cookie = site.sign_in().await;
+    let picture = png(3000, 1000);
+    let answer = send_form(&site, "/admin/upload?kind=picture", &cookie, SCRIPT, &[], &[("file", "寬的.png", &picture)]).await.json();
+    assert_eq!((answer["width"].as_i64(), answer["height"].as_i64()), (Some(2560), Some(853)), "{answer}");
+    assert_eq!(site.get(answer["url"].as_str().unwrap()).await.header("content-type"), "image/webp");
+    let wrong = send_form(&site, "/admin/upload?kind=picture", &cookie, SCRIPT, &[], &[("file", "a.png", b"<svg/>")]).await;
+    assert_eq!((wrong.status, wrong.json()["error"].as_str()), (400, Some("這不是能用的圖片。請用 JPEG、PNG、WebP 或 GIF。")));
+    assert_eq!(send_form(&site, "/admin/upload?kind=picture", &cookie, SCRIPT, &[], &[]).await.status, 400);
+    let huge = vec![0; 35 * 1024 * 1024];
+    let huge = send_form(&site, "/admin/upload?kind=document", &cookie, SCRIPT, &[], &[("file", "a.pdf", &huge)]).await;
+    assert_eq!((huge.status, huge.json()["error"].as_str()), (413, Some("檔案太大了。")));
+}
+
+#[tokio::test]
+async fn friends_and_their_order() {
+    let site = site();
+    let cookie = site.sign_in().await;
+    for name in ["甲", "乙", "丙"] {
+        let added = send_form(&site, "/admin/friends", &cookie, PAGE, &[("name", name), ("url", "https://example.com")], &[]).await;
+        assert_eq!(added.header("location"), "/admin/friends?done=added");
+    }
+    let names = || site.app.library().friends.iter().map(|friend| friend.name.clone()).collect::<String>();
+    let id = |name: &str| site.app.library().friends.iter().find(|friend| friend.name == name).unwrap().id.clone();
+    assert_eq!(names(), "甲乙丙");
+    site.post_as(&format!("/admin/friends/{}", id("丙")), "do=up", &cookie).await;
+    assert_eq!(names(), "甲丙乙");
+    site.post_as(&format!("/admin/friends/{}", id("乙")), "do=down", &cookie).await;
+    assert_eq!(names(), "甲丙乙", "the last one stays last");
+    site.post_as("/admin/friends/order", &format!("ids={},{},{}", id("乙"), id("甲"), id("丙")), &cookie).await;
+    assert_eq!(names(), "乙甲丙");
+    let wrong =
+        send_form(&site, &format!("/admin/friends/{}", id("甲")), &cookie, PAGE, &[("name", "甲改"), ("url", "javascript:alert(1)")], &[])
+            .await;
+    assert!(wrong.status == 400 && wrong.text().contains("value=\"甲改\"") && wrong.text().contains("網址要用"));
+    let picture = png(50, 90);
+    let form = [("name", "甲改"), ("url", "https://a.example"), ("avatar_y", "10"), ("do", "save")];
+    send_form(&site, &format!("/admin/friends/{}", id("甲")), &cookie, PAGE, &form, &[("avatar_file", "a.png", &picture)]).await;
+    let friend = site.app.library().friends[1].clone();
+    assert!(friend.name == "甲改" && friend.avatar.starts_with("/uploads/") && friend.crop.y == 50.0);
+    site.post_as(&format!("/admin/friends/{}", id("丙")), "do=delete", &cookie).await;
+    assert_eq!(names(), "乙甲改");
+}
+
+#[tokio::test]
+async fn songs() {
+    let site = site();
+    let cookie = site.sign_in().await;
+    let files: [(&str, &str, &[u8]); 3] =
+        [("songs", "春日影.mp3", b"ID3 one"), ("songs", "同一首.mp3", b"ID3 one"), ("songs", "影色舞.mp3", b"ID3 two")];
+    let added = send_form(&site, "/admin/music", &cookie, PAGE, &[], &files).await;
+    assert_eq!(added.header("location"), "/admin/music?done=added");
+    let titles = || site.app.library().tracks.iter().map(|track| track.title.clone()).collect::<Vec<_>>();
+    assert_eq!(titles(), ["春日影", "影色舞"]);
+    let id = site.app.library().tracks[0].id.clone();
+    site.post_as(&format!("/admin/music/{id}"), "do=rename&title=Haruhikage", &cookie).await;
+    site.post_as(&format!("/admin/music/{id}"), "do=down", &cookie).await;
+    assert_eq!(titles(), ["影色舞", "Haruhikage"]);
+    site.post_as(&format!("/admin/music/{id}"), "do=delete", &cookie).await;
+    assert_eq!(titles(), ["影色舞"]);
+    let wrong = send_form(&site, "/admin/music", &cookie, PAGE, &[], &[("songs", "a.mp3", b"nothing")]).await;
+    assert!(wrong.status == 400 && wrong.text().contains("a.mp3：這不是 MP3 檔案。"));
+}
+
+#[tokio::test]
+async fn the_profile() {
+    let site = site();
+    let cookie = site.sign_in().await;
+    let form = "site_name=S&name=N&introduction=%E5%97%A8&quote=&tags=a%2Cb&update_title=&update_text=&biography=**x**&experience=\
+        &avatar_messages=one%0D%0Atwo&social_name=GitHub&social_url=https%3A%2F%2Fgithub.com%2Fx&social_name=&social_url=";
+    assert_eq!(site.post_as("/admin/profile", form, &cookie).await.header("location"), "/admin/profile?done=saved");
+    let saved = site.app.library().site.clone();
+    assert_eq!((saved.tags.len(), saved.avatar_messages.len(), saved.socials.len()), (2, 2, 1));
+    assert!(site.get("/about").await.text().contains("<strong>x</strong>"));
+    let wrong = site.post_as("/admin/profile", "site_name=S&name=&introduction=kept", &cookie).await;
+    assert!(wrong.status == 400 && wrong.text().contains("kept</textarea>"));
+    assert_eq!(site.app.library().site, saved);
+}
+
+#[tokio::test]
+async fn answering_messages() {
+    let site = site();
+    let cookie = site.sign_in().await;
+    site.post("/guestbook", "name=a&message=hello+there&mood=").await;
+    let page = site.get_as("/admin/guestbook", &cookie).await.text();
+    let form = Regex::new(r#"/admin/guestbook/[^"]+"#).unwrap().find(&page).unwrap().as_str().replace("&amp;", "&");
+    assert_eq!(site.post_as(&form, "do=reply&reply=%E8%AC%9D%E8%AC%9D", &cookie).await.status, 303);
+    assert!(site.get("/guestbook").await.text().contains("<blockquote><p>謝謝</p>"));
+    site.post_as(&form, "do=delete", &cookie).await;
+    assert!(!site.get("/guestbook").await.text().contains("hello there"));
+    assert_eq!(site.post_as(&form, "do=delete", &cookie).await.status, 404);
+}
+
+#[tokio::test]
+async fn backups_and_devices() {
+    let site = site();
+    let (here, there) = (site.sign_in().await, site.sign_in().await);
+    assert_eq!(site.post_as("/admin/system/backup", "", &here).await.status, 303);
+    let page = site.get_as("/admin/system", &here).await.text();
+    let file = Regex::new(r"/admin/system/backup/[0-9-]+\.db").unwrap().find(&page).unwrap().as_str().to_owned();
+    let backup = site.get_as(&file, &here).await;
+    assert!(backup.body.starts_with(b"SQLite format 3") && backup.header("content-disposition").starts_with("attachment"));
+    assert_eq!(site.get_as("/admin/system/backup/..%2Fbaihu.db", &here).await.status, 404);
+    assert_eq!(page.matches("就是這裡").count(), 1);
+    site.post_as("/admin/system/sessions", "do=others", &here).await;
+    assert_eq!(site.get_as("/admin", &there).await.status, 303);
+    assert_eq!(site.get_as("/admin", &here).await.status, 200);
+}
+
+#[tokio::test]
+async fn single_visits_can_be_followed() {
+    let site = site();
+    let cookie = site.sign_in().await;
+    for path in ["/", "/about", "/"] {
+        let body = format!(r#"{{"session":"tab-000001","opened":"{path}"}}"#);
+        site.send(Request::post("/api/here").header("content-type", "application/json").body(Body::from(body)).unwrap()).await;
+    }
+    for days in [1, 7, 30, 90, 5] {
+        let page = site.get_as(&format!("/admin/visits?days={days}"), &cookie).await.text();
+        assert!(
+            page.contains("<b>3</b> 次瀏覽") && page.contains("<b>2</b> 次是同一個 IP") && page.contains("/admin/visits/log?ip=127.0.0.1"),
+            "{days}"
+        );
+    }
+    let log = site.get_as("/admin/visits/log?ip=127.0.0.1", &cookie).await.text();
+    assert_eq!(log.matches("<tr>").count(), 4, "a heading and three visits");
+    assert!(site.get_as("/admin/visits/log?ip=1.2.3.4", &cookie).await.text().contains("還沒有紀錄"));
+}

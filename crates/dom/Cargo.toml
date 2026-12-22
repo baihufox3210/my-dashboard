@@ -1,0 +1,32 @@
+[package]
+name = "baihu-dom"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Short names for what the browser offers"
+
+[dependencies]
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+  "AbortController", "AbortSignal", "AddEventListenerOptions", "AudioContext", "AudioDestinationNode", "AudioNode", "AudioParam",
+  "AudioScheduledSourceNode", "BeforeUnloadEvent", "Blob", "BlobPropertyBag", "CanvasRenderingContext2d",
+  "CharacterData", "Clipboard", "ClipboardEvent", "CompositionEvent", "console", "css", "CssStyleDeclaration", "CustomEvent",
+  "CustomEventInit", "DataTransfer", "Document", "DocumentFragment", "DomParser", "DomRect", "DomTokenList", "DragEvent", "Element",
+  "Event", "EventInit", "EventTarget", "File", "FileList", "FilePropertyBag", "FocusEvent", "FocusOptions", "FormData", "GainNode", "Headers", "History",
+  "HtmlAnchorElement", "HtmlAudioElement", "HtmlButtonElement", "HtmlCanvasElement", "HtmlCollection", "HtmlDialogElement", "HtmlDocument",
+  "HtmlElement", "HtmlFormElement", "HtmlImageElement", "HtmlInputElement", "HtmlMediaElement", "HtmlSelectElement", "HtmlTextAreaElement",
+  "InputEvent", "KeyboardEvent", "Location", "MediaQueryList", "MouseEvent", "Navigator", "Node", "NodeList", "OscillatorNode", "OscillatorType", "PageTransitionEvent", "Path2d",
+  "PointerEvent", "PopStateEvent", "ProgressEvent", "Range", "Request", "RequestInit", "Response", "ScrollBehavior",
+  "ScrollIntoViewOptions", "ScrollLogicalPosition", "ScrollRestoration", "ScrollToOptions", "Selection", "Storage",
+  "SubmitEvent", "SupportedType", "SvgElement", "Text", "TextMetrics", "Touch", "TouchEvent", "TouchList", "Url", "UrlSearchParams",
+  "VisibilityState", "VisualViewport", "WheelEvent", "Window", "XmlHttpRequest", "XmlHttpRequestResponseType", "XmlHttpRequestUpload",
+]
+
+[lints]
+workspace = true

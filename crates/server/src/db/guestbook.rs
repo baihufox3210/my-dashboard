@@ -1,0 +1,160 @@
+//! Messages from visitors and the replies to them.
+
+use super::record;
+use crate::error::{Error, Result};
+use baihu_core::{greeting, limits, text};
+use rusqlite::{Connection, OptionalExtension, Row};
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Entry {
+    pub id: String,
+    pub name: String,
+    pub message: String,
+    pub mood: String,
+    pub ip: String,
+    pub reply: String,
+    pub replied_at: Option<i64>,
+    pub created_at: i64,
+}
+
+/// What a visitor typed, checked but not saved yet.
+pub struct Message {
+    pub name: String,
+    pub message: String,
+    pub mood: String,
+}
+
+impl Message {
+    pub fn check(name: &str, message: &str, mood: &str) -> Result<Self> {
+        let clean =
+            |text: &str| text.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || !c.is_control()).collect::<String>().trim().to_owned();
+        let (name, message) = (text::squeeze(&clean(name)), clean(message));
+        if name.is_empty() || message.is_empty() {
+            return Err(Error::invalid("名字和留言都要填。"));
+        }
+        if name.chars().count() > limits::GUEST_NAME || message.chars().count() > limits::GUEST_MESSAGE {
+            return Err(Error::invalid(format!("名字最多 {} 個字，留言最多 {} 個字。", limits::GUEST_NAME, limits::GUEST_MESSAGE)));
+        }
+        if greeting::is_low_effort(&message) {
+            return Err(Error::invalid(greeting::REPLY));
+        }
+        let lower = message.to_lowercase();
+        if lower.matches("http://").count() + lower.matches("https://").count() + lower.matches("www.").count() > limits::GUEST_LINKS {
+            return Err(Error::invalid(format!("留言最多放 {} 個連結。", limits::GUEST_LINKS)));
+        }
+        let mood = if limits::MOODS.iter().any(|(id, ..)| *id == mood) { mood } else { "wave" };
+        Ok(Self { name, message, mood: mood.to_owned() })
+    }
+}
+
+fn read(row: &Row) -> rusqlite::Result<Entry> {
+    Ok(Entry {
+        id: row.get(0)?,
+        name: row.get(1)?,
+        message: row.get(2)?,
+        mood: row.get(3)?,
+        ip: row.get(4)?,
+        reply: row.get(5)?,
+        replied_at: row.get(6)?,
+        created_at: row.get(7)?,
+    })
+}
+
+const COLUMNS: &str = "id, name, message, mood, ip, reply, replied_at, created_at";
+
+pub fn page(connection: &Connection, offset: i64, limit: i64) -> rusqlite::Result<Vec<Entry>> {
+    connection
+        .prepare_cached(&format!("SELECT {COLUMNS} FROM guestbook ORDER BY created_at DESC, id LIMIT ?2 OFFSET ?1"))?
+        .query_map([offset, limit], read)?
+        .collect()
+}
+
+pub fn count(connection: &Connection) -> rusqlite::Result<i64> {
+    connection.prepare_cached("SELECT COUNT(*) FROM guestbook")?.query_row([], |row| row.get(0))
+}
+
+pub fn unanswered(connection: &Connection) -> rusqlite::Result<i64> {
+    connection.query_row("SELECT COUNT(*) FROM guestbook WHERE reply = ''", [], |row| row.get(0))
+}
+
+pub fn insert(connection: &Connection, entry: &Entry) -> rusqlite::Result<()> {
+    connection
+        .prepare_cached(&format!("INSERT INTO guestbook ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"))?
+        .execute((&entry.id, &entry.name, &entry.message, &entry.mood, &entry.ip, &entry.reply, entry.replied_at, entry.created_at))
+        .map(drop)
+}
+
+/// The same words from the same address within a day, which is a double submit or spam.
+pub fn repeated(connection: &Connection, ip: &str, message: &str, since: i64) -> rusqlite::Result<bool> {
+    let found =
+        connection
+            .query_row("SELECT 1 FROM guestbook WHERE ip = ?1 AND message = ?2 AND created_at >= ?3", (ip, message, since), |_| Ok(()));
+    found.optional().map(|found| found.is_some())
+}
+
+/// Saves a reply, or removes it when `reply` is empty.
+pub fn answer(connection: &Connection, id: &str, reply: &str, now: i64) -> rusqlite::Result<bool> {
+    let at = (!reply.is_empty()).then_some(now);
+    let changed = connection.execute("UPDATE guestbook SET reply = ?2, replied_at = ?3 WHERE id = ?1", (id, reply, at))? > 0;
+    if changed && !reply.is_empty() {
+        let name: String = connection.query_row("SELECT name FROM guestbook WHERE id = ?1", [id], |row| row.get(0))?;
+        record(connection, "replied", "guestbook", &name)?;
+    }
+    Ok(changed)
+}
+
+pub fn delete(connection: &Connection, id: &str) -> rusqlite::Result<bool> {
+    let name: Option<String> = connection.query_row("SELECT name FROM guestbook WHERE id = ?1", [id], |row| row.get(0)).optional()?;
+    let Some(name) = name else { return Ok(false) };
+    connection.execute("DELETE FROM guestbook WHERE id = ?1", [id])?;
+    record(connection, "deleted", "guestbook", &name)?;
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn checks_messages() {
+        let ok = Message::check(" 阿 明\n", "你好，\r\n網站很漂亮\u{7}", "coffee").unwrap();
+        assert_eq!((ok.name.as_str(), ok.message.as_str(), ok.mood.as_str()), ("阿明", "你好，\n網站很漂亮", "coffee"));
+        assert_eq!(Message::check("a", "很漂亮", "angry").unwrap().mood, "wave");
+        assert_eq!(Message::check("a", "特選", "wave").err().unwrap().message, greeting::REPLY);
+        for (name, message) in [
+            ("", "嗯嗯"),
+            ("a", " "),
+            ("字字字字字字字字字字字字字字字字字字字字字字字字字", "嗯嗯"),
+            ("a", "www.a.b https://c.d http://e.f"),
+        ] {
+            assert!(Message::check(name, message, "wave").is_err(), "{name} {message}");
+        }
+    }
+
+    #[test]
+    fn stores_answers_and_deletes() {
+        let db = crate::testing::database();
+        db.write_now(|c| {
+            for n in 0..5 {
+                let entry = Entry {
+                    id: n.to_string(),
+                    name: "a".into(),
+                    message: n.to_string(),
+                    mood: "wave".into(),
+                    ip: "1.1.1.1".into(),
+                    reply: String::new(),
+                    replied_at: None,
+                    created_at: n,
+                };
+                insert(c, &entry)?;
+            }
+            assert_eq!(page(c, 1, 2)?.iter().map(|e| e.id.clone()).collect::<Vec<_>>(), ["3", "2"]);
+            assert!(answer(c, "3", "謝謝", 9)? && !answer(c, "x", "謝謝", 9)?);
+            assert_eq!((count(c)?, unanswered(c)?), (5, 4));
+            assert!(repeated(c, "1.1.1.1", "4", 4)? && !repeated(c, "1.1.1.1", "4", 5)?);
+            assert!(delete(c, "3")? && !delete(c, "3")?);
+            Ok(())
+        })
+        .unwrap();
+    }
+}

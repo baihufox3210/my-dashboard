@@ -1,0 +1,165 @@
+//! Everything that is not a page: uploads, pictures, the moon, fonts and scripts.
+
+use super::visitor::Visitor;
+use crate::app::App;
+use crate::assets;
+use crate::db::content::{upload_name, valid_name};
+use crate::error::{Error, Result};
+use crate::library::Entry;
+use crate::media::font::PACKED;
+use crate::media::{card, moon};
+use axum::body::Body;
+use axum::extract::{Path, Request, State};
+use axum::http::{HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use baihu_core::astro::moon_phase;
+use baihu_core::text::shorten;
+use std::path::PathBuf;
+use std::sync::Arc;
+use tower::ServiceExt;
+use tower_http::services::ServeFile;
+
+const FOREVER: &str = "public, max-age=31536000, immutable";
+const A_DAY: &str = "public, max-age=86400";
+
+fn file(bytes: Vec<u8>, mime: &'static str, cache: &'static str) -> Response {
+    ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, cache)], bytes).into_response()
+}
+
+/// A file to save instead of show.
+pub fn attachment(bytes: Vec<u8>, name: &str) -> Response {
+    let disposition = format!("attachment; filename=\"{name}\"");
+    ([(header::CONTENT_TYPE, "application/octet-stream".to_owned()), (header::CONTENT_DISPOSITION, disposition)], bytes).into_response()
+}
+
+/// Sends brotli data as it is to browsers that can read it.
+fn packed(visitor: &Visitor, bytes: &[u8], mime: &'static str) -> Response {
+    let headers = [(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, FOREVER), (header::VARY, "accept-encoding")];
+    if visitor.accepts_brotli {
+        (headers, [(header::CONTENT_ENCODING, "br")], bytes.to_vec()).into_response()
+    } else {
+        (headers, assets::unpack(bytes)).into_response()
+    }
+}
+
+/// Uploaded files keep their name for good, so browsers never have to ask again.
+pub async fn upload(State(app): State<Arc<App>>, Path(name): Path<String>, request: Request) -> Result<Response> {
+    if !valid_name(&name) {
+        return Err(Error::not_found());
+    }
+    let known = app.library().uploads.get(&name).map(|upload| upload.mime.clone());
+    let served = ServeFile::new(app.config.uploads.join(&name)).oneshot(request).await;
+    let mut response = served.unwrap_or_else(|never| match never {}).map(Body::new);
+    if response.status() == StatusCode::NOT_FOUND {
+        return Err(Error::not_found());
+    }
+    let headers = response.headers_mut();
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(FOREVER));
+    match known.as_deref().and_then(|mime| HeaderValue::from_str(mime).ok()) {
+        Some(mime) => {
+            headers.insert(header::CONTENT_TYPE, mime);
+        }
+        None => {
+            headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/octet-stream"));
+            headers.insert(header::CONTENT_DISPOSITION, HeaderValue::from_static("attachment"));
+        }
+    }
+    Ok(response)
+}
+
+pub async fn picture(State(app): State<Arc<App>>, Path((name, variant)): Path<(String, String)>) -> Result<Response> {
+    let known = valid_name(&name).then(|| app.signer.check(&name, &variant)).flatten().ok_or_else(Error::not_found)?;
+    let source = app.config.uploads.join(&name);
+    let cache = PathBuf::from("img").join(&name).join(format!("{}.webp", known.key()));
+    let bytes = app
+        .cached(cache, move || {
+            let bytes = std::fs::read(&source).map_err(|_| Error::not_found())?;
+            known.render(&bytes)
+        })
+        .await?;
+    Ok(file(bytes, "image/webp", FOREVER))
+}
+
+pub async fn moon_picture(State(app): State<Arc<App>>, Path(name): Path<String>) -> Result<Response> {
+    let step: u32 =
+        name.strip_suffix(".webp").and_then(|step| step.parse().ok()).filter(|step| *step < moon::STEPS).ok_or_else(Error::not_found)?;
+    let bytes = app.cached(PathBuf::from("moon").join(format!("{step}.webp")), move || moon::webp(step)).await?;
+    Ok(file(bytes, "image/webp", FOREVER))
+}
+
+/// The preview picture of a post. Old addresses keep working and show the current picture.
+pub async fn post_card(State(app): State<Arc<App>>, Path((id, _version)): Path<(String, String)>) -> Result<Response> {
+    let library = app.library();
+    let entry = library.entries().find(|entry| entry.post.id == id).ok_or_else(Error::not_found)?;
+    let address = library.card_address(entry);
+    let version = address.rsplit('/').next().unwrap_or_default();
+    let bytes = app.cached(PathBuf::from("card").join(format!("{}-{version}", entry.short_id())), card_maker(&app, entry)).await?;
+    Ok(file(bytes, "image/jpeg", A_DAY))
+}
+
+fn card_maker(app: &App, entry: &Entry) -> impl FnOnce() -> Result<Vec<u8>> + Send + 'static {
+    let f = &entry.post.fields;
+    let cover = entry.cover().and_then(upload_name).map(|name| app.config.uploads.join(name));
+    let (title, crop, phase) = (shorten(&f.title, 60), f.crop(), moon_phase(entry.post.published_at));
+    let site = app.library().site.site_name.clone();
+    move || {
+        // A cover that cannot be read should not leave the post without a preview.
+        let from_cover = cover.and_then(|path| std::fs::read(path).ok()).and_then(|bytes| card::from_cover(&bytes, crop).ok());
+        from_cover.map_or_else(|| card::from_title(&title, &site, phase), Ok)
+    }
+}
+
+/// Shown for pages that are not a post: the owner's picture, or the site's icon.
+pub async fn site_card(State(app): State<Arc<App>>) -> Result<Response> {
+    let library = app.library();
+    let name = upload_name(&library.site.avatar);
+    let source = name.map(|name| app.config.uploads.join(name));
+    let made = PathBuf::from("card").join(format!("site-{}.jpg", name.unwrap_or("icon")));
+    let draw = || {
+        let picture = source.and_then(|path| std::fs::read(path).ok()).unwrap_or_else(|| assets::ICON.to_vec());
+        card::preview_size(&picture)
+    };
+    let bytes = app.cached(made, draw).await?;
+    Ok(file(bytes, "image/jpeg", A_DAY))
+}
+
+pub async fn font(State(app): State<Arc<App>>, visitor: Visitor, Path(name): Path<String>) -> Result<Response> {
+    let wanted = name.strip_suffix(".ttf").ok_or_else(Error::not_found)?;
+    if wanted.starts_with("all-") {
+        return Ok(packed(&visitor, PACKED, "font/ttf"));
+    }
+    // Someone with a page from before the last change still asks for the font it names. The
+    // current one has the same letters and the new ones, so it does the job.
+    Ok(packed(&visitor, &app.library().font.packed, "font/ttf"))
+}
+
+pub async fn app(visitor: Visitor, Path(name): Path<String>) -> Result<Response> {
+    let (bytes, kind) = assets::app_file(&name).ok_or_else(Error::not_found)?;
+    Ok(packed(&visitor, bytes, kind))
+}
+
+pub async fn style(State(app): State<Arc<App>>, visitor: Visitor, Path(name): Path<String>) -> Result<Response> {
+    let wanted = name.strip_suffix(".css").ok_or_else(Error::not_found)?;
+    let sheet = if wanted.starts_with("desk-") { assets::DESK.1.clone() } else { app.library().styles.1.clone() };
+    Ok(packed(&visitor, &sheet, "text/css; charset=utf-8"))
+}
+
+pub async fn icon() -> Response {
+    file(assets::ICON.to_vec(), "image/png", A_DAY)
+}
+
+pub async fn favicon() -> Response {
+    file(assets::FAVICON.to_vec(), "image/png", A_DAY)
+}
+
+pub async fn comic() -> Response {
+    file(assets::COMIC.to_vec(), "image/jpeg", A_DAY)
+}
+
+pub async fn padoru() -> Response {
+    file(assets::PADORU.to_vec(), "image/webp", A_DAY)
+}
+
+pub async fn google_verification() -> Response {
+    file(assets::GOOGLE.to_vec(), "text/html; charset=utf-8", A_DAY)
+}
