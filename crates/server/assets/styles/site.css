@@ -201,7 +201,14 @@ html:not([data-wall]) .introduction::after{display:none}
 .shelf{flex:1 0 auto;display:grid;grid-template-columns:clamp(280px,26vw,470px) minmax(0,1fr) var(--right);align-items:start}
 .shelf>.stage{grid-area:1/2}
 .shelf:not(:has(>.works))>.stage{grid-column:1/3}
-.shelf>.works{grid-area:1/1}
+.shelf>.works{grid-area:1/1;padding-bottom:calc(var(--foot) + var(--air))}
+.shelf>.works::after{display:none}
+.shelf:has(>.works)::before{
+  content:"";
+  grid-area:1/1;
+  align-self:stretch;
+  background:var(--pale-veil);
+}
 .shelf>.more{grid-area:1/3;position:sticky;top:var(--bar);height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));margin-bottom:calc(-1*var(--foot));padding-bottom:calc(var(--foot) + var(--air))}
 .works>section{width:100%}
 .works>section>.label{padding-bottom:12px}
@@ -468,7 +475,7 @@ pre .c{color:var(--soft);font-style:italic}
   main:has(>.more)>.side{grid-row:1/3;height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));margin-bottom:calc(-1*var(--foot))}
   .side.person{padding-bottom:calc(var(--foot) + var(--air))}
   .shelf{grid-template:auto 1fr/var(--left) minmax(0,1fr)}
-  .shelf>.works{grid-area:1/1/3/2}
+  .shelf>.works,.shelf:has(>.works)::before{grid-area:1/1/3/2}
   .shelf>.more{grid-area:2/2;position:static;height:auto;margin:0}
   .shelf:not(:has(>.works))>.more{grid-column:1/3}
   html:not([data-wall]) main:has(>.more) .stage>section>.label{top:var(--bar)}
@@ -542,6 +549,8 @@ pre .c{color:var(--soft);font-style:italic}
   .statement{font-size:clamp(28px,8.6vw,38px)}
   .statement[data-long]{font-size:23px}
   .shelf{display:flex;flex-direction:column;align-items:stretch}
+  .shelf:has(>.works)::before{display:none}
+  .shelf>.works{padding-bottom:32px}
   .shelf>.more{position:static;height:auto;margin:0;padding-bottom:44px;flex:1 0 auto}
   html:not([data-wall]) main:has(>.more) .stage>section>.label{position:static}
   .moonlight{padding:20px 0 40px}
@@ -623,6 +632,7 @@ html:not([data-wall])::view-transition-group(moon){mix-blend-mode:screen}
   main,main:has(>.more),.shelf,.introduction{display:block;height:auto}
   .page{min-height:0;padding:0 0 22px}
   .person,.introduction::after,.side::after{background:none;box-shadow:none}
+  .shelf:has(>.works)::before{display:none}
   .side,.more,main:has(>.more)>:is(.stage,.more){position:static;height:auto;margin:0;overflow:visible;padding:0 0 22px}
   .stage{padding:0}
   .side .facts{display:flex;flex-wrap:wrap;gap:0 16px}
