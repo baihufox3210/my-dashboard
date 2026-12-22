@@ -600,7 +600,7 @@ pre .c{color:var(--soft);font-style:italic}
   .player{--fade:.42s .2s}
   #frame.page-arriving>:is(main,.bottom){animation:page-arrival .38s ease-out}
   @keyframes page-arrival{from{opacity:0}}
-  html:is(:has(#menu:popover-open),.away) :is(main,.bottom,.player,.own img){opacity:0}
+  html:is(:has(#menu:popover-open),.away) :is(main,.bottom,.player,.finds-place,.own img){opacity:0}
   html:is(:has(#menu:popover-open),.away) :is(main,.bottom){transition:opacity .28s ease-out}
   html:is(:has(#menu:popover-open),.away) .player{--fade:.28s ease-out}
   html:has(#menu:popover-open){overflow:hidden;scrollbar-gutter:stable}
