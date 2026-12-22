@@ -11,6 +11,19 @@ node_modules
 dist
 dist-ssr
 *.local
+
+# Rust build output and installed programs
+target
+/bin
+
+# Live data; what is already tracked in data/ stays tracked
+/backups
+data/baihu.db*
+data/backups
+data/cache
+data/geoip
+data/trash
+data/guestbook.json
 data/articles.json
 data/friends.json
 data/projects.json

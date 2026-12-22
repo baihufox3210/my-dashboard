@@ -1,0 +1,127 @@
+//! The page is the sky over Xinzhuang: four flat colour schemes, picked by the height of the sun.
+
+use crate::astro::sun_altitude;
+use crate::time::{MINUTE, taipei};
+
+pub const LATITUDE: f64 = 25.04;
+pub const LONGITUDE: f64 = 121.45;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sky {
+    Dawn,
+    Day,
+    Dusk,
+    Night,
+}
+
+/// `ink` is text and solid buttons, `soft` is secondary text; both sit directly on `sky`.
+#[derive(Clone, Copy, Debug)]
+pub struct Palette {
+    pub sky: &'static str,
+    pub ink: &'static str,
+    pub soft: &'static str,
+    pub dark: bool,
+}
+
+impl Sky {
+    pub const ALL: [Self; 4] = [Self::Dawn, Self::Day, Self::Dusk, Self::Night];
+
+    pub fn at(ms: i64) -> Self {
+        let altitude = sun_altitude(ms, LATITUDE, LONGITUDE);
+        match altitude {
+            a if a > 6.0 => Self::Day,
+            a if a < -6.0 => Self::Night,
+            _ if taipei(ms).hour < 12 => Self::Dawn,
+            _ => Self::Dusk,
+        }
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Dawn => "dawn",
+            Self::Day => "day",
+            Self::Dusk => "dusk",
+            Self::Night => "night",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|sky| sky.key() == key)
+    }
+
+    pub fn palette(self) -> Palette {
+        match self {
+            Self::Dawn => Palette { sky: "#ecd6d1", ink: "#33203a", soft: "#6f546b", dark: false },
+            Self::Day => Palette { sky: "#bcd6e9", ink: "#0d2137", soft: "#3b556d", dark: false },
+            Self::Dusk => Palette { sky: "#432f50", ink: "#f6dfd0", soft: "#c6a8af", dark: true },
+            Self::Night => Palette { sky: "#141d3a", ink: "#dfe6f4", soft: "#97a4c2", dark: true },
+        }
+    }
+}
+
+/// When the sky next changes, to the minute. Always within a day.
+pub fn next_change(ms: i64) -> i64 {
+    let now = Sky::at(ms);
+    let mut at = ms - ms.rem_euclid(MINUTE) + MINUTE;
+    while Sky::at(at) == now {
+        at += MINUTE;
+    }
+    at
+}
+
+fn channels(hex: &str) -> [f64; 3] {
+    let value = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0);
+    [value >> 16, value >> 8, value].map(|part| f64::from(part & 0xff) / 255.0)
+}
+
+/// WCAG contrast ratio of two `#rrggbb` colours.
+pub fn contrast(a: &str, b: &str) -> f64 {
+    let luminance = |hex| {
+        let [r, g, b] = channels(hex).map(|c| if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) });
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    };
+    let (a, b): (f64, f64) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// Bytes of a colour, for drawing with it on the server.
+pub fn rgb(hex: &str) -> [u8; 3] {
+    channels(hex).map(|c| (c * 255.0).round() as u8)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::time::{HOUR, parse_iso};
+
+    #[test]
+    fn every_scheme_is_readable() {
+        for sky in Sky::ALL {
+            let p = sky.palette();
+            assert!(contrast(p.ink, p.sky) >= 7.0, "{sky:?} ink {:.2}", contrast(p.ink, p.sky));
+            assert!(contrast(p.soft, p.sky) >= 4.5, "{sky:?} soft {:.2}", contrast(p.soft, p.sky));
+        }
+    }
+
+    #[test]
+    fn follows_the_sun() {
+        let at = |text| Sky::at(parse_iso(text).unwrap());
+        assert_eq!(at("2026-12-22T06:40:00+08:00"), Sky::Dawn);
+        assert_eq!(at("2026-12-22T12:00:00+08:00"), Sky::Day);
+        assert_eq!(at("2026-12-22T17:10:00+08:00"), Sky::Dusk);
+        assert_eq!(at("2026-12-22T22:41:00+08:00"), Sky::Night);
+        assert_eq!(at("2026-06-21T18:00:00+08:00"), Sky::Day);
+    }
+
+    #[test]
+    fn changes_four_times_a_day() {
+        let mut now = parse_iso("2026-12-22T00:00:00+08:00").unwrap();
+        let mut seen = vec![];
+        for _ in 0..4 {
+            now = next_change(now);
+            seen.push(Sky::at(now));
+        }
+        assert_eq!(seen, [Sky::Dawn, Sky::Day, Sky::Dusk, Sky::Night]);
+        assert!(now - parse_iso("2026-12-22T00:00:00+08:00").unwrap() < 24 * HOUR);
+    }
+}

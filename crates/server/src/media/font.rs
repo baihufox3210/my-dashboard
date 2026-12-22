@@ -1,0 +1,59 @@
+//! The title font, Cactus Classical Serif. All of it is 6 MB, so pages get a copy with only the
+//! characters that titles on this site use.
+
+use crate::assets;
+use crate::error::{Error, Result};
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeSet, HashSet};
+use std::sync::OnceLock;
+
+static PACKED: &[u8] = include_bytes!("../../assets/fonts/title.ttf.br");
+
+/// The whole font: every Big5 character, kana, Latin and punctuation.
+pub fn full() -> &'static [u8] {
+    static FONT: OnceLock<Vec<u8>> = OnceLock::new();
+    FONT.get_or_init(|| assets::unpack(PACKED))
+}
+
+pub fn hash(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().take(6).map(|byte| format!("{byte:02x}")).collect()
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Subset {
+    pub hash: String,
+    /// Brotli-compressed.
+    pub packed: Vec<u8>,
+    pub characters: BTreeSet<char>,
+}
+
+impl Subset {
+    pub fn new(texts: impl IntoIterator<Item = impl AsRef<str>>) -> Result<Self> {
+        let mut characters: BTreeSet<char> = (' '..='~').collect();
+        for text in texts {
+            characters.extend(text.as_ref().chars().filter(|c| !c.is_control()));
+        }
+        let wanted: HashSet<char> = characters.iter().copied().collect();
+        let font = fontcull::subset_font_data(full(), &wanted, &[]).map_err(|error| Error::internal(format!("title font: {error:?}")))?;
+        Ok(Self { hash: hash(&font), packed: assets::pack(&font, 6), characters })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ab_glyph::{Font, FontRef};
+
+    #[test]
+    fn subsets_hold_only_what_is_asked_for() {
+        let subset = Subset::new(["春日影", "特選心得，"]).unwrap();
+        let bytes = assets::unpack(&subset.packed);
+        assert!(bytes.len() < 60_000, "{}", bytes.len());
+        let font = FontRef::try_from_slice(&bytes).unwrap();
+        for c in "春日影特選心得，Rust 2026".chars() {
+            assert_ne!(font.glyph_id(c).0, 0, "{c}");
+        }
+        assert_eq!(font.glyph_id('月').0, 0);
+        assert_eq!(subset.hash, Subset::new(["特選心得，春日影"]).unwrap().hash, "the order of the texts does not matter");
+    }
+}

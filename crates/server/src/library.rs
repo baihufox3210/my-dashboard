@@ -1,0 +1,367 @@
+//! Everything public, kept in memory and rebuilt after each change in the admin, so pages are
+//! made without touching the database.
+
+use crate::db::Db;
+use crate::db::content::{self, Friend, Site, Track, Upload, upload_name};
+use crate::db::posts::{self, Kind, Post};
+use crate::error::Result;
+use crate::media::font::Subset;
+use crate::media::pictures::Variant;
+use crate::media::{font, pictures};
+use baihu_core::crop::{COVER_RATIO, Crop};
+use baihu_core::markdown::{self, Heading, Options, Picture};
+use baihu_core::sky::Sky;
+use baihu_core::text::{self, Stats};
+use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+const INLINE_WIDTHS: [u32; 3] = [640, 1280, 1920];
+const COVER_WIDTHS: [u32; 3] = [640, 1280, 1920];
+
+/// Titles that are part of the pages themselves; their characters go into the title font.
+const FIXED_TITLES: &str = "文章作品朋友關於留言近況搜尋登入管理全部篇件位則找不到這一頁現在經歷興趣網站怎麼做的隱私出處年月日總覽流量音樂個人資料系統草稿新增編輯設定，。？！、：「」（）…";
+
+pub struct Entry {
+    pub post: Post,
+    pub html: String,
+    pub headings: Vec<Heading>,
+    pub excerpt: String,
+    pub stats: Stats,
+    /// Lower-case text for searching.
+    haystack: String,
+}
+
+impl Entry {
+    pub fn path(&self) -> String {
+        format!("{}/{}", self.post.kind.path(), self.post.id)
+    }
+
+    pub fn cover(&self) -> Option<&str> {
+        Some(self.post.fields.cover.as_str()).filter(|cover| !cover.is_empty())
+    }
+
+    /// First eight digits of the id, which short share links start with.
+    pub fn short_id(&self) -> String {
+        self.post.id.chars().filter(|c| *c != '-').take(8).collect::<String>().to_lowercase()
+    }
+}
+
+/// A picture cut to a frame. `style` is set when the browser has to do the cutting.
+#[derive(Clone, Debug, Default)]
+pub struct Framed {
+    pub src: String,
+    pub srcset: String,
+    pub style: String,
+}
+
+/// Adds a proof to picture addresses, so nobody can make the server draw arbitrary sizes.
+#[derive(Clone)]
+pub struct Signer(Arc<str>);
+
+impl Signer {
+    pub fn new(secret: &str) -> Self {
+        Self(secret.into())
+    }
+
+    fn sign(&self, file: &str, key: &str) -> String {
+        let inner = Sha256::digest(format!("{}|{file}|{key}", self.0));
+        Sha256::digest([self.0.as_bytes(), &inner[..]].concat()).iter().take(6).map(|byte| format!("{byte:02x}")).collect()
+    }
+
+    pub fn address(&self, file: &str, variant: Variant) -> String {
+        let key = variant.key();
+        format!("/img/{file}/{key}-{}.webp", self.sign(file, &key))
+    }
+
+    /// Reads the last part of a picture's address back, if it was made here.
+    pub fn check(&self, file: &str, name: &str) -> Option<Variant> {
+        let (key, signature) = name.strip_suffix(".webp")?.rsplit_once('-')?;
+        (self.sign(file, key) == signature).then(|| Variant::parse(key)).flatten()
+    }
+}
+
+pub struct Library {
+    pub site: Site,
+    pub articles: Vec<Entry>,
+    pub projects: Vec<Entry>,
+    pub friends: Vec<Friend>,
+    pub tracks: Vec<Track>,
+    pub uploads: HashMap<String, Upload>,
+    pub biography: String,
+    pub experience: String,
+    pub update: String,
+    pub font: Subset,
+    /// The style sheet, compressed, and the hash that is part of its address.
+    pub styles: (String, Vec<u8>),
+    pub signer: Signer,
+}
+
+pub struct Hit<'a> {
+    pub entry: &'a Entry,
+    pub snippet: String,
+}
+
+impl Library {
+    pub fn load(db: &Db, signer: &Signer, site_url: &str) -> Result<Self> {
+        let (site, posts, friends, tracks, uploads) = db.read_now(|c| {
+            Ok((content::site(c)?, posts::all(c)?, content::friends(c)?, content::tracks(c)?, content::uploads(c)?))
+        })?;
+        let picture = |url: &str| inline(&uploads, signer, url);
+        let options = Options { site: site_url, picture: &picture };
+        let render = |source: &str| markdown::render(source, &options).html;
+        let (biography, experience, update) = (render(&site.biography), render(&site.experience), render(&site.update_text));
+        let (mut articles, mut projects) = (Vec::new(), Vec::new());
+        for post in posts {
+            let page = markdown::render(&post.fields.body, &options);
+            let plain = markdown::plain(&post.fields.body);
+            let f = &post.fields;
+            let entry = Entry {
+                excerpt: if f.summary.is_empty() { text::shorten(&text::squeeze(&plain), 110) } else { f.summary.clone() },
+                stats: text::stats(&plain),
+                haystack: [&f.title, &f.category, &f.tags.join(" "), &f.summary, &f.seo_title, &plain].map(|part| part.to_lowercase()).join("\n"),
+                html: page.html,
+                headings: page.headings,
+                post,
+            };
+            if entry.post.kind == Kind::Article { articles.push(entry) } else { projects.push(entry) }
+        }
+        let mut titles: Vec<&str> = vec![FIXED_TITLES, &site.site_name, &site.name, &site.introduction, &site.quote, &site.update_title];
+        for entry in articles.iter().chain(&projects) {
+            titles.push(&entry.post.fields.title);
+            titles.extend(entry.headings.iter().map(|heading| heading.text.as_str()));
+        }
+        titles.extend(friends.iter().map(|friend| friend.name.as_str()));
+        let texts = markdown_headings(&[&site.biography, &site.experience, &site.update_text], &options);
+        let font = Subset::new(titles.into_iter().map(str::to_owned).chain(texts))?;
+        let css = stylesheet(&font.hash);
+        let styles = (font::hash(css.as_bytes()), crate::assets::pack(css.as_bytes(), 9));
+        Ok(Self { articles, projects, friends, tracks, biography, experience, update, font, styles, signer: signer.clone(), uploads, site })
+    }
+
+    pub fn entries(&self) -> impl Iterator<Item = &Entry> {
+        self.articles.iter().chain(&self.projects)
+    }
+
+    pub fn list(&self, kind: Kind) -> &[Entry] {
+        if kind == Kind::Article { &self.articles } else { &self.projects }
+    }
+
+    pub fn find(&self, kind: Kind, id: &str) -> Option<&Entry> {
+        self.list(kind).iter().find(|entry| entry.post.id == id)
+    }
+
+    /// Short links are the first eight digits of the id and up to eight more characters that
+    /// change with every copy, so chat apps fetch a fresh preview.
+    pub fn find_short(&self, kind: Kind, code: &str) -> Option<&Entry> {
+        let valid = (8..=16).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_alphanumeric());
+        let key = code.get(..8).filter(|_| valid)?.to_lowercase();
+        self.list(kind).iter().find(|entry| entry.short_id() == key)
+    }
+
+    pub fn inline(&self, url: &str) -> Option<Picture> {
+        inline(&self.uploads, &self.signer, url)
+    }
+
+    pub fn cover(&self, entry: &Entry) -> Option<Framed> {
+        entry.cover().map(|url| self.framed(url, entry.post.fields.crop(), COVER_RATIO, &COVER_WIDTHS))
+    }
+
+    pub fn avatar(&self, url: &str, crop: Crop, size: u32) -> Option<Framed> {
+        (!url.is_empty()).then(|| self.framed(url, crop, 1.0, &[size, size * 2]))
+    }
+
+    fn framed(&self, url: &str, crop: Crop, ratio: f64, widths: &[u32]) -> Framed {
+        let upload = upload_name(url).and_then(|name| self.uploads.get(name)).filter(|upload| !upload.animated && pictures::resizable(&upload.mime));
+        let Some(upload) = upload else {
+            return Framed { src: url.to_owned(), srcset: String::new(), style: crop.style() };
+        };
+        let widest = crop.region(upload.width.into(), upload.height.into(), ratio)[2].round() as u32;
+        let mut widths: Vec<u32> = widths.iter().map(|width| (*width).min(widest.max(1))).collect();
+        widths.dedup();
+        let address = |width: u32| self.signer.address(&upload.name, Variant { width, frame: Some((crop, ratio)) });
+        Framed {
+            src: address(widths[widths.len() / 2]),
+            srcset: widths.iter().map(|width| format!("{} {width}w", address(*width))).collect::<Vec<_>>().join(", "),
+            style: String::new(),
+        }
+    }
+
+    /// Posts that contain every word of the query, best matches first.
+    pub fn search(&self, query: &str) -> Vec<Hit<'_>> {
+        let words: Vec<String> = query.to_lowercase().split_whitespace().take(8).map(Into::into).collect();
+        if words.is_empty() {
+            return Vec::new();
+        }
+        let mut hits: Vec<(usize, i64, Hit)> = self
+            .entries()
+            .filter(|entry| words.iter().all(|word| entry.haystack.contains(word.as_str())))
+            .map(|entry| {
+                let f = &entry.post.fields;
+                let (title, labels) = (f.title.to_lowercase(), format!("{} {}", f.category, f.tags.join(" ")).to_lowercase());
+                let score = words.iter().map(|word| 10 * usize::from(title.contains(word.as_str())) + 4 * usize::from(labels.contains(word.as_str()))).sum();
+                (score, entry.post.published_at, Hit { entry, snippet: snippet(&f.body, &words).unwrap_or_else(|| text::shorten(&entry.excerpt, 70)) })
+            })
+            .collect();
+        hits.sort_by_key(|(score, at, _)| std::cmp::Reverse((*score, *at)));
+        hits.into_iter().map(|(.., hit)| hit).collect()
+    }
+
+    /// How often each category is used, most used first.
+    pub fn categories(&self, kind: Kind) -> Vec<(&str, usize)> {
+        count(self.list(kind).iter().map(|entry| entry.post.fields.category.as_str()))
+    }
+
+    pub fn tags(&self, kind: Kind) -> Vec<(&str, usize)> {
+        count(self.list(kind).iter().flat_map(|entry| entry.post.fields.tags.iter().map(String::as_str)))
+    }
+
+    /// When anything public last changed.
+    pub fn changed(&self) -> Option<i64> {
+        self.entries().map(|entry| entry.post.updated_at).max()
+    }
+}
+
+fn count<'a>(names: impl Iterator<Item = &'a str>) -> Vec<(&'a str, usize)> {
+    let mut counts: Vec<(&str, usize)> = Vec::new();
+    for name in names.filter(|name| !name.is_empty()) {
+        match counts.iter_mut().find(|(other, _)| *other == name) {
+            Some((_, count)) => *count += 1,
+            None => counts.push((name, 1)),
+        }
+    }
+    counts.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
+    counts
+}
+
+fn markdown_headings(sources: &[&str], options: &Options) -> Vec<String> {
+    sources.iter().flat_map(|source| markdown::render(source, options).headings).map(|heading| heading.text).collect()
+}
+
+fn inline(uploads: &HashMap<String, Upload>, signer: &Signer, url: &str) -> Option<Picture> {
+    let upload = uploads.get(upload_name(url)?)?;
+    let mut picture = Picture { src: url.to_owned(), srcset: String::new(), width: upload.width, height: upload.height };
+    if !upload.animated && pictures::resizable(&upload.mime) && upload.width > INLINE_WIDTHS[0] {
+        let widths = INLINE_WIDTHS.into_iter().filter(|width| *width < upload.width).chain((upload.width <= INLINE_WIDTHS[2]).then_some(upload.width));
+        let address = |width| signer.address(&upload.name, Variant { width, frame: None });
+        picture.srcset = widths.map(|width| format!("{} {width}w", address(width))).collect::<Vec<_>>().join(", ");
+        picture.src = address(INLINE_WIDTHS[1].min(upload.width));
+    }
+    Some(picture)
+}
+
+/// The words around the first match in the text. Spoilers stay hidden.
+fn snippet(body: &str, words: &[String]) -> Option<String> {
+    let plain = text::squeeze(&markdown::plain(body));
+    let lower = plain.to_lowercase();
+    let at = words.iter().filter_map(|word| lower.find(word.as_str())).min()?;
+    // Lower-casing keeps the number of characters the same for the scripts used here.
+    let start = lower[..at].chars().count().saturating_sub(18);
+    let part: String = plain.chars().skip(start).take(80).collect();
+    let more = plain.chars().count() > start + 80;
+    Some(format!("{}{}{}", if start > 0 { "…" } else { "" }, part.trim(), if more { "…" } else { "" }))
+}
+
+/// The style sheet with the four skies and the current title font filled in.
+fn stylesheet(font: &str) -> String {
+    let mut css = format!(
+        "@font-face{{font-family:Title;src:url(/font/{font}.ttf) format(\"truetype\");font-display:swap}}\n"
+    );
+    for sky in Sky::ALL {
+        let p = sky.palette();
+        let scheme = if p.dark { "dark" } else { "light" };
+        css.push_str(&format!("[data-sky={}]{{--sky:{};--ink:{};--soft:{};color-scheme:{scheme}}}\n", sky.key(), p.sky, p.ink, p.soft));
+    }
+    css.push_str(crate::assets::STYLES);
+    css
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::posts::Fields;
+
+    fn library(posts: &[(&str, Kind, Fields)]) -> Library {
+        let db = crate::testing::database();
+        db.write_now(|c| {
+            for (index, (id, kind, fields)) in posts.iter().enumerate() {
+                posts::publish(c, id, *kind, fields.clone(), index as i64)?;
+            }
+            content::add_upload(c, &Upload { name: "big.webp".into(), mime: "image/webp".into(), width: 2560, height: 1440, ..Upload::default() })?;
+            content::add_upload(c, &Upload { name: "move.gif".into(), mime: "image/gif".into(), width: 900, height: 500, animated: true, ..Upload::default() })
+        })
+        .unwrap();
+        Library::load(&db, &Signer::new("secret"), "").unwrap()
+    }
+
+    fn article(title: &str, body: &str) -> Fields {
+        Fields { title: title.into(), body: body.into(), category: "程式".into(), tags: vec!["Rust".into()], ..Fields::default() }
+    }
+
+    #[test]
+    fn searches_chinese_and_words() {
+        let library = library(&[
+            ("a", Kind::Article, article("116 成大資工特選心得", "面試那天下雨，**題目**不難。||答案是四十二||")),
+            ("b", Kind::Article, article("寫 bot", "成大旁邊的咖啡廳很好寫程式，Rust 也很好玩。")),
+            ("c", Kind::Project, Fields { summary: "會叫你去睡覺".into(), ..article("機器人", "") }),
+        ]);
+        let titles = |query: &str| library.search(query).into_iter().map(|hit| hit.entry.post.id.clone()).collect::<Vec<_>>();
+        assert_eq!(titles("成大"), ["a", "b"], "titles count more");
+        assert_eq!(titles("成大 咖啡"), ["b"]);
+        assert_eq!(titles("rust").len(), 3);
+        assert_eq!(titles("四十二"), Vec::<String>::new(), "spoilers cannot be searched out");
+        assert_eq!(titles("  "), Vec::<String>::new());
+        assert!(library.search("題目")[0].snippet.contains("題目不難"));
+    }
+
+    #[test]
+    fn short_links() {
+        let id = "84c1ecb2-7670-4d0c-9519-170cbb1a1bb8";
+        let library = library(&[(id, Kind::Article, article("一", "二"))]);
+        for code in ["84c1ecb2", "84c1ecb2xyz", "84C1ECB2abc12345"] {
+            assert!(library.find_short(Kind::Article, code).is_some(), "{code}");
+        }
+        for code in ["84c1ecb", "84c1ecb2xyz123456", "84c1ecb3", "84c1ecb2/..", ""] {
+            assert!(library.find_short(Kind::Article, code).is_none(), "{code}");
+        }
+        assert!(library.find_short(Kind::Project, "84c1ecb2").is_none());
+    }
+
+    #[test]
+    fn picture_addresses_are_signed() {
+        let signer = Signer::new("secret");
+        let variant = Variant { width: 640, frame: None };
+        let address = signer.address("a.webp", variant);
+        let name = address.rsplit('/').next().unwrap();
+        assert_eq!(signer.check("a.webp", name), Some(variant));
+        assert_eq!(signer.check("b.webp", name), None);
+        assert_eq!(signer.check("a.webp", &name.replace("w640", "w9000")), None);
+        assert_eq!(Signer::new("other").check("a.webp", name), None);
+    }
+
+    #[test]
+    fn covers() {
+        let with_cover = |cover: &str| Fields { cover: cover.into(), cover_y: 80.0, ..article("一", "二") };
+        let library = library(&[
+            ("a", Kind::Article, with_cover("/uploads/big.webp")),
+            ("b", Kind::Article, with_cover("/uploads/move.gif")),
+            ("c", Kind::Article, article("三", "![](/uploads/big.webp)")),
+        ]);
+        let cover = |id: &str| library.cover(library.find(Kind::Article, id).unwrap());
+        assert_eq!(cover("a").unwrap().srcset.matches("/img/big.webp/").count(), 3);
+        let animated = cover("b").unwrap();
+        assert_eq!(animated.src, "/uploads/move.gif");
+        assert!(animated.style.contains("object-position:50.00% 80.00%"));
+        assert!(cover("c").is_none());
+        let html = &library.find(Kind::Article, "c").unwrap().html;
+        assert!(html.contains("width=\"2560\" height=\"1440\" srcset=\"/img/big.webp/w640-"), "{html}");
+    }
+
+    #[test]
+    fn the_title_font_follows_the_titles() {
+        let library = library(&[("a", Kind::Article, article("鳴潮", "# 椿"))]);
+        assert!(library.font.characters.contains(&'鳴') && library.font.characters.contains(&'椿'));
+        let css = String::from_utf8(crate::assets::unpack(&library.styles.1)).unwrap();
+        assert!(css.contains(&library.font.hash) && css.contains("[data-sky=night]{--sky:#141d3a"));
+    }
+}
