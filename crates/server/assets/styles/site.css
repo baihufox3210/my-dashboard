@@ -98,7 +98,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline-offset:0
 
 /* From the picture to a plane without an edge. A plane with room to spare opens a window there:
    the empty part takes this, and its shadow is the plane around it. */
-.person,.introduction::after,.side::after,.side::before{
+.person.page,.introduction::after{
   --by:calc(var(--to) - var(--from));
   --out:var(--open,transparent);
   background:linear-gradient(var(--way,to bottom),
@@ -121,7 +121,14 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline-offset:0
 main{flex:1 0 auto;outline:0;display:grid;grid-template-columns:var(--left) minmax(0,1fr);align-items:start}
 .side{position:sticky;z-index:0;top:var(--bar);height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));margin-bottom:calc(-1*var(--foot));display:flex;flex-direction:column;align-items:flex-start;padding:var(--air) var(--edge) 0;overflow:hidden auto}
 .side>*{max-width:100%}
-.side::after{content:"";--way:to top;--from:0%;--to:100%;--into:var(--pale-veil);z-index:-1;flex:1 0 var(--foot);align-self:stretch;max-width:none;margin:var(--air) calc(-1*var(--edge)) 0;box-shadow:0 0 0 200vmax var(--pale-veil)}
+:is(main,.shelf)>.side{grid-area:1/1;padding-bottom:calc(var(--foot) + var(--air))}
+/* The background fills the grid column while its contents can stick and scroll. */
+:is(main,.shelf):has(>.side)::before{
+  content:"";
+  grid-area:1/1;
+  align-self:stretch;
+  background:var(--side-veil,var(--pale-veil));
+}
 .stage{min-width:0;align-self:stretch;padding:var(--air) var(--edge) clamp(60px,8vw,110px);background:var(--sky-veil)}
 .stage>:first-child{margin-top:0}
 .stage:focus-visible{outline-offset:-4px}
@@ -184,8 +191,14 @@ main:has(>.page){display:block}
     --pale-veil:color-mix(in srgb,var(--pale) calc(var(--pale-over) - 8%),transparent);
     --deep-veil:color-mix(in srgb,var(--deep) calc(var(--deep-over) - 8%),transparent);
   }
+  [data-wall] main:has(>.side){
+    --side-veil:color-mix(in srgb,var(--pale) calc(var(--pale-over) - 8%),transparent);
+  }
   @media (max-width:759px){
     [data-wall] main>#latest{--pale-veil:var(--sky-veil);--deep-veil:var(--sky-veil)}
+    [data-wall] main:has(>.side){
+      --side-veil:color-mix(in srgb,var(--sky) calc(var(--sky-over) - 8%),transparent);
+    }
   }
 }
 /* The gradient ends where the small text begins. */
@@ -213,14 +226,6 @@ html:not([data-wall]) .introduction::after{display:none}
 .shelf{flex:1 0 auto;display:grid;grid-template-columns:clamp(280px,26vw,470px) minmax(0,1fr) var(--right);align-items:start}
 .shelf>.stage{grid-area:1/2}
 .shelf:not(:has(>.works))>.stage{grid-column:1/3}
-.shelf>.works{grid-area:1/1;padding-bottom:calc(var(--foot) + var(--air))}
-.shelf>.works::after{display:none}
-.shelf:has(>.works)::before{
-  content:"";
-  grid-area:1/1;
-  align-self:stretch;
-  background:var(--pale-veil);
-}
 .shelf>.more{grid-area:1/3;position:sticky;top:var(--bar);height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));margin-bottom:calc(-1*var(--foot));padding-bottom:calc(var(--foot) + var(--air))}
 .works>section{width:100%}
 .works>section>.label{padding-bottom:12px}
@@ -229,8 +234,6 @@ html:not([data-wall]) .introduction::after{display:none}
 .works .excerpt{display:none}
 
 .person{align-items:center;text-align:center}
-.side.person{--from:0%;--to:calc(min(27vh,var(--left) - 2*var(--edge)) + 150px);--into:var(--pale-veil);padding-bottom:var(--air)}
-.side.person::after{display:none}
 .portrait{display:block;position:relative;flex:0 1 min(27vh,var(--left) - 2*var(--edge));min-height:88px;aspect-ratio:1;border-radius:50%}
 .page .portrait{flex:none;width:clamp(150px,27vh,320px)}
 .portrait .avatar{height:100%}
@@ -334,9 +337,7 @@ html:not([data-wall]) main:has(>.more) .stage>section>.label{position:sticky;top
 /* One article, or one work. Next to so much text the picture is no more than a breath. */
 [data-wall] main:has(>.reading){
   --sky-veil:color-mix(in srgb,var(--sky) calc(60% + .4*var(--sky-over)),transparent);
-  --pale-veil:color-mix(in srgb,var(--pale) calc(60% + .4*var(--pale-over)),transparent);
 }
-[data-wall] main:has(>.reading) .side::after{--open:color-mix(in srgb,var(--pale) 58%,transparent)}
 .reading{padding-top:0}
 .reading>.cover{margin-inline:calc(-1*var(--edge));border-radius:0}
 .reading>header{padding-top:clamp(28px,3.6vw,54px);max-width:50em}
@@ -484,10 +485,9 @@ pre .c{color:var(--soft);font-style:italic}
   body:has(main>.more){height:auto}
   main:has(>.more){grid-template:auto 1fr/var(--left) minmax(0,1fr);flex:1 0 auto}
   main:has(>.more)>:is(.stage,.more){height:auto;overflow:visible}
-  main:has(>.more)>.side{grid-row:1/3;height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));margin-bottom:calc(-1*var(--foot))}
-  .side.person{padding-bottom:calc(var(--foot) + var(--air))}
+  main:has(>.more)>.side{height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));margin-bottom:calc(-1*var(--foot))}
+  :is(main,.shelf):has(>.more)>.side,:is(main,.shelf):has(>.more):has(>.side)::before{grid-area:1/1/3/2}
   .shelf{grid-template:auto 1fr/var(--left) minmax(0,1fr)}
-  .shelf>.works,.shelf:has(>.works)::before{grid-area:1/1/3/2}
   .shelf>.more{grid-area:2/2;position:static;height:auto;margin:0}
   .shelf:not(:has(>.works))>.more{grid-column:1/3}
   html:not([data-wall]) main:has(>.more) .stage>section>.label{top:var(--bar)}
@@ -533,13 +533,10 @@ pre .c{color:var(--soft);font-style:italic}
   main:has(>.more)>:is(.stage,.more){height:auto;overflow:visible}
   .wall.own img{inset:3svh -27vw auto auto;height:min(98vw,48svh)}
   .side{position:static;top:auto;height:auto;margin:0;overflow:hidden;padding:26px var(--edge) 32px}
-  .side:not(.person){background:var(--pale-veil)}
-  .side::after{display:none}
+  :is(main,.shelf)>.side{padding-bottom:32px;background:var(--side-veil,var(--pale-veil))}
+  :is(main,.shelf):has(>.side)::before{display:none}
   /* With a picture behind them the planes, which are now below each other, become one. */
   [data-wall] main{--pale-veil:var(--sky-veil);--deep-veil:var(--sky-veil)}
-  /* The picture stands above the title of a page. */
-  [data-wall] .side:has(>h1):not(.person){padding-top:0;background:none}
-  [data-wall] .side:has(>h1):not(.person)::before{content:"";--from:16%;--to:100%;--into:var(--pale-veil);z-index:-1;flex:none;align-self:stretch;max-width:none;height:min(33svh,270px);margin:0 calc(-1*var(--edge)) -26px;box-shadow:0 0 0 200vmax var(--pale-veil)}
   .stage{padding:30px var(--edge) 52px}
   .stage:has(>.posts.index){padding-inline:16px}
   .more{padding:40px var(--edge) 44px;gap:40px}
@@ -550,7 +547,6 @@ pre .c{color:var(--soft);font-style:italic}
   .player.open,.controls{width:min(360px,100vw - 32px)}
   .bubble{max-width:min(300px,84vw)}
   .person.page,.side.person{--from:26%;--to:calc(100% - 180px);--into:var(--sky-veil);position:relative;min-height:calc(100svh - var(--bar));justify-content:flex-end;padding:24px var(--edge) 96px}
-  .side.person{--from:20%;--to:calc(100% - 240px)}
   .person .portrait{flex:none;width:min(50vw,27svh)}
   .person h1{font-size:54px;margin-top:18px}
   .person .places{gap:10px 42px;margin-top:26px;padding:0}
@@ -561,8 +557,6 @@ pre .c{color:var(--soft);font-style:italic}
   .statement{font-size:clamp(28px,8.6vw,38px)}
   .statement[data-long]{font-size:23px}
   .shelf{display:flex;flex-direction:column;align-items:stretch}
-  .shelf:has(>.works)::before{display:none}
-  .shelf>.works{padding-bottom:32px}
   .shelf>.more{position:static;height:auto;margin:0;padding-bottom:44px;flex:1 0 auto}
   html:not([data-wall]) main:has(>.more) .stage>section>.label{position:static}
   .moonlight{padding:20px 0 40px}
@@ -643,8 +637,8 @@ html:not([data-wall])::view-transition-group(moon){mix-blend-mode:screen}
   .top nav,.menu,.bottom,.back,.reactions,.share,.around,.fold,.progress,.player,.dock,.down{display:none}
   main,main:has(>.more),.shelf,.introduction{display:block;height:auto}
   .page{min-height:0;padding:0 0 22px}
-  .person,.introduction::after,.side::after{background:none;box-shadow:none}
-  .shelf:has(>.works)::before{display:none}
+  .person,.introduction::after,:is(main,.shelf)>.side{background:none;box-shadow:none}
+  :is(main,.shelf):has(>.side)::before{display:none}
   .side,.more,main:has(>.more)>:is(.stage,.more){position:static;height:auto;margin:0;overflow:visible;padding:0 0 22px}
   .stage{padding:0}
   .side .facts{display:flex;flex-wrap:wrap;gap:0 16px}
