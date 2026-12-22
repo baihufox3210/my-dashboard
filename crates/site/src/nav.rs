@@ -1,5 +1,6 @@
 //! Opens links in place: fetches the next page and swaps the parts that differ.
 
+use crate::menu;
 use baihu_dom::js_sys::{Function, Object, Promise, Reflect};
 use baihu_dom::wasm_bindgen::closure::Closure;
 use baihu_dom::wasm_bindgen::{JsCast, JsValue};
@@ -91,6 +92,7 @@ pub fn start() {
                     Place::default().show();
                 }
             } else {
+                menu::leave(within(&event, "#menu a").as_ref());
                 go(url, Move::Forward);
             }
         }
@@ -125,6 +127,7 @@ pub fn start() {
             ENTRY.set(entry);
             restore(entry);
         } else {
+            menu::leave(None);
             go(window().location().href().unwrap_or_default(), Move::Back(entry));
         }
     })
@@ -253,6 +256,7 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
     follow_style(&page).await;
     let leaving = SHOWN.with_borrow(|shown| path_of(shown));
     let path = path_of(&landed);
+    let behind_menu = menu::covers();
     if how != Move::Refresh {
         name_cover(&path);
     }
@@ -264,7 +268,9 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
             swap(&page, "[data-found]");
         } else {
             swap(&page, "#main");
-            swap(&page, "header.top");
+            if !behind_menu || !menu::follow(&page) {
+                swap(&page, "header.top");
+            }
             // Now, because the browser looks where things have moved to right after this.
             crate::reveal();
         }
@@ -293,7 +299,10 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
             }
         }
     };
-    if how == Move::Refresh || calm() {
+    if behind_menu {
+        swap();
+        menu::arrive();
+    } else if how == Move::Refresh || calm() {
         swap()
     } else {
         transition(swap).await

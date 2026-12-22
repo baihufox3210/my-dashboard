@@ -3,6 +3,7 @@
 
 mod forms;
 mod here;
+mod menu;
 mod nav;
 mod pages;
 mod player;
@@ -21,6 +22,7 @@ fn start() {
     sky::start();
     forms::start();
     reading::start();
+    menu::start();
     nav::start();
     pages::start();
     player::start();

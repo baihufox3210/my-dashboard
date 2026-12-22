@@ -40,14 +40,22 @@ pub enum Section {
     Other,
 }
 
-const NAVIGATION: [(Section, &str, &str); 6] = [
-    (Section::Articles, "/blog", "文章"),
-    (Section::Projects, "/projects", "作品"),
-    (Section::Friends, "/friends", "朋友"),
-    (Section::About, "/about", "關於"),
-    (Section::Guestbook, "/guestbook", "留言"),
-    (Section::Search, "/search", "搜尋"),
+/// The titles of pages and of their parts are in Japanese, and everything else is in Chinese. The
+/// last column is what a link says to people who point at it.
+const NAVIGATION: [(Section, &str, &str, &str); 7] = [
+    (Section::Articles, "/blog", "記事", "文章"),
+    (Section::Projects, "/projects", "作品", "作品"),
+    (Section::Friends, "/friends", "友だち", "朋友"),
+    (Section::About, "/about", "わたし", "關於我"),
+    (Section::Guestbook, "/guestbook", "伝言板", "留言板"),
+    (Section::Search, "/search", "検索", "搜尋"),
+    (Section::Admin, "/admin", "管理", "管理"),
 ];
+
+/// The name of a page that is in the navigation.
+pub fn name_of(path: &str) -> &'static str {
+    NAVIGATION.iter().find(|(_, other, ..)| *other == path).map_or("", |(_, _, name, _)| name)
+}
 
 /// HTML made by `core::markdown` or written here, which must not be escaped again.
 pub struct Raw<'a>(pub &'a str);
@@ -215,17 +223,16 @@ fn name(site: &str) -> Html {
 /// On phones the links are a menu: they stand along the edge of the moon of tonight, each at its
 /// own angle.
 fn header(view: &View, current: Section) -> Html {
-    let owner = view.admin.then_some((Section::Admin, "/admin", "管理"));
-    let places: Vec<_> = NAVIGATION.into_iter().chain(owner).collect();
+    let places: Vec<_> = NAVIGATION.into_iter().filter(|(section, ..)| view.admin || *section != Section::Admin).collect();
     let moon = moon_picture(moon_phase(view.now));
     html! {
         header.top {
             a.mark href="/" { (name(&view.library.site.site_name)) }
             button.menu type="button" popovertarget="menu" { span { "選單" } span { "關閉" } }
-            nav #menu popover="auto" aria-label="主選單" style=(format!("--last:{}", places.len() - 1)) {
+            nav #menu popover="auto" lang="ja" aria-label="メニュー" style=(format!("--last:{}", places.len() - 1)) {
                 img.moon src=(moon) style=(format!("--picture:url({moon})")) width="960" height="960" alt="" loading="lazy";
-                @for (index, (section, path, label)) in places.into_iter().enumerate() {
-                    a href=(path) style=(format!("--nth:{index}")) aria-current=[(section == current).then_some("page")] { (label) }
+                @for (index, (section, path, name, meaning)) in places.into_iter().enumerate() {
+                    a href=(path) title=[(name != meaning).then_some(meaning)] style=(format!("--nth:{index}")) aria-current=[(section == current).then_some("page")] { (name) }
                 }
             }
         }
@@ -258,7 +265,7 @@ fn footer(view: &View, fools: bool, admin: bool) -> Html {
             p { "© " (taipei(view.now).year) " " (view.library.site.site_name) }
             div.corner {
                 (sky_form(view))
-                a href="/colophon" { "這個網站" }
+                a href="/colophon" lang="ja" title="關於這個網站" { "このサイト" }
                 @if !admin { button.terminal type="button" hidden aria-label="開啟終端機" title="終端機（按 ` 也可以）" { ">_" } }
             }
         }

@@ -60,6 +60,7 @@ a{color:inherit;text-decoration-line:underline;text-decoration-thickness:1px;tex
 a:hover{text-decoration-color:currentColor}
 h1,h2,h3,h4,h5,h6{font-family:var(--title);font-weight:400;margin:0;line-height:1.45;letter-spacing:.03em;text-wrap:balance}
 h1{font-size:clamp(32px,3.3vw,54px);line-height:1.34}
+:is(h1,h2):lang(ja){word-break:keep-all;overflow-wrap:anywhere}
 small{font-size:15px}
 time{white-space:nowrap}
 mark{background:color-mix(in srgb,var(--ink) 20%,transparent);color:inherit;border-radius:2px;padding:0 .08em}
@@ -159,7 +160,7 @@ main:has(>.more)>:is(.stage,.more){overflow-y:auto;overscroll-behavior:contain}
 .top nav a{display:flex;align-items:center;margin:0 -.1em -1px 0;padding-top:2px;border-bottom:2px solid transparent;color:var(--soft)}
 .top nav a:hover,.top nav a[aria-current]{color:var(--ink)}
 .top nav a[aria-current]{border-image:linear-gradient(90deg,var(--r1),var(--r2),var(--r3),var(--r4),var(--r5)) 1}
-.top :is(a,.menu){position:relative}
+.top :is(a,.menu){position:relative;-webkit-tap-highlight-color:transparent}
 .top :is(a,.menu):focus-visible{outline:0}
 .top :is(a,.menu):focus-visible::after{content:"";position:absolute;inset:7px -9px;border:2px solid;border-radius:2px}
 
@@ -287,7 +288,7 @@ html:not([data-wall]) main:has(>.more) .stage>section>.label{position:sticky;top
 
 /* Music: a note in the corner that opens into a small window. The last part of the front page
    has a place for the controls instead, unless the screen is too low for it. */
-.player{position:fixed;right:var(--edge);bottom:calc(var(--foot) + 18px);z-index:7;width:46px;height:46px;overflow:hidden;border:1px solid var(--rim);border-radius:23px;background:var(--pale);view-transition-name:player;transition:width .36s cubic-bezier(.3,.1,.2,1),height .36s cubic-bezier(.3,.1,.2,1),right .36s cubic-bezier(.3,.1,.2,1),bottom .36s cubic-bezier(.3,.1,.2,1),border-radius .36s,border-color .36s,background-color .36s}
+.player{position:fixed;right:var(--edge);bottom:calc(var(--foot) + 18px);z-index:7;width:46px;height:46px;overflow:hidden;border:1px solid var(--rim);border-radius:23px;background:var(--pale);view-transition-name:player;transition:width .36s cubic-bezier(.3,.1,.2,1),height .36s cubic-bezier(.3,.1,.2,1),right .36s cubic-bezier(.3,.1,.2,1),bottom .36s cubic-bezier(.3,.1,.2,1),border-radius .36s,border-color .36s,background-color .36s,opacity .3s}
 .player.open{width:min(330px,100vw - 2*var(--edge));height:118px;border-radius:3px}
 :root:active-view-transition .player{transition:none}
 .controls{position:absolute;right:-1px;bottom:-1px;width:min(330px,100vw - 2*var(--edge));height:118px;padding:14px 20px 0;display:grid;grid-template:auto 24px 46px/minmax(0,1fr) auto;align-content:end;gap:0 16px;visibility:hidden;opacity:0;transition:opacity .2s,visibility .2s}
@@ -448,7 +449,7 @@ pre .c{color:var(--soft);font-style:italic}
 @keyframes arrive{from{background:var(--wash);opacity:.2}}
 
 .waiting{cursor:progress}
-.waiting :is(.mark,.above .moon,.moonlight .moon){animation:breathe .9s ease-in-out infinite alternate}
+.waiting :is(.mark,.above .moon,.moonlight .moon,#menu .chosen){animation:breathe .9s ease-in-out infinite alternate}
 @keyframes breathe{to{opacity:.4}}
 
 @media (min-width:1080px) and (min-height:520px){
@@ -490,19 +491,32 @@ pre .c{color:var(--soft);font-style:italic}
   .menu{display:block;padding:0 calc(var(--edge) - .1em) 0 var(--edge);letter-spacing:.1em;white-space:nowrap}
   .top .menu:focus-visible::after{inset-inline:calc(var(--edge) - 9px)}
   /* The menu clears the page, and the moon of tonight rolls up into the sky that is left. The
-     links stand along its edge and come up with it. */
-  .top nav{--r:min(80vw,62svh - 90px);--limb:41vw;position:fixed;inset:var(--bar) 0 0;display:none;overflow:hidden;background:var(--sky-veil);color:var(--ink);font:400 min(31px,7svh)/1.4 var(--title);opacity:0;transition:opacity .26s,display .26s allow-discrete,overlay .26s allow-discrete}
-  .top nav:popover-open{display:block;opacity:1;animation:rise 1.15s cubic-bezier(.16,.84,.26,1)}
-  @starting-style{.top nav:popover-open{opacity:0}}
-  @keyframes rise{from{--turn:64deg;--low:30vh}}
-  .top nav .moon,#menu::before{display:block;position:absolute;left:var(--limb);top:calc(50% - var(--r) + var(--low));width:calc(2*var(--r));height:calc(2*var(--r));max-width:none}
+     links stand along its edge and come up with it. When the menu closes, the moon goes down the
+     way it came and the page returns. The site program holds the menu until that is over, also in
+     browsers that would take it away at once. */
+  .top nav{--r:min(80vw,62svh - 90px);--limb:41vw;--turn:46deg;--low:34vh;position:fixed;inset:var(--bar) 0 0;display:none;overflow:hidden;background:none;color:var(--ink);font:400 min(31px,7svh)/1.4 var(--title);pointer-events:none;transition:--turn .68s cubic-bezier(.32,.12,.66,.62),--low .68s cubic-bezier(.32,.12,.66,.62),display .68s,overlay .68s;transition-behavior:allow-discrete}
+  .top nav.held{display:block}
+  .top nav.gone{display:none;transition:none}
+  .top nav:popover-open{--turn:0deg;--low:0px;display:block;pointer-events:auto;transition:--turn 1.15s cubic-bezier(.16,.84,.26,1),--low 1.15s cubic-bezier(.16,.84,.26,1),display 1.15s,overlay 1.15s;transition-behavior:allow-discrete}
+  @starting-style{.top nav:popover-open{--turn:64deg;--low:30vh}}
+  .top nav .moon,#menu::before{display:block;position:absolute;left:var(--limb);top:calc(50% - var(--r));width:calc(2*var(--r));height:calc(2*var(--r));max-width:none;translate:0 var(--low)}
   .top nav .moon{rotate:calc(-1*var(--turn))}
   #menu::before{content:"";border:1px solid var(--line);border-radius:50%}
-  #menu a{--at:calc((var(--nth)/var(--last) - .5)*108deg + var(--turn));--far:calc(var(--r) + 26px);position:absolute;right:calc(100% - var(--limb) - var(--r));top:50%;translate:calc(-1*cos(var(--at))*var(--far)) calc(sin(var(--at))*var(--far) - 50% + var(--low));margin:0;padding:8px 0 0;color:var(--ink);white-space:nowrap}
-  .top nav:popover-open a{animation:appear .5s calc(.1s + .05s*var(--nth)) ease-out backwards}
+  #menu::after{content:"";position:absolute;inset:0;z-index:-1;background:var(--sky-veil)}
+  #menu .moon,#menu::before,#menu::after{opacity:0;transition:opacity .46s .2s}
+  #menu:popover-open .moon,#menu:popover-open::before,#menu:popover-open::after{opacity:1;transition:opacity .26s}
+  @starting-style{#menu:popover-open .moon,#menu:popover-open::before,#menu:popover-open::after{opacity:0}}
+  #menu a{--at:calc((var(--nth)/var(--last) - .5)*108deg + var(--turn));--far:calc(var(--r) + 26px);position:absolute;right:calc(100% - var(--limb) - var(--r));top:50%;translate:calc(-1*cos(var(--at))*var(--far)) calc(sin(var(--at))*var(--far) - 50% + var(--low));margin:0;padding:8px 0 0;color:var(--ink);white-space:nowrap;opacity:0;transition:opacity .2s calc(.03s*(var(--last) - var(--nth)))}
+  #menu:popover-open a{opacity:1;transition:opacity .5s calc(.1s + .05s*var(--nth)) ease-out}
+  @starting-style{#menu:popover-open a{opacity:0}}
+  /* The word somebody chose stays until the page is there, and becomes its title. */
+  #menu.held a.chosen{right:auto;translate:none;border-image:none;transition:opacity .3s}
+  #menu.held a.landing{opacity:1;transition:transform .62s cubic-bezier(.5,0,.12,1),letter-spacing .62s cubic-bezier(.5,0,.12,1)}
+  .away #menu.held::after,.away #menu.held a.chosen{opacity:1}
   #menu a:focus-visible::after{inset:3px -9px -7px}
-  main,.bottom{transition:opacity .3s}
-  html:has(#menu:popover-open) :is(main,.bottom,.player,.own img){opacity:0}
+  main,.bottom{transition:opacity .42s .2s}
+  html:is(:has(#menu:popover-open),.away) :is(main,.bottom,.player,.own img){opacity:0}
+  html:is(:has(#menu:popover-open),.away) :is(main,.bottom){transition:opacity .3s}
   html:has(#menu:popover-open){overflow:hidden;scrollbar-gutter:stable}
   :has(+#menu:popover-open) span{display:none}
   :has(+#menu:popover-open) span+span{display:inline}
@@ -570,6 +584,8 @@ pre .c{color:var(--soft);font-style:italic}
   .progress{display:none}
   .bottom{padding-bottom:74px}
 }
+/* Seen only where no program runs. */
+:where(main>.panel){grid-column:1/-1;padding:34px var(--edge)}
 /* From a page that does not fit the screen on, everything scrolls as usual. */
 .crowded>.down{display:none!important}
 .introduction.crowded::after{--open:var(--sky-veil)}
@@ -577,10 +593,10 @@ pre .c{color:var(--soft);font-style:italic}
 /* Browsers from before 2023: the links are in the bar, and the planes let nothing through. */
 @supports not selector(:popover-open){
   @media (max-width:759px){
-    .menu,.top nav .moon,#menu::before{display:none}
+    .menu,.top nav .moon,#menu::before,#menu::after{display:none}
     .top{height:auto;flex-wrap:wrap;padding:14px var(--edge)}
-    .top nav{position:static;display:flex;flex-wrap:wrap;padding:0;font:inherit;gap:0 20px;opacity:1;background:none}
-    #menu a{position:static;translate:none;padding:0}
+    .top nav{position:static;display:flex;flex-wrap:wrap;padding:0;font:inherit;gap:0 20px;pointer-events:auto}
+    #menu a{position:static;translate:none;padding:0;opacity:1}
   }
 }
 @supports not (color:color-mix(in srgb,red,blue)){
@@ -610,6 +626,8 @@ html:not([data-wall])::view-transition-group(moon){mix-blend-mode:screen}
 @media (prefers-reduced-motion:reduce){
   *,::before,::after{transition:none!important;animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important}
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+  /* The menu does not move, but it does not vanish at once either. */
+  #menu,#menu .moon,#menu a,#menu::before,#menu::after{--turn:0deg;--low:0px;transition:opacity .25s,display .25s,overlay .25s!important;transition-behavior:allow-discrete!important}
 }
 
 @media print{

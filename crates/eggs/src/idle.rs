@@ -7,8 +7,8 @@ use baihu_dom::web_sys::{Element, Event, VisibilityState};
 use baihu_dom::{Ext, How, after, body, calm, document, every, find, frames, from_html, listen, now, on, random, root, typing, window};
 use std::cell::{Cell, RefCell};
 
-const AWAY: &str = "🦊 你去哪了？快回來～";
-const BACK: &str = "🦊 歡迎回來！";
+const AWAY: &str = "🦊 どこ行くの？戻ってきて〜";
+const BACK: &str = "🦊 おかえり！";
 /// Reading an article takes a while without touching anything.
 const PATIENCE: i64 = 90_000;
 const PATIENCE_WHILE_READING: i64 = 300_000;

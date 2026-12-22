@@ -117,7 +117,7 @@ fn show_next() {
 fn celebrate() {
     play(Effect::Fireworks);
     let banner = from_html(
-        r#"<div class="complete" role="status"><b>全成就達成</b><p>月亮圓了，你找到了這個網站的所有彩蛋。</p><p class="links"><a href="/certificate">領取通關證書</a><button type="button">稍後</button></p></div>"#,
+        r#"<div class="complete" role="status"><b lang="ja">全実績解除</b><p>月亮圓了，你找到了這個網站的所有彩蛋。</p><p class="links"><a href="/certificate">領取證書</a><button type="button">稍後</button></p></div>"#,
     );
     if let Some(banner) = banner {
         body().add(&banner);

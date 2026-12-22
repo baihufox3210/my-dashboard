@@ -41,9 +41,9 @@ pub fn friends(view: &View, refused: Option<&Refused>) -> Html {
     desk(
         view,
         Tab::Friends,
-        "朋友",
+        Tab::Friends.name(),
         html! {
-            header.heading { h1 { "朋友" } @if !list.is_empty() { p.lead { "一共 " (list.len()) " 位，順序和網站上一樣。" } } }
+            header.heading { h1 lang="ja" { (Tab::Friends.name()) } @if !list.is_empty() { p.lead { "一共 " (list.len()) " 位，順序和網站上一樣。" } } }
             section data-order="/admin/friends/order" {
                 @for (index, saved) in list.iter().enumerate() {
                     @let refused = refused.filter(|refused| refused.friend.id == saved.id);
@@ -66,7 +66,7 @@ pub fn friends(view: &View, refused: Option<&Refused>) -> Html {
                 }
             }
             section {
-                h2 { "加一位朋友" }
+                h2 lang="ja" { "友だちを追加" }
                 form.write method="post" action="/admin/friends" enctype="multipart/form-data" {
                     (friend_fields(refused_new.map_or(&blank, |refused| &refused.friend), refused_new.map_or("", |refused| &refused.problem)))
                     button.button { "加進去" }
@@ -82,9 +82,9 @@ pub fn music(view: &View, problem: &str) -> Html {
     desk(
         view,
         Tab::Music,
-        "音樂",
+        Tab::Music.name(),
         html! {
-            header.heading { h1 { "音樂" } p.lead { @if list.is_empty() { "還沒有音樂。加了之後，首頁會出現播放的按鈕。" } @else { "首頁會先放第一首，不會自動播放。" } } }
+            header.heading { h1 lang="ja" { (Tab::Music.name()) } p.lead { @if list.is_empty() { "還沒有音樂。加了之後，首頁會出現播放的按鈕。" } @else { "首頁會先放第一首，不會自動播放。" } } }
             p.problem role="alert" { (problem) }
             section data-order="/admin/music/order" {
                 @for (index, track) in list.iter().enumerate() {
@@ -100,7 +100,7 @@ pub fn music(view: &View, problem: &str) -> Html {
                 }
             }
             section {
-                h2 { "加音樂" }
+                h2 lang="ja" { "曲を追加" }
                 form.write method="post" action="/admin/music" enctype="multipart/form-data" data-songs {
                     label { "MP3，每首最多 " (limits::AUDIO_BYTES / 1024 / 1024) " MB，可以一次選很多首" input type="file" name="songs" accept="audio/mpeg,.mp3" multiple required; }
                     p.meta data-progress role="status" {}

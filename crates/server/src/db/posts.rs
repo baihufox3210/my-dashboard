@@ -39,6 +39,14 @@ impl Kind {
         }
     }
 
+    /// The same in a title.
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Article => "記事",
+            Self::Project => "作品",
+        }
+    }
+
     pub fn path(self) -> &'static str {
         match self {
             Self::Article => "/blog/post",

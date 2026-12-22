@@ -7,8 +7,9 @@ use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
-/// The whole font: every Big5 character, kana, Latin and punctuation. The admin pages fall back
-/// to it while someone writes a title with new characters.
+/// The whole font: every character of Big5 and of the Japanese standard JIS X 0208, kana, Latin
+/// and punctuation. The admin pages fall back to it while someone writes a title with new
+/// characters.
 pub static PACKED: &[u8] = include_bytes!("../../assets/fonts/title.ttf.br");
 
 pub fn full() -> &'static [u8] {

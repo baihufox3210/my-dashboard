@@ -14,6 +14,7 @@ use baihu_dom::{Ext, Store, find, from_html, make, now, on, spawn};
 use std::cell::RefCell;
 
 const NAME: &str = "certificate-name";
+const TITLE: &str = "達成証明書";
 const WIDTH: f64 = 1_400.0;
 const HEIGHT: f64 = 960.0;
 
@@ -71,7 +72,7 @@ fn award(place: &baihu_dom::web_sys::Element) {
     picture.set_width(WIDTH as u32);
     picture.set_height(HEIGHT as u32);
     picture.set("role", "img");
-    picture.set("aria-label", "通關證書");
+    picture.set("aria-label", "證書");
     frame.add(&picture);
     PICTURE.set(Some(picture.clone()));
     field.set_value(&Store::Local.get(NAME).unwrap_or_default());
@@ -111,7 +112,7 @@ async fn draw(name: String) {
     // The second family has every character, for names the titles of the site do not cover.
     let font = |size: u32| format!("400 {size}px Title, TitleAll, serif");
     letters(&font(80), name).await;
-    letters(&font(80), "通關證書").await;
+    letters(&font(80), TITLE).await;
     let moon = HtmlImageElement::new().ok();
     if let Some(moon) = &moon {
         moon.set_src(&moon_picture(0.5));
@@ -141,7 +142,7 @@ async fn draw(name: String) {
         pen.set_fill_style_str(colour);
         let _ = pen.fill_text(text, x, y);
     };
-    write("通關證書", 96.0, 214.0, 104, &colours.ink);
+    write(TITLE, 96.0, 214.0, 104, &colours.ink);
     write("茲證明", 100.0, 470.0, 34, &colours.soft);
     let size = if name.chars().count() > 10 { 74 } else { 108 };
     write(name, 94.0, 596.0, size, &colours.ink);
