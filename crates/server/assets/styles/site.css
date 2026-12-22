@@ -160,7 +160,7 @@ main:has(>.more)>:is(.stage,.more){overflow-y:auto;overscroll-behavior:contain}
 .mark{display:flex;align-items:center;font:400 20px/1 var(--title);letter-spacing:.02em;white-space:nowrap}
 .mark svg{display:block;width:auto;height:calc(var(--bar)*.36);aspect-ratio:4038/319}
 .turning .mark stop{transition:stop-color .9s}
-.menu,.menu span+span{display:none}
+.menu,.menu-close{display:none}
 .top nav .moon{display:none}
 .top nav{position:static;inset:auto;display:flex;gap:clamp(20px,2.6vw,44px);width:auto;height:auto;margin:0;padding:0;letter-spacing:.1em;border:0;background:none;color:inherit;overflow:visible}
 /* The line under the bar is thicker where you are. */
@@ -508,25 +508,37 @@ pre .c{color:var(--soft);font-style:italic}
   .wall img{object-position:var(--phone-at);transform-origin:var(--phone-at);scale:var(--phone-zoom)}
   body{font-size:16.5px}
   .top{gap:12px;padding-right:0}
-  .menu{display:block;padding:0 calc(var(--edge) - .1em) 0 var(--edge);letter-spacing:.1em;white-space:nowrap}
+  .menu{display:grid;place-items:center;min-width:92px;padding-inline:var(--edge);letter-spacing:.08em;white-space:nowrap}
+  .menu-open svg{display:block}
+  .menu:has(+#menu:popover-open) .menu-open{display:none}
+  .menu:has(+#menu:popover-open) .menu-close{display:block}
   .top .menu:focus-visible::after{inset-inline:calc(var(--edge) - 9px)}
   /* The menu clears the page, and the moon of tonight rolls up into the sky that is left. The
      links stand along its edge and come up with it. */
-  .top nav{--r:min(80vw,62svh - 90px);--limb:41vw;position:fixed;inset:var(--bar) 0 0;display:none;overflow:hidden;background:var(--sky-veil);color:var(--ink);font:400 min(31px,7svh)/1.4 var(--title);opacity:0;transition:opacity .26s,display .26s allow-discrete,overlay .26s allow-discrete}
-  .top nav:popover-open{display:block;opacity:1;animation:rise 1.15s cubic-bezier(.16,.84,.26,1)}
-  @starting-style{.top nav:popover-open{opacity:0}}
-  @keyframes rise{from{--turn:64deg;--low:30vh}}
+  .top nav{
+    --r:min(80vw,62svh - 90px);--limb:41vw;--turn:24deg;--low:9svh;
+    position:fixed;inset:var(--bar) 0 0;display:none;overflow:hidden;
+    background:var(--sky-veil);color:var(--ink);font:400 min(31px,7svh)/1.4 var(--title);
+    opacity:0;pointer-events:none;
+    transition:opacity .28s ease-in,display .28s allow-discrete,overlay .28s allow-discrete,
+      --turn .28s ease-in,--low .28s ease-in;
+  }
+  .top nav:popover-open{
+    --turn:0deg;--low:0px;
+    display:block;opacity:1;pointer-events:auto;
+    transition:opacity .24s ease-out,--turn .85s cubic-bezier(.16,.84,.26,1),--low .85s cubic-bezier(.16,.84,.26,1);
+  }
+  @starting-style{.top nav:popover-open{--turn:64deg;--low:30svh;opacity:0}}
   .top nav .moon,#menu::before{display:block;position:absolute;left:var(--limb);top:calc(50% - var(--r) + var(--low));width:calc(2*var(--r));height:calc(2*var(--r));max-width:none}
   .top nav .moon{rotate:calc(-1*var(--turn))}
   #menu::before{content:"";border:1px solid var(--line);border-radius:50%}
-  #menu a{--at:calc((var(--nth)/var(--last) - .5)*108deg + var(--turn));--far:calc(var(--r) + 26px);position:absolute;right:calc(100% - var(--limb) - var(--r));top:50%;translate:calc(-1*cos(var(--at))*var(--far)) calc(sin(var(--at))*var(--far) - 50% + var(--low));margin:0;padding:8px 0 0;color:var(--ink);white-space:nowrap}
+  #menu a{--at:calc((var(--nth)/var(--last) - .5)*108deg + var(--turn));--far:calc(var(--r) + 26px);position:absolute;right:calc(100% - var(--limb) - var(--r));top:50%;translate:calc(-1*cos(var(--at))*var(--far)) calc(sin(var(--at))*var(--far) - 50% + var(--low));margin:0;padding:8px 0 0;color:var(--ink);white-space:nowrap;opacity:0;transition:opacity .14s ease-in}
+  #menu:popover-open a{opacity:1}
   .top nav:popover-open a{animation:appear .5s calc(.1s + .05s*var(--nth)) ease-out backwards}
   #menu a:focus-visible::after{inset:3px -9px -7px}
-  main,.bottom{transition:opacity .3s}
+  main,.bottom{transition:opacity .28s ease-out}
   html:has(#menu:popover-open) :is(main,.bottom,.player,.own img){opacity:0}
   html:has(#menu:popover-open){overflow:hidden;scrollbar-gutter:stable}
-  :has(+#menu:popover-open) span{display:none}
-  :has(+#menu:popover-open) span+span{display:inline}
   body:has(main>.more){height:auto}
   main,main:has(>.more){display:flex;flex-direction:column;align-items:stretch;flex:1 0 auto}
   main>:last-child{flex:1 0 auto}
@@ -557,12 +569,13 @@ pre .c{color:var(--soft);font-style:italic}
   .statement{font-size:clamp(28px,8.6vw,38px)}
   .statement[data-long]{font-size:23px}
   .shelf{display:flex;flex-direction:column;align-items:stretch}
-  .shelf>.more{position:static;height:auto;margin:0;padding-bottom:44px;flex:1 0 auto}
+  .shelf>.more{display:none}
+  .shelf>.more:has(>noscript audio){display:block;position:static;height:auto;margin:0;padding:16px var(--edge)}
+  .shelf>.more .above{display:none}
   html:not([data-wall]) main:has(>.more) .stage>section>.label{position:static}
   .moonlight{padding:20px 0 40px}
   [data-wall] .moonlight{background:var(--sky-veil)}
   .moonlight .moon{width:min(100%,60vh)}
-  .above .moon{width:min(62vw,250px)}
   .post h3{font-size:23px}
   .shelf .post:nth-child(n+4){display:none}
   .works .posts{gap:34px}
@@ -596,8 +609,8 @@ pre .c{color:var(--soft);font-style:italic}
   @media (max-width:759px){
     .menu,.top nav .moon,#menu::before{display:none}
     .top{height:auto;flex-wrap:wrap;padding:14px var(--edge)}
-    .top nav{position:static;display:flex;flex-wrap:wrap;padding:0;font:inherit;gap:0 20px;opacity:1;background:none}
-    #menu a{position:static;translate:none;padding:0}
+    .top nav{position:static;display:flex;flex-wrap:wrap;padding:0;font:inherit;gap:0 20px;opacity:1;pointer-events:auto;background:none}
+    #menu a{position:static;translate:none;padding:0;opacity:1}
   }
 }
 @supports not (color:color-mix(in srgb,red,blue)){

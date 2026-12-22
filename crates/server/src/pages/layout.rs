@@ -223,7 +223,15 @@ fn header(view: &View, current: Section) -> Html {
     html! {
         header.top {
             a.mark href="/" { (name(&view.library.site.site_name)) }
-            button.menu type="button" popovertarget="menu" { span { "選單" } span { "關閉" } }
+            button.menu type="button" popovertarget="menu" {
+                span.menu-open {
+                    span.quiet { "開啟選單" }
+                    svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" {
+                        path d="M3 6h18M3 12h18M3 18h18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round";
+                    }
+                }
+                span.menu-close lang="ja" { "閉じる" }
+            }
             nav #menu popover="auto" aria-label="主選單" style=(format!("--last:{}", places.len() - 1)) {
                 img.moon src=(moon) style=(format!("--picture:url({moon})")) width="960" height="960" alt="" loading="lazy";
                 @for (index, (section, path, label)) in places.into_iter().enumerate() {
