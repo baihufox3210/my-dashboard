@@ -32,7 +32,7 @@ use effects::{Effect, play};
 fn start() {
     explain_panics();
     let style = make("style", "");
-    style.say(include_str!("../eggs.css"));
+    style.say(include_str!("eggs.css"));
     if let Some(head) = find("head") {
         head.add(&style);
     }
