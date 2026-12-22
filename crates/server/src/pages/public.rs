@@ -1,6 +1,6 @@
 //! The pages everyone can see.
 
-use super::layout::{Head, Preview, Raw, Section, View, framed, moon_glyph, page};
+use super::layout::{Head, Preview, Raw, Section, View, footer, framed, moon_glyph, page};
 use crate::assets::WHOLE_FONT;
 use crate::db::content::Friend;
 use crate::db::guestbook;
@@ -17,10 +17,11 @@ use maud::{Html, html};
 use serde_json::json;
 
 // How wide covers are on the screen: on the front page, next to the articles there, in the list
-// of articles, and from one side of the wide plane to the other.
+// of articles and projects, and from one side of the wide plane to the other.
 const HOME_SIZES: &str = "(min-width: 2178px) 30vw, (min-width: 1080px) 52vw, (min-width: 760px) 72vw, 100vw";
 const WORKS_SIZES: &str = "(min-width: 1080px) 21vw, (min-width: 760px) 27vw, 100vw";
-const LIST_SIZES: &str = "(min-width: 1772px) 25vw, (min-width: 1149px) 36vw, (min-width: 760px) 72vw, 100vw";
+const LIST_SIZES: &str =
+    "(min-width: 2800px) 23vw, (min-width: 2208px) 28vw, (min-width: 1524px) 38vw, (min-width: 760px) min(72vw, 900px), calc(100vw - 34px)";
 const WIDE_SIZES: &str = "(min-width: 760px) 80vw, 100vw";
 
 /// Shapes of the places people can be found at, on a grid of 24.
@@ -119,23 +120,26 @@ pub fn home(view: &View) -> Html {
                     (onward("#latest"))
                 }
             }
-            div.shelf.page #latest data-page tabindex="-1" {
-                div.stage role="region" aria-label="文章" {
-                    @if library.articles.is_empty() { p.empty { "還沒有文章，晚點再來看看。" } }
-                    (latest(view, Kind::Article, 8))
-                }
-                @if !library.projects.is_empty() { div.side.works role="region" aria-label="作品" { (latest(view, Kind::Project, 4)) } }
-                aside.more {
-                    section.above {
-                        img.moon src=(moon_picture(phase)) style=(format!("--picture:url({})", moon_picture(phase))) width="960" height="960" alt=(format!("現在的月亮，亮了 {:.0}%", illumination(phase) * 100.0)) title=(tonight(view.now)) data-tonight loading="lazy";
-                        p.meta data-moon-day { (moon_day(view.now)) }
+            div.page #latest data-page tabindex="-1" {
+                div.shelf {
+                    div.stage role="region" aria-label="文章" {
+                        @if library.articles.is_empty() { p.empty { "還沒有文章，晚點再來看看。" } }
+                        (latest(view, Kind::Article, 8))
                     }
-                    @if let Some(track) = library.tracks.first() {
-                        noscript { p { (track.title) } audio controls preload="none" src=(track.file) {} }
-                        // The music, which is part of the frame, comes to stand here.
-                        div.dock {}
+                    @if !library.projects.is_empty() { div.side.works role="region" aria-label="作品" { (latest(view, Kind::Project, 4)) } }
+                    aside.more {
+                        section.above {
+                            img.moon src=(moon_picture(phase)) style=(format!("--picture:url({})", moon_picture(phase))) width="960" height="960" alt=(format!("現在的月亮，亮了 {:.0}%", illumination(phase) * 100.0)) title=(tonight(view.now)) data-tonight loading="lazy";
+                            p.meta data-moon-day { (moon_day(view.now)) }
+                        }
+                        @if let Some(track) = library.tracks.first() {
+                            noscript { p { (track.title) } audio controls preload="none" src=(track.file) {} }
+                            // The music, which is part of the frame, comes to stand here.
+                            div.dock {}
+                        }
                     }
                 }
+                (footer(view, Section::Home))
             }
         },
     )
@@ -244,9 +248,9 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
                 @if shown.is_empty() {
                     p.empty { @if filtered.is_some() { "這裡還沒有東西。" a href=(path) { "看全部" (kind.label()) } } @else { "還沒有" (kind.label()) "，晚點再來看看。" } }
                 }
-                div.posts.index[kind == Kind::Article].large[kind == Kind::Project] {
+                div.posts.index {
                     @for (index, entry) in shown.iter().enumerate() {
-                        (post(view, entry, if index == 0 || kind == Kind::Project { WIDE_SIZES } else { LIST_SIZES }, index > 1))
+                        (post(view, entry, LIST_SIZES, index > 1))
                     }
                 }
             }

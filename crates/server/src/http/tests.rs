@@ -617,7 +617,10 @@ async fn the_front_page_has_three_pages() {
         whole.captures_iter(page).map(|found| found[1].to_owned()).collect::<Vec<_>>()
     };
     let page = site.get("/").await.text();
-    assert_eq!(parts(&page), ["person page", "introduction page", "shelf page"]);
+    assert_eq!(parts(&page), ["person page", "introduction page", "page"]);
+    assert!(page.contains("class=\"page\" id=\"latest\" data-page"));
+    assert_eq!(page.matches("<footer class=\"bottom\"").count(), 1);
+    assert!(page.contains("</footer></div></main>"), "the footer belongs to the last page");
     for (from, to) in [("person", "introduction"), ("introduction", "latest")] {
         let part = &page[page.find(&format!("class=\"{from} page")).unwrap()..];
         assert!(part[..part.find("</section>").unwrap()].contains(&format!("href=\"#{to}\"")), "from {from} on to {to}");
@@ -626,7 +629,7 @@ async fn the_front_page_has_three_pages() {
     let form = "site_name=S&name=N&introduction=&quote=&tags=&update_title=&update_text=&biography=&experience=&avatar_messages=";
     assert_eq!(site.post_as("/admin/profile", form, &cookie).await.status, 303);
     let page = site.get("/").await.text();
-    assert_eq!(parts(&page), ["person page", "shelf page"], "nothing to introduce, no empty page");
+    assert_eq!(parts(&page), ["person page", "page"], "nothing to introduce, no empty page");
     assert!(page.contains("href=\"#latest\""));
 }
 

@@ -182,8 +182,10 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
             body.april[fools] data-plain[admin || bare] data-eggs=[assets::app("eggs").filter(|_| !admin).map(assets::App::script)] {
                 @if public { (backdrop(view, wall, matches!(head.section, Section::Home | Section::About))) }
                 @if !bare { a.skip href="#main" { "跳到內容" } (header(view, head.section)) }
-                main #main tabindex="-1" { (main) }
-                @if !bare { (footer(view, fools, admin)) }
+                div #frame {
+                    main #main tabindex="-1" { (main) }
+                    @if !bare && head.section != Section::Home { (footer(view, head.section)) }
+                }
                 @if public { (player(view)) }
             }
         }
@@ -228,7 +230,15 @@ fn header(view: &View, current: Section) -> Html {
     html! {
         header.top {
             a.mark href="/" { (name(&view.library.site.site_name)) }
-            button.menu type="button" popovertarget="menu" { span { "選單" } span { "關閉" } }
+            button.menu type="button" popovertarget="menu" {
+                span.menu-open {
+                    span.quiet { "開啟選單" }
+                    svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" {
+                        path d="M3 6h18M3 12h18M3 18h18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round";
+                    }
+                }
+                span.menu-close lang="ja" { "閉じる" }
+            }
             nav #menu popover="auto" lang="ja" aria-label="メニュー" style=(format!("--last:{}", places.len() - 1)) {
                 img.moon src=(moon) style=(format!("--picture:url({moon})")) width="960" height="960" alt="" loading="lazy";
                 @for (index, (section, path, name, meaning)) in places.into_iter().enumerate() {
@@ -257,15 +267,16 @@ fn preview(view: &View, head: &Head, path: &str) -> Html {
     }
 }
 
-fn footer(view: &View, fools: bool, admin: bool) -> Html {
+pub(super) fn footer(view: &View, section: Section) -> Html {
+    let admin = section == Section::Admin;
+    let fools = april_fools(view.now) && !admin;
     let (today, _) = view.app.views.get(view.now);
     html! {
-        footer.bottom {
-            p { "今天 " span data-today { (thousands(today)) } " 次瀏覽" @if fools { "，今天寫的都是真的 🤥" } }
-            p { "© " (taipei(view.now).year) " " (view.library.site.site_name) }
+        footer.bottom role="contentinfo" {
+            p.views { "今天 " span data-today { (thousands(today)) } " 次瀏覽" @if fools { "，今天寫的都是真的 🤥" } }
+            p.copyright { a href="/colophon" { "© " (taipei(view.now).year) " " (view.library.site.site_name) } }
             div.corner {
                 (sky_form(view))
-                a href="/colophon" lang="ja" title="關於這個網站" { "このサイト" }
                 @if !admin { button.terminal type="button" hidden aria-label="開啟終端機" title="終端機（按 ` 也可以）" { ">_" } }
             }
         }

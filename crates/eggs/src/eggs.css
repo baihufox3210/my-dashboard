@@ -31,8 +31,9 @@ canvas.egg{width:100%;height:100%}
 .game .granted:not(:empty){opacity:1;width:max-content;margin:18px auto 0;padding:10px 26px;border:3px double currentColor;font-size:26px;font-weight:700}
 
 /* Something was found: the moon next to it gets fuller every time. */
-.finds-place{position:fixed;left:calc(var(--left) + var(--edge));bottom:calc(var(--foot) + 22px);z-index:31}
-.found{--rise:14px;display:flex;align-items:center;gap:16px;max-width:min(420px,calc(100vw - 40px));background:var(--ink);color:var(--sky);border-radius:3px;padding:12px 20px 12px 16px;line-height:1.6;--moon:var(--sky);--shade:transparent;animation:arrive-up .3s ease-out;transition:opacity .22s,translate .22s}
+.finds-place{position:fixed;left:var(--edge);bottom:calc(var(--foot) + 22px);z-index:31;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:12px;width:min(420px,calc(100vw - 2*var(--edge)));pointer-events:none}
+.finds-place>[role=status]{max-width:100%}
+.found{--rise:14px;display:flex;align-items:center;gap:16px;background:var(--ink);color:var(--sky);border-radius:3px;padding:12px 20px 12px 16px;line-height:1.6;--moon:var(--sky);--shade:transparent;animation:arrive-up .3s ease-out;transition:opacity .22s,translate .22s}
 .found.gone{opacity:0;translate:0 var(--rise)}
 @keyframes arrive-up{from{opacity:0;translate:0 var(--rise,14px)}}
 .found .moon-glyph{width:36px;height:36px;margin:0}
@@ -42,7 +43,7 @@ canvas.egg{width:100%;height:100%}
 .found span{font-size:15px;opacity:.82}
 .found small{margin-left:auto;padding-left:10px;opacity:.7;white-space:nowrap;font-variant-numeric:tabular-nums}
 .complete,.banner{inset:0;margin:auto;width:max-content;height:max-content;max-width:calc(100vw - 40px);background:var(--ink);color:var(--sky);border-radius:3px;padding:30px 40px;animation:arrive-up .4s ease-out}
-.complete{position:fixed;z-index:31}
+.complete{margin:0;max-width:100%;pointer-events:auto}
 .complete b,.banner b{display:block;font:400 36px/1.4 var(--title)}
 .complete .links{margin-top:14px}
 .complete button{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.28em}
@@ -51,7 +52,7 @@ canvas.egg{width:100%;height:100%}
 .banner small{opacity:.75}
 
 /* The whole page, in three parts that turn around the same point. */
-header.top,main,footer.bottom{transition:rotate .6s}
+header.top,main,#frame>footer.bottom{transition:rotate .6s}
 html.unsteady{overflow:hidden;scrollbar-gutter:stable}
 html:has(main:is(.askew,.rolling,.flipped,.shaking)){background:var(--deep)}
 .askew{rotate:-2.2deg}
@@ -199,8 +200,9 @@ html:has(.panel){background:var(--sky)}
   .console .ask input{font-size:16px}
   .console .lines{padding-block:18px 22px}
   .console .leave{top:14px}
-  .finds-place{inset:calc(var(--bar) + 14px) 16px auto}
-  .found{--rise:-14px;max-width:none}
+  .finds-place{inset:calc(var(--bar) + 14px) 16px auto;display:block;width:auto}
+  .found{--rise:-14px}
+  .complete{position:fixed;margin:auto;max-width:calc(100vw - 40px)}
   .way{display:flex;align-items:center;gap:16px;margin-top:18px}
   .way .moon-glyph{width:64px;height:64px;margin:0}
   .runner,.lesson,.raid{padding:20px 20px 22px}

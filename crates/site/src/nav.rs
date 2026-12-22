@@ -267,7 +267,7 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
             swap(&page, "[data-results]");
             swap(&page, "[data-found]");
         } else {
-            swap(&page, "#main");
+            swap(&page, "#frame");
             if !behind_menu || !menu::follow(&page) {
                 swap(&page, "header.top");
             }
