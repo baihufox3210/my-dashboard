@@ -304,6 +304,8 @@ pub struct Upload {
     pub animated: bool,
     pub legacy: bool,
     pub created_at: i64,
+    /// Nothing shines through this picture for sure. The file says so, not the database.
+    pub opaque: bool,
 }
 
 pub fn uploads(connection: &Connection) -> rusqlite::Result<HashMap<String, Upload>> {
@@ -318,6 +320,7 @@ pub fn uploads(connection: &Connection) -> rusqlite::Result<HashMap<String, Uplo
             animated: row.get(6)?,
             legacy: row.get(7)?,
             created_at: row.get(8)?,
+            opaque: false,
         })
     };
     connection

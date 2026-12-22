@@ -1,6 +1,7 @@
 //! Everything public, kept in memory and rebuilt after each change in the admin, so pages are
 //! made without touching the database.
 
+use crate::config::Config;
 use crate::db::Db;
 use crate::db::content::{self, Friend, Site, Track, Upload, upload_name};
 use crate::db::posts::{self, Kind, Post};
@@ -67,20 +68,21 @@ impl Signer {
         Self(secret.into())
     }
 
-    fn sign(&self, file: &str, key: &str) -> String {
-        let inner = Sha256::digest(format!("{}|{file}|{key}", self.0));
+    fn sign(&self, file: &str, name: &str) -> String {
+        let inner = Sha256::digest(format!("{}|{file}|{name}", self.0));
         Sha256::digest([self.0.as_bytes(), &inner[..]].concat()).iter().take(6).map(|byte| format!("{byte:02x}")).collect()
     }
 
-    pub fn address(&self, file: &str, variant: Variant) -> String {
-        let key = variant.key();
-        format!("/img/{file}/{key}-{}.webp", self.sign(file, &key))
+    pub fn address(&self, upload: &Upload, variant: Variant) -> String {
+        let name = format!("{}.{}", variant.key(), if upload.opaque { "jpg" } else { "webp" });
+        format!("/img/{}/{}-{name}", upload.name, self.sign(&upload.name, &name))
     }
 
     /// Reads the last part of a picture's address back, if it was made here.
     pub fn check(&self, file: &str, name: &str) -> Option<Variant> {
-        let (key, signature) = name.strip_suffix(".webp")?.rsplit_once('-')?;
-        (self.sign(file, key) == signature).then(|| Variant::parse(key)).flatten()
+        let (signature, name) = name.split_once('-')?;
+        let (key, _) = name.rsplit_once('.').filter(|_| self.sign(file, name) == signature)?;
+        Variant::parse(key)
     }
 }
 
@@ -111,12 +113,15 @@ pub struct Hit<'a> {
 }
 
 impl Library {
-    pub fn load(db: &Db, signer: &Signer, site_url: &str) -> Result<Self> {
-        let (site, posts, friends, tracks, uploads, wallpaper) = db.read_now(|c| {
+    pub fn load(db: &Db, signer: &Signer, config: &Config) -> Result<Self> {
+        let (site, posts, friends, tracks, mut uploads, wallpaper) = db.read_now(|c| {
             Ok((content::site(c)?, posts::all(c)?, content::friends(c)?, content::tracks(c)?, content::uploads(c)?, wallpaper::load(c)?))
         })?;
+        for upload in uploads.values_mut().filter(|upload| upload.mime.starts_with("image/")) {
+            upload.opaque = pictures::opaque(&config.uploads.join(&upload.name));
+        }
         let picture = |url: &str| inline(&uploads, signer, url);
-        let options = Options { site: site_url, picture: &picture };
+        let options = Options { site: &config.site_url, picture: &picture };
         let render = |source: &str| markdown::render(source, &options).html;
         let (biography, experience, update) = (render(&site.biography), render(&site.experience), render(&site.update_text));
         let (mut articles, mut projects) = (Vec::new(), Vec::new());
@@ -214,7 +219,7 @@ impl Library {
         let widest = crop.region(upload.width.into(), upload.height.into(), ratio)[2].round() as u32;
         let mut widths: Vec<u32> = widths.iter().map(|width| (*width).min(widest.max(1))).collect();
         widths.dedup();
-        let address = |width: u32| self.signer.address(&upload.name, Variant { width, frame: Some((crop, ratio)) });
+        let address = |width: u32| self.signer.address(upload, Variant { width, frame: Some((crop, ratio)) });
         Framed {
             src: address(widths[widths.len() / 2]),
             srcset: widths.iter().map(|width| format!("{} {width}w", address(*width))).collect::<Vec<_>>().join(", "),
@@ -295,7 +300,7 @@ fn inline(uploads: &HashMap<String, Upload>, signer: &Signer, url: &str) -> Opti
             .into_iter()
             .filter(|width| *width < upload.width)
             .chain((upload.width <= INLINE_WIDTHS[2]).then_some(upload.width));
-        let address = |width| signer.address(&upload.name, Variant { width, frame: None });
+        let address = |width| signer.address(upload, Variant { width, frame: None });
         picture.srcset = widths.map(|width| format!("{} {width}w", address(width))).collect::<Vec<_>>().join(", ");
         picture.src = address(INLINE_WIDTHS[1].min(upload.width));
     }
@@ -328,7 +333,10 @@ mod tests {
     use crate::db::posts::Fields;
 
     fn library(posts: &[(&str, Kind, Fields)]) -> Library {
-        let db = crate::testing::database();
+        let (db, directory) = (crate::testing::database(), crate::testing::directory());
+        let config = Config::from_values(&directory, |_| None).unwrap();
+        std::fs::create_dir_all(&config.uploads).unwrap();
+        std::fs::write(config.uploads.join("big.webp"), b"RIFF\0\0\0\0WEBPVP8 ").unwrap();
         db.write_now(|c| {
             for (index, (id, kind, fields)) in posts.iter().enumerate() {
                 posts::publish(c, id, *kind, fields.clone(), index as i64)?;
@@ -343,7 +351,7 @@ mod tests {
             )
         })
         .unwrap();
-        Library::load(&db, &Signer::new("secret"), "").unwrap()
+        Library::load(&db, &Signer::new("secret"), &config).unwrap()
     }
 
     fn article(title: &str, body: &str) -> Fields {
@@ -382,13 +390,22 @@ mod tests {
     #[test]
     fn picture_addresses_are_signed() {
         let signer = Signer::new("secret");
-        let variant = Variant { width: 640, frame: None };
-        let address = signer.address("a.webp", variant);
-        let name = address.rsplit('/').next().unwrap();
-        assert_eq!(signer.check("a.webp", name), Some(variant));
-        assert_eq!(signer.check("b.webp", name), None);
-        assert_eq!(signer.check("a.webp", &name.replace("w640", "w9000")), None);
-        assert_eq!(Signer::new("other").check("a.webp", name), None);
+        let crop = Crop::new(50.0, 100.0, 1.5);
+        for opaque in [true, false] {
+            let upload = Upload { name: "a.webp".into(), opaque, ..Upload::default() };
+            for variant in [Variant { width: 640, frame: None }, Variant { width: 640, frame: Some((crop, 4.0)) }] {
+                let address = signer.address(&upload, variant);
+                let name = address.strip_prefix("/img/a.webp/").unwrap();
+                assert_eq!(signer.check("a.webp", name), Some(variant));
+                assert_eq!(signer.check("b.webp", name), None);
+                assert_eq!(signer.check("a.webp", &name.replace("w640", "w9000")), None);
+                assert_eq!(signer.check("a.webp", &format!("{name}g")), None);
+                assert_eq!(Signer::new("other").check("a.webp", name), None);
+            }
+        }
+        for bad in ["", "-", "v2w640.jpg", "-v2w640.jpg"] {
+            assert_eq!(signer.check("a.webp", bad), None, "{bad}");
+        }
     }
 
     #[test]
@@ -406,7 +423,8 @@ mod tests {
         assert!(animated.style.contains("object-position:50.00% 80.00%"));
         assert!(cover("c").is_none());
         let html = &library.find(Kind::Article, "c").unwrap().html;
-        assert!(html.contains("width=\"2560\" height=\"1440\" srcset=\"/img/big.webp/w640-"), "{html}");
+        assert!(html.contains("width=\"2560\" height=\"1440\" srcset=\"/img/big.webp/"), "{html}");
+        assert!(html.contains("-v2w1920.jpg 1920w\""), "nothing shines through this one: {html}");
     }
 
     #[test]

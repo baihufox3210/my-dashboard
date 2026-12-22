@@ -7,7 +7,7 @@ use crate::db::content::{upload_name, valid_name};
 use crate::error::{Error, Result};
 use crate::library::Entry;
 use crate::media::font::PACKED;
-use crate::media::{card, moon};
+use crate::media::{card, moon, pictures};
 use axum::body::Body;
 use axum::extract::{Path, Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
@@ -69,7 +69,9 @@ pub async fn upload(State(app): State<Arc<App>>, Path(name): Path<String>, reque
 
 pub async fn picture(State(app): State<Arc<App>>, Path((name, variant)): Path<(String, String)>) -> Result<Response> {
     let known = valid_name(&name).then(|| app.signer.check(&name, &variant)).flatten().ok_or_else(Error::not_found)?;
-    Ok(file(app.picture(&name, known).await?, "image/webp", FOREVER))
+    let bytes = app.picture(&name, known).await?;
+    let mime = pictures::sniff(&bytes).ok_or_else(|| Error::internal("a smaller version of a picture is broken"))?;
+    Ok(file(bytes, mime, FOREVER))
 }
 
 pub async fn moon_picture(State(app): State<Arc<App>>, Path(name): Path<String>) -> Result<Response> {

@@ -35,7 +35,7 @@ impl App {
         let secret = db.write_now(|c| db::secret(c))?;
         let signer = Signer::new(&secret);
         wallpaper::adopt(&config, &db)?;
-        let library = Library::load(&db, &signer, &config.site_url)?;
+        let library = Library::load(&db, &signer, &config)?;
         let views = Views::default();
         db.read_now(|c| {
             let now = crate::now();
@@ -65,7 +65,7 @@ impl App {
     pub async fn refresh(self: &Arc<Self>) -> Result<Arc<Library>> {
         let app = self.clone();
         tokio::task::spawn_blocking(move || {
-            let library = Arc::new(Library::load(&app.db, &app.signer, &app.config.site_url)?);
+            let library = Arc::new(Library::load(&app.db, &app.signer, &app.config)?);
             *app.library.write().unwrap_or_else(PoisonError::into_inner) = library.clone();
             Ok(library)
         })
@@ -76,19 +76,21 @@ impl App {
     /// A smaller version of an uploaded picture.
     pub async fn picture(&self, name: &str, variant: Variant) -> Result<Vec<u8>> {
         let source = self.config.uploads.join(name);
-        let cache = PathBuf::from("img").join(name).join(format!("{}.webp", variant.key()));
+        let cache = PathBuf::from("img").join(name).join(variant.key());
         self.cached(cache, move || variant.render(&std::fs::read(&source).map_err(|_| Error::not_found())?)).await
     }
 
-    /// Returns a file from the cache, making it first when it is not there. Only two are made at
-    /// the same time, so a page full of new pictures cannot take all the memory.
+    /// Returns a file from the cache, making it first when it is not there or was left empty by a
+    /// power cut. Only two are made at the same time, so a page full of new pictures cannot take
+    /// all the memory.
     pub async fn cached(&self, name: PathBuf, make: impl FnOnce() -> Result<Vec<u8>> + Send + 'static) -> Result<Vec<u8>> {
         let path = self.config.cache().join(name);
-        if let Ok(bytes) = tokio::fs::read(&path).await {
+        let kept = async || tokio::fs::read(&path).await.ok().filter(|bytes| !bytes.is_empty());
+        if let Some(bytes) = kept().await {
             return Ok(bytes);
         }
         let _permit = self.drawing.acquire().await.map_err(Error::internal)?;
-        if let Ok(bytes) = tokio::fs::read(&path).await {
+        if let Some(bytes) = kept().await {
             return Ok(bytes);
         }
         let bytes = tokio::task::spawn_blocking(make).await.map_err(Error::internal)??;

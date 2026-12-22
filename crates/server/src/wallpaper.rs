@@ -254,8 +254,8 @@ fn shown(screen: &Screen, uploads: &HashMap<String, Upload>, signer: &Signer) ->
     };
     let ratio = f64::from(upload.width) / f64::from(upload.height.max(1));
     Shown {
-        src: signer.address(&upload.name, *middle),
-        srcset: versions.iter().map(|v| format!("{} {}w", signer.address(&upload.name, *v), v.width)).collect::<Vec<_>>().join(", "),
+        src: signer.address(upload, *middle),
+        srcset: versions.iter().map(|v| format!("{} {}w", signer.address(upload, *v), v.width)).collect::<Vec<_>>().join(", "),
         // It covers the screen, so on a narrow one it is wider than that.
         sizes: format!("max({:.0}vw, {:.0}vh)", 100.0 * screen.scale, 100.0 * ratio * screen.scale),
     }
