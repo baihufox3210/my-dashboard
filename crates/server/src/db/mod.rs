@@ -88,19 +88,24 @@ impl Db {
         tokio::task::spawn_blocking(move || db.write_now(work)).await.map_err(Error::internal)?
     }
 
-    /// Writes a consistent, compacted copy while the site keeps running.
     pub fn copy_to(&self, target: &Path) -> Result<()> {
-        if let Some(directory) = target.parent() {
-            std::fs::create_dir_all(directory)?;
-        }
-        let part = target.with_extension("part");
-        let _ = std::fs::remove_file(&part);
-        let connection = Connection::open_with_flags(&self.0.path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        connection.execute("VACUUM INTO ?1", [part.to_string_lossy()])?;
-        restrict(&part)?;
-        std::fs::rename(&part, target)?;
-        Ok(())
+        copy(&self.0.path, target)
     }
+}
+
+/// Writes a consistent, compacted copy of a database that may be in use. Unlike `Db::open`, this
+/// leaves a database of an older version as it is.
+pub fn copy(source: &Path, target: &Path) -> Result<()> {
+    if let Some(directory) = target.parent() {
+        std::fs::create_dir_all(directory)?;
+    }
+    let part = target.with_extension("part");
+    let _ = std::fs::remove_file(&part);
+    let connection = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    connection.execute("VACUUM INTO ?1", [part.to_string_lossy()])?;
+    restrict(&part)?;
+    std::fs::rename(&part, target)?;
+    Ok(())
 }
 
 /// The database holds visitors' addresses, so only its owner may read it.
@@ -200,6 +205,20 @@ mod tests {
         // Opening again does not migrate again.
         drop(db);
         Db::open(&directory.join("a.db")).unwrap();
+    }
+
+    #[test]
+    fn copying_does_not_upgrade_the_original() {
+        let directory = crate::testing::directory();
+        let (path, target) = (directory.join("a.db"), directory.join("b.db"));
+        Connection::open(&path).unwrap().execute_batch("CREATE TABLE older (x); INSERT INTO older VALUES (7)").unwrap();
+        let before = std::fs::read(&path).unwrap();
+        copy(&path, &target).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        let db = Db::open(&target).unwrap();
+        assert_eq!(db.read_now(|c| c.query_row("SELECT x FROM older", [], |row| row.get::<_, i64>(0))).unwrap(), 7);
+        assert!(db.read_now(|c| meta(c, "x")).unwrap().is_none(), "the copy is upgraded when it is opened");
+        assert!(copy(&directory.join("missing.db"), &target).is_err() && !directory.join("missing.db").exists());
     }
 
     #[test]

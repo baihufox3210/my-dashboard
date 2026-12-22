@@ -5,16 +5,85 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/cache@v4
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run build
-      - run: npm test
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: check-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo fmt --all --check
+      - name: Lint the server
+        run: cargo clippy --locked --workspace --exclude baihu-site --exclude baihu-dom --all-targets -- -D warnings
+      - name: Lint what runs in the browser
+        run: cargo clippy --locked --target wasm32-unknown-unknown -p baihu-dom -p baihu-site -p baihu-studio -p baihu-eggs -- -D warnings
+      - run: cargo test --locked -p baihu -p baihu-core -p baihu-studio -p baihu-eggs --no-fail-fast
+      - run: shellcheck deploy/update.sh
+
+  # One file that runs on any x86-64 Linux, whatever is installed there.
+  program:
+    runs-on: ubuntu-latest
+    env:
+      TARGET: x86_64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: program-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: rustup target add "$TARGET"
+      - run: sudo apt-get update -q && sudo apt-get install -qy musl-tools
+      - name: Build
+        run: |
+          export BAIHU_COMMIT="${GITHUB_SHA:0:12}"
+          cargo build --release --locked --target "$TARGET" -p baihu
+          mkdir out && cp "target/$TARGET/release/baihu" out/baihu-linux-x86_64
+          cd out && ./baihu-linux-x86_64 version
+          sha256sum baihu-linux-x86_64 | tee baihu-linux-x86_64.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: program
+          path: out
+          retention-days: 7
+
+  # Where deploy/update.sh downloads it from.
+  publish:
+    needs: [check, program]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: program
+          path: out
+      - run: |
+          tag="build-${GITHUB_SHA:0:12}"
+          gh release create "$tag" out/* --target "$GITHUB_SHA" --latest --title "$tag" \
+            --notes "deploy/update.sh 會下載這個檔案。" || gh release upload "$tag" out/* --clobber
+          gh release list --limit 200 --json tagName --jq '.[].tagName | select(startswith("build-"))' | tail -n +11 |
+            while read -r old; do gh release delete "$old" --yes --cleanup-tag; done

@@ -31,12 +31,22 @@ const USAGE: &str = "\
 
 type Outcome = Result<(), String>;
 
+/// Such as `2.0.0 (1a2b3c4d5e6f)`. The commit is only known when the build is told.
+fn version() -> String {
+    let commit = option_env!("BAIHU_COMMIT").filter(|commit| !commit.is_empty());
+    commit.map_or_else(|| env!("CARGO_PKG_VERSION").into(), |commit| format!("{} ({commit})", env!("CARGO_PKG_VERSION")))
+}
+
 fn now() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_millis() as i64)
 }
 
 fn main() -> ExitCode {
-    let level = tracing_subscriber::EnvFilter::try_from_env("BAIHU_LOG").unwrap_or_else(|_| "info".into());
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    // Commands say themselves what matters. `lofty` complains about details of songs.
+    let level = if matches!(words[..], [] | ["serve"]) { "info,lofty=error" } else { "error" };
+    let level = tracing_subscriber::EnvFilter::try_from_env("BAIHU_LOG").unwrap_or_else(|_| level.into());
     let log = tracing_subscriber::fmt().with_env_filter(level).with_target(false).with_writer(std::io::stderr);
     // systemd adds the time itself.
     if std::env::var_os("JOURNAL_STREAM").is_some() {
@@ -45,8 +55,6 @@ fn main() -> ExitCode {
         log.init()
     }
 
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
     let outcome = match words[..] {
         [] | ["serve"] => serve(),
         ["check"] => check(),
@@ -54,7 +62,7 @@ fn main() -> ExitCode {
         ["backup"] => backup(None),
         ["backup", target] => backup(Some(target)),
         ["version" | "--version" | "-V"] => {
-            println!("baihu {}", env!("CARGO_PKG_VERSION"));
+            println!("baihu {}", version());
             Ok(())
         }
         ["help" | "--help" | "-h"] => {
@@ -112,7 +120,7 @@ fn rehearse(config: &Config, directory: &std::path::Path) -> Outcome {
     let copy = directory.join("baihu.db");
     let exists = config.database().exists();
     if exists {
-        Db::open(&config.database()).and_then(|db| db.copy_to(&copy)).map_err(text)?;
+        db::copy(&config.database(), &copy).map_err(text)?;
     }
     let db = Db::open(&copy).map_err(text)?;
     if exists && import::done(&db).map_err(text)? {
@@ -128,9 +136,12 @@ fn rehearse(config: &Config, directory: &std::path::Path) -> Outcome {
 }
 
 fn backup(target: Option<&str>) -> Outcome {
-    let (config, db) = open()?;
+    let config = Config::load()?;
+    if !config.database().exists() {
+        return Err(format!("還沒有資料庫可以備份：{} 不存在。", config.database().display()));
+    }
     let target = target.map_or_else(|| jobs::backup_name(&config, now()), Into::into);
-    db.copy_to(&target).map_err(|error| error.to_string())?;
+    db::copy(&config.database(), &target).map_err(|error| error.to_string())?;
     println!("備份在 {}", target.display());
     Ok(())
 }

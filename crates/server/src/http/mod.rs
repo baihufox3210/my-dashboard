@@ -96,9 +96,10 @@ pub fn router(app: Arc<App>) -> Router {
         .with_state(app)
 }
 
-async fn health(State(app): State<Arc<App>>) -> Result<&'static str, Error> {
+/// For `deploy/update.sh`, which has to know whether the new program is the one that answers.
+async fn health(State(app): State<Arc<App>>) -> Result<String, Error> {
     app.db.read(|c| c.query_row("SELECT 1", [], |_| Ok(()))).await?;
-    Ok("ok")
+    Ok(format!("ok {}\n", crate::version()))
 }
 
 /// Browsers say where a form was sent from. Anything but this site is refused.

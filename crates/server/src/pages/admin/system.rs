@@ -87,7 +87,7 @@ pub fn system(view: &View, facts: &Facts) -> Html {
             section {
                 h2 { "這個程式" }
                 p {
-                    "baihu " (env!("CARGO_PKG_VERSION")) "，" (moment(view.app.awake_since, view.now)) " 啟動。資料庫 " (megabytes(facts.database)) "，"
+                    "baihu " (crate::version()) "，" (moment(view.app.awake_since, view.now)) " 啟動。資料庫 " (megabytes(facts.database)) "，"
                     (thousands(library.uploads.len() as i64)) " 個檔案共 " (megabytes(stored)) "。"
                     @if view.app.geo.available() { "訪客地區可以查到城市和鄉鎮市區。" } @else { "沒有地區資料庫，只看得到 Cloudflare 提供的地區。" }
                 }
