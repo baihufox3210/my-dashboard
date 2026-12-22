@@ -25,6 +25,12 @@ pub struct Facts {
     pub database: i64,
 }
 
+/// Sessions from before the move to this program have no details.
+fn device(session: &Session) -> Html {
+    let known = !matches!(session.browser.as_str(), "" | "其他，其他");
+    html! { @if known { (session.browser) } @else { "不明的裝置" } "，" @if !session.ip.is_empty() { (log_link(&session.ip)) "，" } }
+}
+
 pub fn system(view: &View, facts: &Facts) -> Html {
     let library = &view.library;
     let stored: i64 = library.uploads.values().map(|upload| upload.bytes).sum();
@@ -68,7 +74,7 @@ pub fn system(view: &View, facts: &Facts) -> Html {
                         li {
                             form.inline method="post" action="/admin/system/sessions" {
                                 input type="hidden" name="token" value=(session.token);
-                                span { (session.browser) "，" (log_link(&session.ip)) "，" (moment(session.created_at, view.now)) "登入" }
+                                span { (device(session)) (moment(session.created_at, view.now)) " 登入" }
                                 @if session.token == facts.token { span.meta { "就是這裡" } } @else { button name="do" value="end" { "登出" } }
                             }
                         }
@@ -81,7 +87,7 @@ pub fn system(view: &View, facts: &Facts) -> Html {
             section {
                 h2 { "這個程式" }
                 p {
-                    "baihu " (env!("CARGO_PKG_VERSION")) "，" (moment(view.app.awake_since, view.now)) "啟動。資料庫 " (megabytes(facts.database)) "，"
+                    "baihu " (env!("CARGO_PKG_VERSION")) "，" (moment(view.app.awake_since, view.now)) " 啟動。資料庫 " (megabytes(facts.database)) "，"
                     (thousands(library.uploads.len() as i64)) " 個檔案共 " (megabytes(stored)) "。"
                     @if view.app.geo.available() { "訪客地區可以查到城市和鄉鎮市區。" } @else { "沒有地區資料庫，只看得到 Cloudflare 提供的地區。" }
                 }

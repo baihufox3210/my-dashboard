@@ -7,9 +7,10 @@ use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
-static PACKED: &[u8] = include_bytes!("../../assets/fonts/title.ttf.br");
+/// The whole font: every Big5 character, kana, Latin and punctuation. The admin pages fall back
+/// to it while someone writes a title with new characters.
+pub static PACKED: &[u8] = include_bytes!("../../assets/fonts/title.ttf.br");
 
-/// The whole font: every Big5 character, kana, Latin and punctuation.
 pub fn full() -> &'static [u8] {
     static FONT: OnceLock<Vec<u8>> = OnceLock::new();
     FONT.get_or_init(|| assets::unpack(PACKED))

@@ -140,8 +140,8 @@ pub fn clock_label(ms: i64) -> String {
     let c = taipei(ms);
     let part = match c.hour {
         0..=4 => "凌晨",
-        5..=10 => "早上",
-        11..=12 => "中午",
+        5..=11 => "早上",
+        12 => "中午",
         13..=17 => "下午",
         _ => "晚上",
     };

@@ -40,6 +40,14 @@ pub struct Page {
     pub headings: Vec<Heading>,
 }
 
+/// One top-level element of a page.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Block {
+    /// The line of the source it starts on, counted from 0.
+    pub line: usize,
+    pub html: String,
+}
+
 #[derive(Debug)]
 enum Node<'a> {
     Text(String),
@@ -60,10 +68,30 @@ const SENTINEL: char = '\u{205f}';
 pub fn render(source: &str, options: &Options) -> Page {
     let eased = ease_emphasis(source);
     let nodes = parse(&eased);
-    let mut writer = Writer { options, page: Page::default(), notes: Vec::new(), in_link: false, top: top_heading(&nodes).unwrap_or(1) };
+    let mut writer = Writer::new(options, &nodes);
     writer.blocks(&nodes);
     writer.footnotes(&nodes);
     writer.page
+}
+
+/// The same HTML in pieces, so that an editor can exchange only what changed and knows which
+/// line belongs to which piece.
+pub fn blocks(source: &str, options: &Options) -> Vec<Block> {
+    let eased = ease_emphasis(source);
+    let (nodes, starts) = parse_with_starts(&eased);
+    let mut writer = Writer::new(options, &nodes);
+    let mut blocks = Vec::new();
+    let (mut line, mut counted) = (0, 0);
+    for (node, start) in nodes.iter().zip(starts) {
+        line += eased[counted..start].matches('\n').count();
+        counted = start;
+        writer.node(node);
+        blocks.push(Block { line, html: std::mem::take(&mut writer.page.html) });
+    }
+    writer.footnotes(&nodes);
+    blocks.push(Block { line: source.matches('\n').count(), html: writer.page.html });
+    blocks.retain(|block| !block.html.is_empty());
+    blocks
 }
 
 /// The text without formatting, one line per block, spoilers masked and code blocks left out.
@@ -181,13 +209,19 @@ fn ease_emphasis(source: &str) -> Cow<'_, str> {
 }
 
 fn parse(source: &str) -> Vec<Node<'_>> {
+    parse_with_starts(source).0
+}
+
+/// Also says where each of the top-level nodes starts.
+fn parse_with_starts(source: &str) -> (Vec<Node<'_>>, Vec<usize>) {
     let extensions = Extensions::ENABLE_TABLES
         | Extensions::ENABLE_STRIKETHROUGH
         | Extensions::ENABLE_TASKLISTS
         | Extensions::ENABLE_FOOTNOTES
         | Extensions::ENABLE_GFM;
     let mut stack: Vec<(Option<Tag>, Vec<Node>)> = vec![(None, Vec::new())];
-    for event in Parser::new_ext(source, extensions) {
+    let mut starts = Vec::new();
+    for (event, place) in Parser::new_ext(source, extensions).into_offset_iter() {
         let node = match event {
             Event::Start(tag) => {
                 stack.push((Some(tag), Vec::new()));
@@ -217,9 +251,12 @@ fn parse(source: &str) -> Vec<Node<'_>> {
             Event::FootnoteReference(label) => Node::Note(label.into_string()),
             Event::Html(_) | Event::InlineHtml(_) | Event::InlineMath(_) | Event::DisplayMath(_) => continue,
         };
+        if stack.len() == 1 {
+            starts.push(place.start);
+        }
         stack.last_mut().expect("the root is never popped").1.push(node);
     }
-    stack.pop().map(|(_, nodes)| nodes).unwrap_or_default()
+    (stack.pop().map(|(_, nodes)| nodes).unwrap_or_default(), starts)
 }
 
 /// Turns `||…||` into spoilers. The two markers may have formatting or line breaks between
@@ -337,7 +374,11 @@ struct Writer<'a> {
     top: u8,
 }
 
-impl Writer<'_> {
+impl<'a> Writer<'a> {
+    fn new(options: &'a Options<'a>, nodes: &[Node]) -> Self {
+        Self { options, page: Page::default(), notes: Vec::new(), in_link: false, top: top_heading(nodes).unwrap_or(1) }
+    }
+
     fn push(&mut self, html: &str) {
         self.page.html.push_str(html);
     }
@@ -377,14 +418,15 @@ impl Writer<'_> {
     }
 
     fn picture(&mut self, url: &str, alt: &str) {
-        if url.starts_with("uploading-") {
+        let known = (self.options.picture)(url);
+        if known.is_none() && url.starts_with("uploading-") {
             self.push("<span class=\"uploading\">圖片上傳中…</span>");
             return;
         }
         if !safe_url(url) {
             return;
         }
-        let picture = (self.options.picture)(url).unwrap_or(Picture { src: url.to_owned(), ..Picture::default() });
+        let picture = known.unwrap_or(Picture { src: url.to_owned(), ..Picture::default() });
         let mut tag = format!("<img src=\"{}\" alt=\"{}\" loading=\"lazy\" decoding=\"async\"", escape(&picture.src), escape(alt));
         if picture.width > 0 {
             tag.push_str(&format!(" width=\"{}\" height=\"{}\"", picture.width, picture.height));
@@ -772,5 +814,24 @@ mod tests {
             render(source, &Options::default());
             plain(source);
         }
+    }
+
+    #[test]
+    fn blocks_are_the_same_page_in_pieces() {
+        let source = "# 一\n\n第一段\n還是第一段\n\n- a\n- b\n\n```rust\nlet x = 1;\n```\n\n![](a.png)\n![](b.png)\n\n有註腳[^1]\n\n---\n\n<div>\n\n**粗體：**後面\n\n[^1]: 註腳\n";
+        let options = Options::default();
+        let blocks = blocks(source, &options);
+        assert_eq!(blocks.iter().map(|block| block.html.as_str()).collect::<String>(), render(source, &options).html);
+        assert_eq!(blocks.iter().map(|block| block.line).collect::<Vec<_>>(), [0, 2, 5, 8, 12, 15, 17, 21, 24]);
+        assert!(blocks[4].html.matches("<figure>").count() == 2 && blocks[8].html.starts_with("<section class=\"notes\""));
+        assert!(super::blocks("", &options).is_empty());
+    }
+
+    #[test]
+    fn pictures_can_be_shown_while_they_are_sent() {
+        let source = "![](uploading-abc)";
+        assert!(render(source, &Options::default()).html.contains("圖片上傳中"));
+        let picture = |_: &str| Some(Picture { src: "blob:x".into(), ..Picture::default() });
+        assert!(render(source, &Options { site: "", picture: &picture }).html.contains("<img src=\"blob:x\""));
     }
 }

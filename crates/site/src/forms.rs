@@ -1,11 +1,13 @@
 //! Forms that are answered without leaving the page, and the portrait that talks.
 
-use crate::{nav, say};
+use crate::nav;
 use baihu_core::limits::REACTIONS;
 use baihu_core::text::thousands;
 use baihu_dom::wasm_bindgen::JsCast;
 use baihu_dom::web_sys::{Element, HtmlFormElement, InputEvent, MouseEvent, SubmitEvent};
-use baihu_dom::{Ext, Store, Timer, after, announce, document, find, from_html, make, member, now, on, parse, pick, spawn, submit, within};
+use baihu_dom::{
+    Ext, Store, Timer, after, announce, document, find, from_html, make, member, now, on, parse, pick, say, spawn, submit, within,
+};
 use std::cell::{Cell, RefCell};
 
 thread_local! {

@@ -1,13 +1,12 @@
 //! Articles: the moon that fills up while reading, the place in the table of contents, hidden
 //! text and links to share.
 
-use crate::say;
 use baihu_core::astro::lit_path;
 use baihu_dom::js_sys::Function;
 use baihu_dom::wasm_bindgen::JsCast;
 use baihu_dom::wasm_bindgen_futures::JsFuture;
 use baihu_dom::web_sys::{Element, Event, HtmlTextAreaElement, KeyboardEvent, MouseEvent};
-use baihu_dom::{Ext, after, announce, body, document, find, find_all, frames, make, member, on, random_code, spawn, window, within};
+use baihu_dom::{Ext, after, announce, body, document, find, find_all, frames, make, member, on, random_code, say, spawn, window, within};
 use std::cell::Cell;
 
 thread_local! {

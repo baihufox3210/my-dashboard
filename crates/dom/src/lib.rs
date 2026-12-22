@@ -8,7 +8,7 @@ mod net;
 mod time;
 
 pub use js_sys;
-pub use net::{Body, Reply, fetch, get, member, parse, submit};
+pub use net::{Body, Reply, fetch, get, member, parse, send_files, submit};
 pub use time::{Timer, after, every, frames, sleep, spawn};
 pub use wasm_bindgen;
 pub use wasm_bindgen_futures;
@@ -16,6 +16,7 @@ pub use web_sys;
 
 use js_sys::{Function, Reflect};
 use std::any::Any;
+use std::cell::RefCell;
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::convert::FromWasmAbi;
 use wasm_bindgen::{JsCast, JsValue};
@@ -23,6 +24,10 @@ use web_sys::{
     AddEventListenerOptions, Document, Element, Event, EventTarget, HtmlElement, HtmlInputElement, HtmlSelectElement, HtmlTextAreaElement,
     Node, NodeList, Storage, Window,
 };
+
+thread_local! {
+    static LAST_SAID: RefCell<Option<Timer>> = const { RefCell::new(None) };
+}
 
 pub fn window() -> Window {
     web_sys::window().expect("this only runs in a page")
@@ -310,6 +315,21 @@ pub fn calm() -> bool {
 
 pub fn media(query: &str) -> bool {
     window().match_media(query).ok().flatten().is_some_and(|query| query.matches())
+}
+
+/// Says something short to people who cannot see the page, and shows it at the bottom to
+/// everyone else for a moment.
+pub fn say(text: &str) {
+    let line = find("#said").unwrap_or_else(|| {
+        let line = make("p", "said");
+        line.set_id("said");
+        line.set("role", "status");
+        body().add(&line);
+        line
+    });
+    line.say(text);
+    line.class("on", true);
+    LAST_SAID.set(Some(after(2_600, move || line.class("on", false))));
 }
 
 /// Tells another part of the site that something happened, even when that part is not there

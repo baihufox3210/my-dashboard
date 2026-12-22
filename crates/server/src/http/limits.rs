@@ -26,7 +26,7 @@ impl Action {
             Self::Egg => (20, MINUTE),
             Self::Reaction => (30, MINUTE),
             Self::Visit => (60, MINUTE),
-            Self::Presence => (12, MINUTE),
+            Self::Presence => (60, MINUTE),
             Self::Search => (90, MINUTE),
         }
     }

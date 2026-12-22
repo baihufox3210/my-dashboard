@@ -6,6 +6,7 @@ use crate::assets;
 use crate::db::content::{upload_name, valid_name};
 use crate::error::{Error, Result};
 use crate::library::Entry;
+use crate::media::font::PACKED;
 use crate::media::{card, moon};
 use axum::body::Body;
 use axum::extract::{Path, Request, State};
@@ -123,11 +124,13 @@ pub async fn site_card(State(app): State<Arc<App>>) -> Result<Response> {
 }
 
 pub async fn font(State(app): State<Arc<App>>, visitor: Visitor, Path(name): Path<String>) -> Result<Response> {
-    let library = app.library();
+    let wanted = name.strip_suffix(".ttf").ok_or_else(Error::not_found)?;
+    if wanted.starts_with("all-") {
+        return Ok(packed(&visitor, PACKED, "font/ttf"));
+    }
     // Someone with a page from before the last change still asks for the font it names. The
     // current one has the same letters and the new ones, so it does the job.
-    let _wanted = name.strip_suffix(".ttf").ok_or_else(Error::not_found)?;
-    Ok(packed(&visitor, &library.font.packed, "font/ttf"))
+    Ok(packed(&visitor, &app.library().font.packed, "font/ttf"))
 }
 
 pub async fn app(visitor: Visitor, Path(name): Path<String>) -> Result<Response> {

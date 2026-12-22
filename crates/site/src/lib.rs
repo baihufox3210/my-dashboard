@@ -10,7 +10,7 @@ mod sky;
 
 use baihu_dom::wasm_bindgen::{self, prelude::wasm_bindgen};
 use baihu_dom::web_sys::MouseEvent;
-use baihu_dom::{Ext, after, announce, body, document, explain_panics, find, find_all, make, on, within};
+use baihu_dom::{Ext, after, announce, body, document, explain_panics, find_all, make, on, within};
 
 #[wasm_bindgen(start)]
 fn start() {
@@ -56,19 +56,4 @@ fn fetch_eggs() {
     script.set("type", "module");
     script.set("src", &address);
     body().add(&script);
-}
-
-/// Says something short to people who cannot see the page, and shows it at the bottom to
-/// everyone else for a moment.
-pub fn say(text: &str) {
-    let line = find("#said").unwrap_or_else(|| {
-        let line = make("p", "said");
-        line.set_id("said");
-        line.set("role", "status");
-        body().add(&line);
-        line
-    });
-    line.say(text);
-    line.class("on", true);
-    after(2_600, move || line.class("on", false)).forever();
 }

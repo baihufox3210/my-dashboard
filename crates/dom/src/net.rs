@@ -1,10 +1,10 @@
 //! Requests to the server.
 
-use crate::window;
-use js_sys::{JSON, Reflect};
+use crate::{on, window};
+use js_sys::{JSON, Promise, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{FormData, HtmlFormElement, RequestInit, Response, UrlSearchParams};
+use web_sys::{FormData, HtmlFormElement, ProgressEvent, RequestInit, Response, UrlSearchParams, XmlHttpRequest};
 
 pub struct Reply {
     pub ok: bool,
@@ -30,6 +30,8 @@ pub enum Body {
     Files(FormData),
 }
 
+const UNREACHABLE: &str = "連不上伺服器，請確認網路後再試一次。";
+
 /// Asks for a whole page.
 pub async fn get(url: &str) -> Result<Reply, String> {
     fetch("GET", url, "text/html", Body::None).await
@@ -50,7 +52,7 @@ pub async fn fetch(method: &str, url: &str, accept: &str, body: Body) -> Result<
         Body::Files(form) => options.set_body(form),
     }
     options.set_headers(&headers);
-    let failed = |_| "連不上伺服器，請確認網路後再試一次。".to_owned();
+    let failed = |_| UNREACHABLE.to_owned();
     let response: Response = JsFuture::from(window().fetch_with_str_and_init(url, &options)).await.map_err(failed)?.unchecked_into();
     let text = JsFuture::from(response.text().map_err(failed)?).await.map_err(failed)?;
     Ok(Reply {
@@ -60,6 +62,28 @@ pub async fn fetch(method: &str, url: &str, accept: &str, body: Body) -> Result<
         html: response.headers().get("content-type").ok().flatten().is_some_and(|kind| kind.starts_with("text/html")),
         text: text.as_string().unwrap_or_default(),
     })
+}
+
+/// Sends files and says how much of them has arrived, from 0 to 1.
+pub async fn send_files(url: &str, form: &FormData, mut progress: impl FnMut(f64) + 'static) -> Result<Reply, String> {
+    let failed = |_| UNREACHABLE.to_owned();
+    let request = XmlHttpRequest::new().map_err(failed)?;
+    request.open("POST", url).map_err(failed)?;
+    let _ = request.set_request_header("accept", "*/*");
+    let moving = request
+        .upload()
+        .ok()
+        .map(|upload| on(&upload, "progress", move |event: ProgressEvent| progress(event.loaded() / event.total().max(1.0))));
+    let over = Promise::new(&mut |done, _| request.set_onloadend(Some(&done)));
+    request.send_with_opt_form_data(Some(form)).map_err(failed)?;
+    let _ = JsFuture::from(over).await;
+    drop(moving);
+    let status = request.status().unwrap_or_default();
+    if status == 0 {
+        return Err(UNREACHABLE.to_owned());
+    }
+    let text = request.response_text().ok().flatten().unwrap_or_default();
+    Ok(Reply { ok: (200..300).contains(&status), status, url: request.response_url(), html: false, text })
 }
 
 /// Sends a form in the background, the way the browser would have. Which button was pressed is
