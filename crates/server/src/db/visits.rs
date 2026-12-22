@@ -264,6 +264,7 @@ pub fn prune(connection: &Connection, now: i64, visit_days: i64) -> rusqlite::Re
     connection.execute("DELETE FROM daily_regions WHERE day < ?1", [day_key(today - 400)])?;
     connection.execute("DELETE FROM daily_views WHERE day < ?1", [day_key(today - 400)])?;
     connection.execute("DELETE FROM sessions WHERE expires_at < ?1", [now])?;
+    connection.execute("DELETE FROM guest_sessions WHERE expires_at < ?1", [now])?;
     Ok(old)
 }
 

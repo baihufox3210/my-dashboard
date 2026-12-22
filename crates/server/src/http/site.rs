@@ -1,10 +1,11 @@
 //! Answers for the public pages and the forms on them.
 
+use super::github;
 use super::limits::Action;
 use super::session::{credentials_match, safe_next, signed_in, start};
 use super::visitor::{SKY_COOKIE, Visitor, describe_agent};
 use crate::app::App;
-use crate::db::guestbook::{self, Entry, Message};
+use crate::db::guestbook::{self, ANONYMOUS, Entry, Message};
 use crate::db::posts::Kind;
 use crate::db::visits::{self, Reactions, Visit, voter};
 use crate::error::{Error, Result};
@@ -141,7 +142,8 @@ async fn guestbook_page(app: Arc<App>, visitor: Visitor, number: i64, typed: &Ty
     let (entries, total) =
         app.db.read(move |c| Ok((guestbook::page(c, (number - 1) * MESSAGES_PER_PAGE, MESSAGES_PER_PAGE)?, guestbook::count(c)?))).await?;
     let pages = (total + MESSAGES_PER_PAGE - 1) / MESSAGES_PER_PAGE;
-    Ok(public::guestbook(&view(app, visitor).await?, &entries, total, number, pages, typed))
+    let guest = github::guest(&app, &visitor).await?;
+    Ok(public::guestbook(&view(app, visitor).await?, &entries, total, number, pages, guest.as_ref(), typed))
 }
 
 pub async fn guestbook(State(app): State<Arc<App>>, visitor: Visitor, Query(query): Query<PageQuery>) -> Result<Html> {
@@ -151,8 +153,6 @@ pub async fn guestbook(State(app): State<Arc<App>>, visitor: Visitor, Query(quer
 
 #[derive(Deserialize)]
 pub struct MessageForm {
-    #[serde(default)]
-    name: String,
     #[serde(default)]
     message: String,
     #[serde(default)]
@@ -164,7 +164,9 @@ pub struct MessageForm {
 
 async fn save_message(app: &App, visitor: &Visitor, form: &MessageForm) -> Result<Entry> {
     let now = crate::now();
-    let message = Message::check(&form.name, &form.message, &form.mood)?;
+    let guest = github::guest(app, visitor).await?;
+    let (name, github) = guest.map_or_else(|| (ANONYMOUS.to_owned(), String::new()), |guest| (guest.name, guest.login));
+    let message = Message::check(&name, &form.message, &form.mood)?;
     let ip = visitor.ip.to_string();
     let entry = Entry {
         id: uuid::Uuid::new_v4().to_string(),
@@ -175,6 +177,7 @@ async fn save_message(app: &App, visitor: &Visitor, form: &MessageForm) -> Resul
         reply: String::new(),
         replied_at: None,
         created_at: now,
+        github,
     };
     if !form.website.is_empty() {
         return Ok(entry);
@@ -198,7 +201,7 @@ pub async fn send_message(State(app): State<Arc<App>>, visitor: Visitor, Form(fo
         Ok(entry) if !visitor.wants_page => Ok(public::message(&entry, crate::now()).into_response()),
         Ok(_) => Ok(Redirect::to("/guestbook?sent=1").into_response()),
         Err(error) if error.status.is_client_error() && visitor.wants_page => {
-            let typed = Typed { name: form.name, message: form.message, mood: form.mood, problem: error.message, sent: false };
+            let typed = Typed { message: form.message, mood: form.mood, problem: error.message, sent: false };
             Ok((error.status, guestbook_page(app, visitor, 1, &typed).await?).into_response())
         }
         Err(error) => Err(error),

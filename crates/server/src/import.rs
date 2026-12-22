@@ -280,6 +280,7 @@ pub fn run(config: &Config, db: &Db) -> Result<Summary> {
                 reply: text(item, "reply"),
                 replied_at: time(item, "repliedAt"),
                 created_at: time(item, "createdAt").unwrap_or(now),
+                github: String::new(),
             };
             if entry.id.is_empty() || entry.message.is_empty() {
                 summary.warnings.push("一則留言沒有編號或內容，沒有匯入。".into());

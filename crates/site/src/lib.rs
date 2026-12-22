@@ -59,7 +59,6 @@ fn fit() {
 pub fn opened() {
     reveal();
     reading::opened();
-    forms::opened();
     pages::opened();
     here::opened();
     announce("opened");
