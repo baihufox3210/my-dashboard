@@ -189,7 +189,7 @@ put_back() {
   esac
 }
 
-# shellcheck disable=SC2317 # The trap calls it.
+# shellcheck disable=SC2317,SC2329 # The trap calls it.
 at_the_end() {
   local code=$?
   trap - EXIT
