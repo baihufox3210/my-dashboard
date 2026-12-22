@@ -51,8 +51,9 @@ canvas.egg{width:100%;height:100%}
 .banner p{font:400 24px/1.6 var(--title)}
 .banner small{opacity:.75}
 
-/* The whole page, in three parts that turn around the same point. */
-header.top,main,#frame>footer.bottom{transition:rotate .6s}
+/* The whole page, in three parts that turn around the same point. This must not win over the
+   site: on phones it has a list of its own, in which the page fades as well. */
+:where(header.top,main,#frame>footer.bottom){transition:rotate .6s}
 html.unsteady{overflow:hidden;scrollbar-gutter:stable}
 html:has(main:is(.askew,.rolling,.flipped,.shaking)){background:var(--deep)}
 .askew{rotate:-2.2deg}

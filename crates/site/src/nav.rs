@@ -219,6 +219,7 @@ fn go(url: String, how: Move) {
     let slow = after(250, || root().class("waiting", true));
     spawn(async move {
         let reply = take(url.split('#').next().unwrap_or_default()).await;
+        menu::moving().await;
         drop(slow);
         if ASKED.get() != asked {
             return;

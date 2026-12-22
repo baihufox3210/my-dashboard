@@ -239,7 +239,7 @@ fn header(view: &View, current: Section) -> Html {
                 span.menu-close lang="ja" { "閉じる" }
             }
             nav #menu popover="auto" lang="ja" aria-label="メニュー" style=(format!("--last:{}", places.len() - 1)) {
-                img.moon src=(moon) style=(format!("--picture:url({moon})")) width="960" height="960" alt="" loading="lazy";
+                span.disc { img.moon src=(moon) style=(format!("--picture:url({moon})")) width="960" height="960" alt="" loading="lazy"; }
                 @for (index, (section, path, name, meaning)) in places.into_iter().enumerate() {
                     a href=(path) title=[(name != meaning).then_some(meaning)] style=(format!("--nth:{index}")) aria-current=[(section == current).then_some("page")] { (name) }
                 }

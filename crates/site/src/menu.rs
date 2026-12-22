@@ -4,7 +4,7 @@
 
 use baihu_dom::wasm_bindgen::JsCast;
 use baihu_dom::web_sys::{Document, DomRect, Element, Event};
-use baihu_dom::{Ext, How, Timer, after, calm, computed, document, find, listen, member, on, root, window};
+use baihu_dom::{Ext, How, Timer, after, calm, computed, document, find, listen, make, member, on, repaint, root, window};
 use std::cell::RefCell;
 
 /// Milliseconds until the moon is down, and until a word has become a title.
@@ -71,6 +71,15 @@ pub fn covers() -> bool {
     root().has_class("away")
 }
 
+/// Waits until the menu can be seen closing. Once it moves, nothing the page does holds it up, but
+/// putting the next page together would keep it from starting.
+pub async fn moving() {
+    if covers() {
+        repaint().await;
+        repaint().await;
+    }
+}
+
 /// Finds out which link leads to the new page, for the menu that is still closing. `false` when
 /// the links themselves are others.
 pub fn follow(page: &Document) -> bool {
@@ -96,12 +105,25 @@ pub fn arrive() {
 
 fn land(word: &Element, title: &Element) {
     let (Some(from), Some(to)) = (letters(word), letters(title)) else { return };
-    let (place, size) = (word.get_bounding_client_rect(), to.height() / from.height());
-    let spacing = computed(title, "letter-spacing").trim_end_matches("px").parse().unwrap_or(0.0) / size;
+    let size = to.height() / from.height();
+    let spacing = |line: &Element| computed(line, "letter-spacing").trim_end_matches("px").parse::<f64>().unwrap_or(0.0);
+    let closer = spacing(word) - spacing(title) / size;
+    // Letters that move on their own come closer together without the line being set again.
+    let line = word.words();
+    word.say("");
+    for letter in line.chars() {
+        let part = make("span", "");
+        part.say(&letter.to_string());
+        word.add(&part);
+    }
+    // Read after that, so that the browser knows where the letters stand before they move.
+    let place = word.get_bounding_client_rect();
     word.css("transform-origin", &format!("{}px {}px", from.left() - place.left(), from.top() - place.top()));
     word.class("landing", true);
-    word.css("letter-spacing", &format!("{spacing}px"));
     word.css("transform", &format!("translate({}px,{}px) scale({size})", to.left() - from.left(), to.top() - from.top()));
+    for (nth, part) in word.all("span").iter().enumerate() {
+        part.css("transform", &format!("translateX({}px)", -closer * nth as f64));
+    }
     title.css("visibility", "hidden");
 }
 
@@ -119,9 +141,10 @@ fn hold(menu: &Element) {
 
 fn forget(menu: &Element) {
     for word in menu.all(".chosen") {
-        for property in ["left", "top", "transform", "transform-origin", "letter-spacing"] {
+        for property in ["left", "top", "transform", "transform-origin"] {
             word.css(property, "");
         }
+        word.set_text_content(Some(&word.words()));
         word.class("landing", false);
         word.class("chosen", false);
     }
