@@ -7,7 +7,7 @@ use std::process::Command;
 use std::{env, fs};
 use wasm_bindgen_cli_support::Bindgen;
 
-const APPS: [&str; 2] = ["site", "studio"];
+const APPS: [&str; 3] = ["site", "studio", "eggs"];
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");

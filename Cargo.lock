@@ -239,6 +239,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "baihu-eggs"
+version = "2.0.0"
+dependencies = [
+ "baihu-core",
+ "baihu-dom",
+]
+
+[[package]]
 name = "baihu-site"
 version = "2.0.0"
 dependencies = [

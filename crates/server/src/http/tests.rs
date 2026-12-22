@@ -60,7 +60,8 @@ async fn titles_have_their_font() {
     assert!(checked > 30, "{checked}");
 }
 
-const PAGES: &[&str] = &["/", "/blog", "/projects", "/friends", "/about", "/guestbook", "/search", "/colophon", "/login"];
+const PAGES: &[&str] =
+    &["/", "/blog", "/projects", "/friends", "/about", "/guestbook", "/search", "/colophon", "/login", "/certificate", "/panel"];
 const ADMIN_PAGES: &[&str] = &[
     "/admin",
     "/admin/posts",
@@ -247,9 +248,10 @@ async fn problems_are_explained() {
     let missing = site.get("/blgo").await;
     assert_eq!(missing.status, 404);
     assert!(missing.text().contains("href=\"/blog\"") && missing.text().contains("noindex"));
+    assert!(missing.text().contains("data-unlock=\"lost\""));
     let trap = site.get("/wp-login.php").await;
     assert_eq!(trap.status, 404);
-    assert!(trap.text().contains("data-unlock=\"honeypot\""));
+    assert!(trap.text().contains("data-unlock=\"scanner\""));
     let script = site.send(Request::get("/nothing").body(Body::empty()).unwrap()).await;
     assert!(script.json()["error"].is_string());
     let slash = site.get("/blog/?tag=a").await;

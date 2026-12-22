@@ -297,6 +297,10 @@ body:has(.player) .bottom{padding-bottom:110px}
   .friend{grid-template-columns:76px 1fr;gap:18px}
 }
 
+/* The first of April. */
+.april,.april :is(h1,h2,h3,button,input){font-family:"Comic Sans MS","Comic Sans","Chalkboard SE","Comic Neue",cursive}
+.april :is(h1,h2){width:fit-content;transform:rotate(180deg)}
+
 /* Moving to another page: the sky stays, the moon travels to its place on the next page. */
 @view-transition{navigation:auto}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}

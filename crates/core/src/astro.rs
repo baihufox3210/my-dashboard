@@ -56,6 +56,18 @@ pub fn illumination(phase: f64) -> f64 {
     (1.0 - (phase * TAU).cos()) / 2.0
 }
 
+/// The moon is drawn at this many moments of its cycle, about three hours apart.
+pub const MOON_STEPS: u32 = 240;
+
+pub fn moon_step(phase: f64) -> u32 {
+    (phase * f64::from(MOON_STEPS)).round() as u32 % MOON_STEPS
+}
+
+/// Address of the picture of the moon in a phase.
+pub fn moon_picture(phase: f64) -> String {
+    format!("/moon/{}.webp", moon_step(phase))
+}
+
 /// Outline of the lit part of a moon with radius `r` centred on the origin, as an SVG path.
 pub fn lit_path(phase: f64, r: f64) -> String {
     let phase = phase.rem_euclid(1.0);
@@ -93,6 +105,12 @@ mod tests {
         assert!(illumination(0.0) < 1e-9);
         assert!((illumination(0.25) - 0.5).abs() < 1e-9);
         assert!((illumination(0.5) - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn pictures_go_round() {
+        assert_eq!(moon_picture(0.5), "/moon/120.webp");
+        assert_eq!(moon_picture(0.9999), "/moon/0.webp");
     }
 
     #[test]

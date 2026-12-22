@@ -94,6 +94,14 @@ pub async fn colophon(State(app): State<Arc<App>>, visitor: Visitor) -> Result<H
     Ok(public::colophon(&view(app, visitor).await?))
 }
 
+pub async fn certificate(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Html> {
+    Ok(public::certificate(&view(app, visitor).await?))
+}
+
+pub async fn panel(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Html> {
+    Ok(public::panel(&view(app, visitor).await?))
+}
+
 #[derive(Deserialize)]
 pub struct SearchQuery {
     #[serde(default)]

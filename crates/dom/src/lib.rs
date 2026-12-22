@@ -18,11 +18,10 @@ use js_sys::{Function, Reflect};
 use std::any::Any;
 use std::cell::RefCell;
 use wasm_bindgen::closure::Closure;
-use wasm_bindgen::convert::FromWasmAbi;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
     AddEventListenerOptions, Document, Element, Event, EventTarget, HtmlElement, HtmlInputElement, HtmlSelectElement, HtmlTextAreaElement,
-    Node, NodeList, Storage, Window,
+    KeyboardEvent, Node, NodeList, Storage, Window,
 };
 
 thread_local! {
@@ -235,17 +234,20 @@ pub struct How {
     pub active: bool,
 }
 
-pub fn on<E: JsCast + FromWasmAbi + 'static>(target: &EventTarget, kind: &'static str, work: impl FnMut(E) + 'static) -> Listener {
+pub fn on<E: JsCast + 'static>(target: &EventTarget, kind: &'static str, work: impl FnMut(E) + 'static) -> Listener {
     listen(target, kind, How::default(), work)
 }
 
-pub fn listen<E: JsCast + FromWasmAbi + 'static>(
-    target: &EventTarget,
-    kind: &'static str,
-    how: How,
-    work: impl FnMut(E) + 'static,
-) -> Listener {
-    let closure = Closure::<dyn FnMut(E)>::new(work);
+pub fn listen<E: JsCast + 'static>(target: &EventTarget, kind: &'static str, how: How, work: impl FnMut(E) + 'static) -> Listener {
+    let mut work = work;
+    // Browsers that fill in a form send "key" events which are not about a key and lack the
+    // properties of one.
+    let keys = kind.starts_with("key");
+    let closure = Closure::<dyn FnMut(JsValue)>::new(move |event: JsValue| {
+        if !keys || event.is_instance_of::<KeyboardEvent>() {
+            work(event.unchecked_into());
+        }
+    });
     let function: Function = closure.as_ref().unchecked_ref::<Function>().clone();
     let options = AddEventListenerOptions::new();
     options.set_capture(how.capture);

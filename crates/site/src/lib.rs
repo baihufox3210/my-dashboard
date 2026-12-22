@@ -10,7 +10,7 @@ mod sky;
 
 use baihu_dom::wasm_bindgen::{self, prelude::wasm_bindgen};
 use baihu_dom::web_sys::MouseEvent;
-use baihu_dom::{Ext, after, announce, body, document, explain_panics, find_all, make, on, within};
+use baihu_dom::{Ext, after, announce, body, document, explain_panics, find, find_all, make, on, within};
 
 #[wasm_bindgen(start)]
 fn start() {
@@ -34,10 +34,14 @@ pub fn opened() {
     forms::opened();
     player::opened();
     here::opened();
+    announce("opened");
+    if find("[data-unlock], [data-panel], [data-certificate]").is_some() {
+        fetch_eggs();
+    }
 }
 
 /// The easter eggs are only for people who stay, so they are fetched when the page is quiet, or
-/// when someone wants the terminal, which is one of them.
+/// as soon as someone wants the terminal, which is one of them.
 fn later() {
     after(1_800, fetch_eggs).forever();
     on(&document(), "click", |event: MouseEvent| {

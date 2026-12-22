@@ -4,8 +4,8 @@
 
 use baihu_core::text::clock;
 use baihu_dom::wasm_bindgen::{JsCast, JsValue};
-use baihu_dom::web_sys::{Element, Event, HtmlAudioElement, HtmlElement, MouseEvent};
-use baihu_dom::{Ext, announce, body, document, find, from_html, member, on, parse, spawn, within};
+use baihu_dom::web_sys::{CustomEvent, DomParser, Element, Event, HtmlAudioElement, HtmlElement, MouseEvent, SupportedType};
+use baihu_dom::{Ext, announce, body, document, find, from_html, get, member, on, parse, spawn, within};
 use std::cell::RefCell;
 
 struct Track {
@@ -42,17 +42,26 @@ const STRIP: &str = r#"<section class="player" aria-label="音樂">
 pub fn start() {
     on(&document(), "click", |event: MouseEvent| {
         if within(&event, "[data-play]").is_some() {
-            if playing().is_some() { toggle() } else { begin() }
+            control("toggle");
         } else if let Some(button) = within(&event, ".player [data-do]") {
-            match button.attr("data-do").as_deref() {
-                Some("toggle") => toggle(),
-                Some("previous") => skip(-1),
-                Some("next") => skip(1),
-                _ => close(),
-            }
+            control(&button.attr("data-do").unwrap_or_default());
         }
     })
     .forever();
+    // The terminal can do this too.
+    on(&document(), "baihu-music", |event: CustomEvent| control(&event.detail().as_string().unwrap_or_default())).forever();
+}
+
+fn control(what: &str) {
+    match (what, playing()) {
+        ("close", _) => close(),
+        ("pause", None) => {}
+        (_, None) => spawn(begin()),
+        ("previous", _) => skip(-1),
+        ("next", _) => skip(1),
+        ("play", Some(true)) | ("pause", Some(false)) => {}
+        _ => toggle(),
+    }
 }
 
 /// The button on the front page shows what the strip does.
@@ -68,9 +77,16 @@ fn playing() -> Option<bool> {
     with(|player| !player.audio.paused())
 }
 
-fn tracks() -> Vec<Track> {
-    let list = find("[data-tracks]").and_then(|holder| holder.attr("data-tracks")).unwrap_or_default();
-    let list: JsValue = parse(&list);
+/// The list is part of the front page, so on other pages that is fetched first.
+async fn tracks() -> Vec<Track> {
+    let mut holder = find("[data-tracks]");
+    if holder.is_none()
+        && let Ok(home) = get("/").await
+        && let Ok(home) = DomParser::new().and_then(|parser| parser.parse_from_string(&home.text, SupportedType::TextHtml))
+    {
+        holder = home.query_selector("[data-tracks]").ok().flatten();
+    }
+    let list: JsValue = parse(&holder.and_then(|holder| holder.attr("data-tracks")).unwrap_or_default());
     (0..)
         .map(|index: usize| member(&list, &index.to_string()))
         .take_while(JsValue::is_object)
@@ -81,9 +97,9 @@ fn tracks() -> Vec<Track> {
         .collect()
 }
 
-fn begin() {
-    let tracks = tracks();
-    if tracks.is_empty() {
+async fn begin() {
+    let tracks = tracks().await;
+    if tracks.is_empty() || playing().is_some() {
         return;
     }
     let (Ok(audio), Some(strip)) = (HtmlAudioElement::new(), from_html(STRIP)) else { return };

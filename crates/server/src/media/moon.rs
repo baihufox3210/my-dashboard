@@ -10,8 +10,8 @@ use image::{DynamicImage, GrayImage, Luma, RgbImage};
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::OnceLock;
 
-/// The phase is rounded to this many steps a month, about three hours each.
-pub const STEPS: u32 = 240;
+pub use baihu_core::astro::{MOON_STEPS as STEPS, moon_step as step};
+
 pub const SIZE: u32 = 960;
 
 static MAP: &[u8] = include_bytes!("../../assets/moon/near-side.webp");
@@ -20,10 +20,6 @@ fn map() -> &'static GrayImage {
     static DECODED: OnceLock<GrayImage> = OnceLock::new();
     DECODED
         .get_or_init(|| image::load_from_memory(MAP).map(|map| map.to_luma8()).unwrap_or_else(|_| GrayImage::from_pixel(2, 2, Luma([200]))))
-}
-
-pub fn step(phase: f64) -> u32 {
-    (phase * f64::from(STEPS)).round() as u32 % STEPS
 }
 
 /// Brightness of the surface at a longitude and latitude, from 0 to 1.
@@ -118,6 +114,5 @@ mod tests {
     fn corners_are_black() {
         let moon = draw(STEPS / 2, 64);
         assert_eq!(moon.get_pixel(0, 0).0[0], 0);
-        assert_eq!(step(0.9999), 0);
     }
 }

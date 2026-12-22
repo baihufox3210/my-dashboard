@@ -8,6 +8,7 @@ use crate::error::Result;
 use crate::media::font::Subset;
 use crate::media::pictures::Variant;
 use crate::media::{font, pictures};
+use baihu_core::achievements::BIG_WORDS;
 use baihu_core::crop::{COVER_RATIO, Crop};
 use baihu_core::markdown::{self, Heading, Options, Picture};
 use baihu_core::sky::Sky;
@@ -127,7 +128,8 @@ impl Library {
             };
             if entry.post.kind == Kind::Article { articles.push(entry) } else { projects.push(entry) }
         }
-        let mut titles: Vec<&str> = vec![FIXED_TITLES, &site.site_name, &site.name, &site.introduction, &site.quote, &site.update_title];
+        let mut titles: Vec<&str> =
+            vec![FIXED_TITLES, BIG_WORDS, &site.site_name, &site.name, &site.introduction, &site.quote, &site.update_title];
         for entry in articles.iter().chain(&projects) {
             titles.push(&entry.post.fields.title);
             titles.extend(entry.headings.iter().map(|heading| heading.text.as_str()));

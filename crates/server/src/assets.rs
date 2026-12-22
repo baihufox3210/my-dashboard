@@ -11,10 +11,14 @@ pub static STYLES: &str = include_str!("../assets/styles/site.css");
 
 /// What only the admin pages need: the hash for the address, and the compressed style sheet.
 pub static DESK: LazyLock<(String, Vec<u8>)> = LazyLock::new(|| {
-    let font = crate::media::font::hash(crate::media::font::PACKED);
-    let face = format!("@font-face{{font-family:TitleAll;src:url(/font/all-{font}.ttf) format(\"truetype\");font-display:swap}}\n");
-    let css = face + include_str!("../assets/styles/desk.css");
+    let css = format!("{}\n{}", *WHOLE_FONT, include_str!("../assets/styles/desk.css"));
     (crate::media::font::hash(css.as_bytes()), pack(css.as_bytes(), 9))
+});
+
+/// The title font with all of its characters, for titles and names typed into the page.
+pub static WHOLE_FONT: LazyLock<String> = LazyLock::new(|| {
+    let font = crate::media::font::hash(crate::media::font::PACKED);
+    format!("@font-face{{font-family:TitleAll;src:url(/font/all-{font}.ttf) format(\"truetype\");font-display:swap}}")
 });
 
 pub static ICON: &[u8] = include_bytes!("../assets/static/icon.png");

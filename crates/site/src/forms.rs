@@ -75,7 +75,7 @@ async fn react(form: HtmlFormElement, kind: String) {
         if *id == kind && mine {
             button.class("just-now", true);
             after(500, move || button.class("just-now", false)).forever();
-            announce(&format!("reaction-{id}"));
+            announce("reaction");
         }
     }
 }

@@ -32,7 +32,7 @@ pub fn injection(view: &View, username: &str, password: &str, flag: Option<&str>
         &head,
         html! {
             header.row.intro { div.rail {} div { h1 { "Bobby Tables 來了" } p.lead { "這裡的登入不會把你打的字接進 SQL，所以什麼事都沒發生。不過很高興你有試。" } } }
-            section.row data-unlock="sql-injection" {
+            section.row data-unlock="bobby-tables" {
                 div.rail {}
                 div.prose {
                     p { "如果這個網站是這樣寫的，你就進來了：" }

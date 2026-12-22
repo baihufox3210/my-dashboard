@@ -60,7 +60,6 @@ fn uncover(spoiler: &Element) {
     for name in ["role", "tabindex", "aria-label"] {
         spoiler.unset(name);
     }
-    announce("spoiler");
 }
 
 fn follow() {
@@ -98,7 +97,6 @@ fn share(button: Element) {
                 button.say("已複製連結");
                 after(2_000, move || button.say(&before)).forever();
             }
-            announce("share");
         } else {
             say(&address);
         }

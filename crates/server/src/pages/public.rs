@@ -1,13 +1,14 @@
 //! The pages everyone can see.
 
 use super::layout::{Head, Preview, Raw, Section, View, framed, moon_glyph, page};
+use crate::assets::WHOLE_FONT;
 use crate::db::content::Friend;
 use crate::db::guestbook;
 use crate::db::posts::Kind;
 use crate::db::visits::Reactions;
 use crate::http::visitor::describe_agent;
 use crate::library::{Entry, Hit};
-use baihu_core::astro::{illumination, moon_phase};
+use baihu_core::astro::{illumination, moon_phase, moon_picture};
 use baihu_core::limits::{GUEST_MESSAGE, GUEST_NAME, MOODS, REACTIONS, mood_emoji};
 use baihu_core::sky::tonight;
 use baihu_core::text::{shorten, squeeze, thousands};
@@ -58,7 +59,7 @@ pub fn home(view: &View, messages: &[guestbook::Entry], messages_total: i64) -> 
         html! {
             section.hero.row {
                 div.rail {
-                    img.moon src=(format!("/moon/{}.webp", crate::media::moon::step(phase))) width="960" height="960" alt=(format!("現在的月亮，亮了 {:.0}%", illumination(phase) * 100.0)) fetchpriority="high";
+                    img.moon src=(moon_picture(phase)) width="960" height="960" alt=(format!("現在的月亮，亮了 {:.0}%", illumination(phase) * 100.0)) fetchpriority="high";
                 }
                 div {
                     @if title.is_empty() { h1 { (site.name) } } @else { h1 { (title) } }
@@ -567,7 +568,7 @@ pub fn problem(view: &View, status: u16, message: &str, suggestion: Option<(&str
         view,
         &head,
         html! {
-            header.row.intro {
+            header.row.intro data-unlock=[(status == 404).then_some("lost")] {
                 div.rail {}
                 div {
                     h1 { (title) }
@@ -582,21 +583,75 @@ pub fn problem(view: &View, status: u16, message: &str, suggestion: Option<(&str
     )
 }
 
+/// What someone who asks for the settings file gets to read.
+const SETTINGS: &str = "\
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=你以為這裡真的有密碼嗎
+SECRET_KEY=never-gonna-give-you-up
+FLAG=flag{再努力一點，真的那個不在這裡}";
+
 /// For scanners that ask for WordPress and the like, and for the curious.
 pub fn trap(view: &View, path: &str) -> Html {
     let head = Head::hidden(view, "你在找什麼呢", Section::Other);
+    let settings = path.contains(".env");
     page(
         view,
         &head,
         html! {
-            header.row.intro data-unlock="honeypot" {
+            header.row.intro data-unlock="scanner" {
                 div.rail {}
                 div {
                     h1 { "你在找什麼呢？" }
                     p.lead { "這裡沒有 WordPress，沒有 phpMyAdmin，也沒有忘記刪掉的設定檔。整個網站是一個 Rust 程式。" }
                     p { "你剛剛敲的是 " code { (path) } "。這扇門後面只有一隻狐狸。" }
-                    p.links { a href="/" { "回首頁" } a href="/login" { "或是試試登入頁" } }
+                    @if settings { pre { code { (SETTINGS) } } }
+                    p.links {
+                        a href="/" { "回首頁" }
+                        a href="/login" { "或是試試登入頁" }
+                        @if settings { a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener noreferrer" data-rickroll { "🎁 免費領取真正的 flag" } }
+                    }
                 }
+            }
+        },
+    )
+}
+
+/// The certificate for having found everything. Only the visitor's own browser knows what they
+/// found, so that fills in the rest.
+pub fn certificate(view: &View) -> Html {
+    let head = Head::hidden(view, "通關證書", Section::Other);
+    page(
+        view,
+        &head,
+        html! {
+            header.row.intro { div.rail {} div { h1 { "通關證書" } p.lead { "找齊這個網站的彩蛋，就能領一張寫著你名字的證書。" } } }
+            style { (Raw(&WHOLE_FONT)) }
+            section.row {
+                div.rail.way {}
+                div data-certificate { p { "正在看你找到了哪些…" } noscript { p { "你找到的彩蛋只記在你的瀏覽器裡，所以這一頁要開啟 JavaScript 才能看。" } } }
+            }
+            section.row {
+                h2.label { "全部的彩蛋" }
+                ul.finds data-finds {}
+            }
+        },
+    )
+}
+
+/// What `admin` with the oldest password in the world signs in to: a satirical copy of the
+/// office of a phishing gang, drawn in the browser. Nothing on it is real.
+pub fn panel(view: &View) -> Html {
+    let head = Head::hidden(view, "实时动态 记录管理", Section::Bare);
+    page(
+        view,
+        &head,
+        html! {
+            div.panel data-panel {
+                h1 { "詐騙集團的後台長這樣" }
+                p { "這是一個諷刺詐騙的彩蛋，所有資料都是假的。要開啟 JavaScript 才看得到。" }
+                p { "真正的重點：簡訊驗證碼不給任何人，有疑問就撥 165。" }
+                p { a href="/" { "回首頁" } }
             }
         },
     )

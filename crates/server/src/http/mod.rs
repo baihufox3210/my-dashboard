@@ -58,6 +58,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/guestbook", get(site::guestbook).post(site::send_message))
         .route("/search", get(site::search))
         .route("/colophon", get(site::colophon))
+        .route("/certificate", get(site::certificate))
+        .route("/panel", get(site::panel))
         .route("/sky", post(site::choose_sky))
         .route("/react/{id}", post(site::react))
         .route("/api/here", post(site::sign_of_life))

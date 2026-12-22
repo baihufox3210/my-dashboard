@@ -33,6 +33,8 @@ pub enum Section {
     Guestbook,
     Search,
     Admin,
+    /// Without the header and the footer of the site.
+    Bare,
     Other,
 }
 
@@ -122,6 +124,8 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
     let site = &view.library.site;
     let sky = view.sky();
     let choice = view.visitor.sky.map_or("auto", Sky::key);
+    let (admin, bare) = (head.section == Section::Admin, head.section == Section::Bare);
+    let fools = april_fools(view.now) && !admin;
     html! {
         (DOCTYPE)
         (Raw(SOURCE_NOTE))
@@ -146,33 +150,44 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
                 }
                 link rel="preload" as="font" type="font/ttf" href=(format!("/font/{}.ttf", view.library.font.hash)) crossorigin;
                 link rel="stylesheet" href=(format!("/style/{}.css", view.library.styles.0));
-                @if head.section == Section::Admin { link rel="stylesheet" href=(format!("/style/desk-{}.css", assets::DESK.0)); }
+                @if admin { link rel="stylesheet" href=(format!("/style/desk-{}.css", assets::DESK.0)); }
                 link rel="icon" type="image/png" href="/favicon.png";
                 link rel="apple-touch-icon" href="/icon.png";
                 link rel="alternate" type="application/rss+xml" title=(site.site_name) href="/feed.xml";
                 @for name in ["site", "studio"] {
-                    @if let Some(app) = assets::app(name).filter(|_| name == "site" || head.section == Section::Admin) {
+                    @if let Some(app) = assets::app(name).filter(|_| name == "site" || admin) {
                         link rel="preload" as="fetch" type="application/wasm" href=(app.wasm()) crossorigin;
                         script type="module" src=(app.script()) {}
                     }
                 }
             }
-            body data-plain[head.section == Section::Admin] data-eggs=[assets::app("eggs").map(assets::App::script)] {
-                a.skip href="#main" { "跳到內容" }
+            body.april[fools] data-plain[admin || bare] data-eggs=[assets::app("eggs").filter(|_| !admin).map(assets::App::script)] {
+                @if !bare { a.skip href="#main" { "跳到內容" } (header(view, head.section)) }
+                main #main tabindex="-1" { (main) }
+                @if !bare { (footer(view, fools, admin)) }
+            }
+        }
+    }
+}
+
+fn april_fools(now: i64) -> bool {
+    let today = taipei(now);
+    (today.month, today.day) == (4, 1)
+}
+
+fn header(view: &View, current: Section) -> Html {
+    let site = &view.library.site;
+    html! {
                 header.top.row {
                     a.mark href="/" aria-label=(format!("{}，回首頁", site.name)) { (moon_glyph(view.now)) span { (site.name) } }
                     nav aria-label="主選單" {
                         @for (section, path, label) in NAVIGATION {
-                            a href=(path) aria-current=[(section == head.section).then_some("page")] { (label) }
+                            a href=(path) aria-current=[(section == current).then_some("page")] { (label) }
                         }
-                        a.find href="/search" aria-current=[(head.section == Section::Search).then_some("page")] { "搜尋" }
-                        @if view.admin { a href="/admin" aria-current=[(head.section == Section::Admin).then_some("page")] { "管理" } }
+                        a.find href="/search" aria-current=[(current == Section::Search).then_some("page")] { "搜尋" }
+                        @if view.admin { a href="/admin" aria-current=[(current == Section::Admin).then_some("page")] { "管理" } }
                     }
                 }
-                main #main tabindex="-1" { (main) }
-                (footer(view))
-            }
-        }
     }
 }
 
@@ -194,7 +209,7 @@ fn preview(view: &View, head: &Head, path: &str) -> Html {
     }
 }
 
-fn footer(view: &View) -> Html {
+fn footer(view: &View, fools: bool, admin: bool) -> Html {
     let site = &view.library.site;
     let (today, total) = view.app.views.get(view.now);
     let days = (view.now - view.app.config.started).max(0) / DAY + 1;
@@ -203,6 +218,7 @@ fn footer(view: &View) -> Html {
         footer.bottom.row {
             div.rail {
                 p { "© " (taipei(view.now).year) " " (site.site_name) }
+                @if fools { p { "今天寫的都是真的 🤥" } }
             }
             div {
                 p.numbers {
@@ -215,7 +231,7 @@ fn footer(view: &View) -> Html {
                     @for social in &site.socials { a href=(social.url) rel="me noopener" target="_blank" { (social.name) } }
                     a href="/feed.xml" data-plain { "RSS" }
                     a href="/colophon" { "關於這個網站" }
-                    button.terminal type="button" hidden aria-label="開啟終端機" title="終端機（按 ` 也可以）" { ">_" }
+                    @if !admin { button.terminal type="button" hidden aria-label="開啟終端機" title="終端機（按 ` 也可以）" { ">_" } }
                 }
             }
         }
@@ -251,6 +267,24 @@ pub fn framed(picture: &Framed, class: &str, sizes: &str, alt: &str, lazy: bool)
         span class=(class) {
             img src=(picture.src) srcset=[srcset] sizes=[srcset.map(|_| sizes)] style=[(!picture.style.is_empty()).then_some(&picture.style)]
                 alt=(alt) loading=[lazy.then_some("lazy")] fetchpriority=[(!lazy).then_some("high")] decoding="async";
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use baihu_core::time::parse_iso;
+
+    #[test]
+    fn the_first_of_april_is_a_day_in_taiwan() {
+        for (moment, expected) in [
+            ("2027-03-31T15:59:59.000Z", false),
+            ("2027-03-31T16:00:00.000Z", true),
+            ("2027-04-01T15:59:59.000Z", true),
+            ("2027-04-01T16:00:00.000Z", false),
+        ] {
+            assert_eq!(april_fools(parse_iso(moment).unwrap()), expected, "{moment}");
         }
     }
 }
