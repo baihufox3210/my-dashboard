@@ -9,7 +9,7 @@ use baihu_dom::web_sys::{
     Document, DomParser, Element, Event, HtmlAnchorElement, HtmlFormElement, KeyboardEvent, MouseEvent, PointerEvent, PopStateEvent,
     ScrollRestoration, SubmitEvent, SupportedType, Url, UrlSearchParams,
 };
-use baihu_dom::{Ext, Reply, Timer, after, calm, document, find, get, make, member, now, on, root, spawn, window, within};
+use baihu_dom::{Ext, Reply, Timer, after, calm, document, find, get, make, media, member, now, on, root, spawn, window, within};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
@@ -124,6 +124,9 @@ pub fn start() {
         SCROLLED.with_borrow_mut(|scrolled| scrolled.insert(ENTRY.get(), Place::now()));
         if SHOWN.with_borrow(|shown| *shown == address()) {
             // Only the part after `#` changed.
+            if let Some(menu) = find("#menu:popover-open") {
+                let _ = menu.html().hide_popover();
+            }
             ENTRY.set(entry);
             restore(entry);
         } else {
@@ -257,6 +260,7 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
     let leaving = SHOWN.with_borrow(|shown| path_of(shown));
     let path = path_of(&landed);
     let behind_menu = menu::covers();
+    let phone = media("(max-width: 759px)");
     if how != Move::Refresh {
         name_cover(&path);
     }
@@ -302,13 +306,19 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
     if behind_menu {
         swap();
         menu::arrive();
-    } else if how == Move::Refresh || calm() {
+    } else if how == Move::Refresh || phone || calm() {
         swap()
     } else {
         transition(swap).await
     }
     if how == Move::Refresh {
         return;
+    }
+    if phone
+        && !calm()
+        && let Some(frame) = find("#frame")
+    {
+        frame.class("page-arriving", true);
     }
     if let Some(main) = find("#main") {
         // People who listen to the page start reading at the new content.

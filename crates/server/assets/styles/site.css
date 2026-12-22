@@ -539,6 +539,8 @@ pre .c{color:var(--soft);font-style:italic}
   .away #menu.held::after,.away #menu.held a.chosen{opacity:1}
   #menu a:focus-visible::after{inset:3px -9px -7px}
   main,.bottom{transition:opacity .42s .2s}
+  #frame.page-arriving>:is(main,.bottom){animation:page-arrival .38s ease-out}
+  @keyframes page-arrival{from{opacity:0}}
   html:is(:has(#menu:popover-open),.away) :is(main,.bottom,.player,.own img){opacity:0}
   html:is(:has(#menu:popover-open),.away) :is(main,.bottom){transition:opacity .28s ease-out}
   html:has(#menu:popover-open){overflow:hidden;scrollbar-gutter:stable}
@@ -637,6 +639,9 @@ pre .c{color:var(--soft);font-style:italic}
 /* Moving to another page: the planes stay, the moon travels to its place on the next page. */
 @view-transition{navigation:auto}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
+@media (max-width:759px){
+  ::view-transition-old(root),::view-transition-new(root){animation-duration:.38s}
+}
 .reading>.cover{view-transition-name:cover}
 ::view-transition-group(moon),::view-transition-group(cover){animation-duration:.5s;animation-timing-function:cubic-bezier(.3,.1,.2,1)}
 html:not([data-wall])::view-transition-group(moon){mix-blend-mode:screen}

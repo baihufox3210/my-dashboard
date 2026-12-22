@@ -27,6 +27,9 @@ pub fn start() {
         if member(&event, "newState").as_string().as_deref() == Some("open") {
             ENDING.set(None);
             root().class("away", false);
+            if let Some(frame) = find("#frame.page-arriving") {
+                frame.class("page-arriving", false);
+            }
             forget(&menu);
             hold(&menu);
             // The browser has to know where the moon comes from before it lets it rise.
