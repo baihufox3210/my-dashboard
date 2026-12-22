@@ -383,10 +383,11 @@ pre .c{color:var(--soft);font-style:italic}
   body{font-size:16.5px}
   .top{padding-right:0}
   .menu{display:block;padding:0 calc(var(--edge) - .1em) 0 var(--edge);letter-spacing:.1em}
-  .menu:focus-visible::after{inset-inline:calc(var(--edge) - 9px)}
+  .top .menu:focus-visible::after{inset-inline:calc(var(--edge) - 9px)}
   .top nav{position:fixed;inset:var(--bar) 0 0;display:none;align-content:center;justify-items:start;gap:0;padding:0 var(--edge);background:var(--pale);color:var(--ink);font:400 33px/1.4 var(--title);overflow-y:auto}
   .top nav:popover-open{display:grid}
-  .top nav a{color:var(--ink);padding:9px 0;margin-bottom:0}
+  .top nav a{color:var(--ink);padding:8px 0 0;margin-bottom:10px}
+  #menu a:focus-visible::after{inset:3px -9px -7px}
   html:has(#menu:popover-open){overflow:hidden;scrollbar-gutter:stable}
   :has(+#menu:popover-open) span{display:none}
   :has(+#menu:popover-open) span+span{display:inline}
