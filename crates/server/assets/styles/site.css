@@ -587,8 +587,12 @@ pre .c{color:var(--soft);font-style:italic}
   #menu a:focus-visible::after{inset:3px -9px -7px}
   main,.bottom{transition:opacity .62s var(--late),rotate .6s}
   .player{--fade:.62s var(--late)}
-  #frame.page-arriving>:is(main,.bottom){animation:page-arrival .38s ease-out}
+  /* A plane that both pages have stays, and only what is on it comes in. If the next page has
+     none, the old one goes behind what comes in. */
+  #frame.page-arriving:not(.on-plane)>:is(main,.bottom),#frame.page-arriving.on-plane :is(main,.shelf)>:is(.side,.stage,.more)>*{animation:page-arrival .38s ease-out}
+  .off-plane .wall::before{content:"";position:absolute;inset:0;z-index:1;background:var(--sky-veil);opacity:0;animation:page-departure .38s ease-out}
   @keyframes page-arrival{from{opacity:0}}
+  @keyframes page-departure{from{opacity:1}}
   html:is(:has(#menu:popover-open),.away) :is(main,.bottom,.player,.finds-place,.own img){opacity:0}
   html:is(:has(#menu:popover-open),.away) :is(main,.bottom){transition:opacity .28s ease-out}
   html:is(:has(#menu:popover-open),.away) .player{--fade:.28s ease-out}

@@ -1,15 +1,15 @@
 //! Opens links in place: fetches the next page and swaps the parts that differ.
 
 use crate::menu;
-use baihu_dom::js_sys::{Function, Object, Promise, Reflect};
-use baihu_dom::wasm_bindgen::closure::Closure;
+use crate::motion::transition;
+use baihu_dom::js_sys::{Object, Promise, Reflect};
 use baihu_dom::wasm_bindgen::{JsCast, JsValue};
 use baihu_dom::wasm_bindgen_futures::{JsFuture, future_to_promise};
 use baihu_dom::web_sys::{
     Document, DomParser, Element, Event, HtmlAnchorElement, HtmlFormElement, KeyboardEvent, MouseEvent, PointerEvent, PopStateEvent,
     ScrollRestoration, SubmitEvent, SupportedType, Url, UrlSearchParams,
 };
-use baihu_dom::{Ext, Reply, Timer, after, calm, document, find, get, make, media, member, now, on, root, spawn, window, within};
+use baihu_dom::{Ext, Reply, Timer, after, calm, document, find, find_all, get, make, media, member, now, on, root, spawn, window, within};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
@@ -304,6 +304,7 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
             }
         }
     };
+    let from_plane = phone && !behind_menu && on_plane();
     if behind_menu {
         swap();
         menu::arrive();
@@ -319,7 +320,10 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
         && !calm()
         && let Some(frame) = find("#frame")
     {
+        let to_plane = on_plane();
         frame.class("page-arriving", true);
+        frame.class("on-plane", from_plane && to_plane);
+        root().class("off-plane", from_plane && !to_plane);
     }
     if let Some(main) = find("#main") {
         // People who listen to the page start reading at the new content.
@@ -359,23 +363,11 @@ async fn follow_style(page: &Document) {
     old.remove();
 }
 
-/// Runs `change` while the browser moves the old page into the new one, and returns once the new
-/// one is there. The promise is for the end of the movement, if there is one.
-pub async fn transition(change: impl FnOnce() + 'static) -> Option<Promise> {
-    let document = document();
-    let start = Reflect::get(&document, &"startViewTransition".into()).ok().and_then(|start| start.dyn_into::<Function>().ok());
-    let Some(start) = start.filter(|_| !calm()) else {
-        change();
-        return None;
-    };
-    let running = start.call1(&document, &Closure::once_into_js(change)).ok()?;
-    let [ready, done, finished] = ["ready", "updateCallbackDone", "finished"].map(|part| member(&running, part).dyn_into::<Promise>().ok());
-    // They fail when another change starts before this one is over, which is fine.
-    for part in [ready, finished.clone()].into_iter().flatten() {
-        spawn(async move { drop(JsFuture::from(part).await) });
-    }
-    let _ = JsFuture::from(done?).await;
-    finished
+/// Whether the middle of the screen is on a plane, and not on the sky itself.
+fn on_plane() -> bool {
+    let middle = f64::from(root().client_height()) / 2.0;
+    let planes = find_all("#main .side, #main .stage, #main .more");
+    planes.iter().map(Element::get_bounding_client_rect).any(|place| place.top() < middle && middle < place.bottom())
 }
 
 /// The cover in a list and the cover above the article are the same picture, so one becomes

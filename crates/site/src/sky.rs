@@ -1,6 +1,6 @@
 //! Keeps the sky and the sentence about it up to date.
 
-use crate::nav::transition;
+use crate::motion::transition;
 use baihu_core::sky::{Sky, moon_day, tonight};
 use baihu_dom::js_sys::Reflect;
 use baihu_dom::wasm_bindgen::JsCast;
