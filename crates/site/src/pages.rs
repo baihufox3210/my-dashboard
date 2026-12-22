@@ -296,8 +296,11 @@ fn moved() {
     let bar = find(".top").map_or(0.0, |bar| bar.get_bounding_client_rect().height());
     // The controls for the music have their place on the last page.
     root().class("docked", find("#main>#latest").is_some_and(|shelf| shelf.get_bounding_client_rect().top() < bar + 2.0));
+    if moving() {
+        return;
+    }
     let stops = stops();
-    if moving() || stops.is_empty() {
+    if stops.is_empty() {
         return;
     }
     let near = stops.iter().position(|stop| (stop - here).abs() <= 1.0);

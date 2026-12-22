@@ -1,12 +1,20 @@
 //! Keeps the sky and the sentence about it up to date.
 
+use crate::nav::transition;
 use baihu_core::sky::{Sky, moon_day, tonight};
 use baihu_dom::js_sys::Reflect;
 use baihu_dom::wasm_bindgen::JsCast;
+use baihu_dom::wasm_bindgen_futures::JsFuture;
 use baihu_dom::web_sys::{Document, Event, HtmlElement, SubmitEvent};
-use baihu_dom::{Ext, after, body, computed, document, every, find, find_all, make, now, on, root, window, within};
+use baihu_dom::{Ext, body, computed, document, every, find, find_all, make, now, on, root, spawn, window, within};
+use std::cell::Cell;
 
 const YEAR: i64 = 31_536_000;
+
+thread_local! {
+    /// The sky the page has, or is about to have.
+    static SHOWN: Cell<Option<Sky>> = const { Cell::new(None) };
+}
 
 pub fn start() {
     every(20_000, refresh).forever();
@@ -49,17 +57,26 @@ fn refresh() {
 
 fn show(sky: Sky) {
     let page = root();
-    if page.attr("data-sky").as_deref() == Some(sky.key()) {
+    if SHOWN.replace(Some(sky)).or_else(|| Sky::from_key(&page.attr("data-sky")?)) == Some(sky) {
         return;
     }
     page.class("turning", true);
-    page.set("data-sky", sky.key());
-    frame(sky);
-    after(1_000, move || page.class("turning", false)).forever();
+    spawn(async move {
+        let turned = transition(move || {
+            root().set("data-sky", sky.key());
+            frame(sky);
+        });
+        if let Some(over) = turned.await {
+            let _ = JsFuture::from(over).await;
+        }
+        // Unless the next one has begun already.
+        if SHOWN.get() == Some(sky) {
+            page.class("turning", false);
+        }
+    });
 }
 
-/// Gives the bars of the browser the colour of the bar at the top. The page itself is still on
-/// its way from the old colours to the new ones, so something else is asked for them.
+/// Gives the bars of the browser the colour of the bar at the top.
 fn frame(sky: Sky) {
     let probe = make("i", "");
     probe.set("data-sky", sky.key());

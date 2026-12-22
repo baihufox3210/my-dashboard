@@ -307,10 +307,10 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
     if behind_menu {
         swap();
         menu::arrive();
-    } else if how == Move::Refresh || phone || calm() {
+    } else if how == Move::Refresh || phone {
         swap()
     } else {
-        transition(swap).await
+        transition(swap).await;
     }
     if how == Move::Refresh {
         return;
@@ -359,24 +359,23 @@ async fn follow_style(page: &Document) {
     old.remove();
 }
 
-/// Runs `change` while the browser moves the old page into the new one.
-async fn transition(change: impl FnOnce() + 'static) {
+/// Runs `change` while the browser moves the old page into the new one, and returns once the new
+/// one is there. The promise is for the end of the movement, if there is one.
+pub async fn transition(change: impl FnOnce() + 'static) -> Option<Promise> {
     let document = document();
-    let Some(start) = Reflect::get(&document, &"startViewTransition".into()).ok().and_then(|start| start.dyn_into::<Function>().ok())
-    else {
+    let start = Reflect::get(&document, &"startViewTransition".into()).ok().and_then(|start| start.dyn_into::<Function>().ok());
+    let Some(start) = start.filter(|_| !calm()) else {
         change();
-        return;
+        return None;
     };
-    let Ok(running) = start.call1(&document, &Closure::once_into_js(change)) else { return };
-    // Both fail when another change starts before this one is over, which is fine.
-    for part in ["ready", "finished"] {
-        if let Ok(promise) = member(&running, part).dyn_into::<Promise>() {
-            spawn(async move { drop(JsFuture::from(promise).await) });
-        }
+    let running = start.call1(&document, &Closure::once_into_js(change)).ok()?;
+    let [ready, done, finished] = ["ready", "updateCallbackDone", "finished"].map(|part| member(&running, part).dyn_into::<Promise>().ok());
+    // They fail when another change starts before this one is over, which is fine.
+    for part in [ready, finished.clone()].into_iter().flatten() {
+        spawn(async move { drop(JsFuture::from(part).await) });
     }
-    if let Ok(done) = member(&running, "updateCallbackDone").dyn_into::<Promise>() {
-        let _ = JsFuture::from(done).await;
-    }
+    let _ = JsFuture::from(done?).await;
+    finished
 }
 
 /// The cover in a list and the cover above the article are the same picture, so one becomes
