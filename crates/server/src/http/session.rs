@@ -5,9 +5,10 @@ use super::visitor::{SESSION_COOKIE, Visitor, describe_agent, hash_token};
 use crate::app::App;
 use crate::db::{random_token, visits};
 use crate::error::{Error, Result};
-use axum::extract::{FromRequestParts, State};
+use axum::extract::{FromRequestParts, Request, State};
 use axum::http::request::Parts;
-use axum::http::{Method, StatusCode, header};
+use axum::http::{HeaderValue, Method, StatusCode, header};
+use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
 use baihu_core::time::DAY;
 use sha2::{Digest, Sha256};
@@ -15,8 +16,11 @@ use std::sync::Arc;
 
 const LASTS: i64 = 14 * DAY;
 
-/// Proof that the request comes from the owner.
+/// Proof that the request comes from the owner. `guard` puts it there, so a handler that asks for
+/// it cannot be reached any other way.
+#[derive(Clone)]
 pub struct Admin {
+    /// Hash of the session's token.
     pub token: String,
 }
 
@@ -26,21 +30,28 @@ pub async fn signed_in(app: &App, visitor: &Visitor) -> Result<bool> {
     app.db.read(move |c| visits::session_until(c, &token, crate::now())).await.map(|until| until.is_some())
 }
 
-impl FromRequestParts<Arc<App>> for Admin {
-    type Rejection = Response;
+/// Lets only the owner through, before anything of the request is read.
+pub async fn guard(State(app): State<Arc<App>>, visitor: Visitor, mut request: Request, next: Next) -> Result<Response> {
+    if signed_in(&app, &visitor).await?
+        && let Some(token) = visitor.token
+    {
+        request.extensions_mut().insert(Admin { token });
+        let mut response = next.run(request).await;
+        response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
+        return Ok(response);
+    }
+    if request.method() == Method::GET && visitor.wants_page {
+        let next = crate::pages::public::encode(&visitor.address);
+        return Ok(Redirect::to(&format!("/login?next={next}")).into_response());
+    }
+    Err(Error::new(StatusCode::UNAUTHORIZED, "登入過期了，請重新登入。"))
+}
 
-    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Response> {
-        let visitor = Visitor::from_request_parts(parts, app).await.map_err(IntoResponse::into_response)?;
-        if signed_in(app, &visitor).await.map_err(IntoResponse::into_response)?
-            && let Some(token) = visitor.token
-        {
-            return Ok(Self { token });
-        }
-        if parts.method == Method::GET && visitor.wants_page {
-            let next = crate::pages::public::encode(&visitor.address);
-            return Err(Redirect::to(&format!("/login?next={next}")).into_response());
-        }
-        Err(Error::new(StatusCode::UNAUTHORIZED, "登入過期了，請重新登入。").into_response())
+impl<S: Sync> FromRequestParts<S> for Admin {
+    type Rejection = Error;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self> {
+        parts.extensions.get::<Self>().cloned().ok_or_else(|| Error::internal("this address is not guarded"))
     }
 }
 

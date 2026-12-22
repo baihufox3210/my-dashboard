@@ -5,6 +5,7 @@ use baihu_core::limits::REACTIONS;
 use baihu_core::time::{DAY, day_key, day_start, local_day};
 use rusqlite::{Connection, OptionalExtension, Row};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 
 const TOTAL: &str = "lifetime_views";
 
@@ -91,8 +92,12 @@ pub fn today(connection: &Connection, now: i64) -> rusqlite::Result<i64> {
         .query_row([day_key(local_day(now))], |row| row.get(0))
 }
 
-pub fn views_of_post(connection: &Connection, id: &str) -> rusqlite::Result<i64> {
-    connection.prepare_cached("SELECT COALESCE(SUM(views), 0) FROM daily_views WHERE post_id = ?1")?.query_row([id], |row| row.get(0))
+/// Views of every post since counting began.
+pub fn views_of_posts(connection: &Connection) -> rusqlite::Result<HashMap<String, i64>> {
+    connection
+        .prepare("SELECT post_id, SUM(views) FROM daily_views WHERE post_id <> '' GROUP BY 1")?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect()
 }
 
 pub type Counts = Vec<(String, i64)>;
@@ -152,7 +157,7 @@ pub fn report(connection: &Connection, now: i64, days: i64) -> rusqlite::Result<
             "SELECT {column}, COUNT(*) AS n FROM visits WHERE day BETWEEN ?1 AND ?2 AND {column} <> '' GROUP BY 1 ORDER BY n DESC, 1 LIMIT 12"
         ))
     };
-    let by_day: std::collections::HashMap<String, i64> = totals("day", 400)?.into_iter().collect();
+    let by_day: HashMap<String, i64> = totals("day", 400)?.into_iter().collect();
     let daily: Counts = (first..=today).map(day_key).map(|day| (day.clone(), by_day.get(&day).copied().unwrap_or(0))).collect();
     let (visitors, sessions) = connection.query_row(
         "SELECT COUNT(DISTINCT ip), COUNT(DISTINCT NULLIF(session, '')) FROM visits WHERE day BETWEEN ?1 AND ?2",
@@ -366,7 +371,7 @@ mod tests {
                 record(c, &visit(at, "1.1.1.1", "home"))?;
             }
             record(c, &Visit { post_id: "p".into(), ..visit(now, "2.2.2.2", "article") })?;
-            assert_eq!((total(c)?, today(c, now)?, views_of_post(c, "p")?), (5, 3, 1));
+            assert_eq!((total(c)?, today(c, now)?, views_of_posts(c)?["p"]), (5, 3, 1));
             let week = report(c, now, 7)?;
             assert_eq!((week.total, week.previous, week.visitors, week.returning), (4, 1, 2, 1));
             assert_eq!(week.daily.len(), 7);

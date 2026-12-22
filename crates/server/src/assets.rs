@@ -1,12 +1,19 @@
 //! Files built into the program.
 
 use std::io::Read;
+use std::sync::LazyLock;
 
 /// Township boundaries, brotli-compressed; see `geo`.
 pub static TOWNS: &[u8] = include_bytes!("../assets/data/towns.json.br");
 
 /// The part of the style sheet that never changes; `library` adds colours and the font.
 pub static STYLES: &str = include_str!("../assets/styles/site.css");
+
+/// What only the admin pages need: the hash for the address, and the compressed style sheet.
+pub static DESK: LazyLock<(String, Vec<u8>)> = LazyLock::new(|| {
+    let css = include_bytes!("../assets/styles/desk.css");
+    (crate::media::font::hash(css), pack(css, 9))
+});
 
 pub static ICON: &[u8] = include_bytes!("../assets/static/icon.png");
 pub static FAVICON: &[u8] = include_bytes!("../assets/static/favicon.png");

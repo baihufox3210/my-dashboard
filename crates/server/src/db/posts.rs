@@ -65,6 +65,9 @@ pub struct Fields {
     pub document_name: String,
     pub seo_title: String,
     pub seo_description: String,
+    /// When a post that was taken offline had been published, so it can return to its place.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub published_at: Option<i64>,
 }
 
 impl Default for Fields {
@@ -85,6 +88,7 @@ impl Default for Fields {
             document_name: text(),
             seo_title: text(),
             seo_description: text(),
+            published_at: None,
         }
     }
 }
@@ -201,6 +205,7 @@ fn read_post(row: &Row) -> rusqlite::Result<Post> {
             document_name: row.get("document_name")?,
             seo_title: row.get("seo_title")?,
             seo_description: row.get("seo_description")?,
+            published_at: None,
         },
         published_at: row.get("published_at")?,
         updated_at: row.get("updated_at")?,
@@ -314,13 +319,14 @@ fn keep_revision(connection: &Connection, id: &str, kind: Kind, fields: &Fields,
 
 /// Puts a post online, or replaces what is online, and closes its draft. The version that was
 /// online stays available as a revision.
-pub fn publish(connection: &Connection, id: &str, kind: Kind, fields: Fields, now: i64) -> rusqlite::Result<Post> {
+pub fn publish(connection: &Connection, id: &str, kind: Kind, mut fields: Fields, now: i64) -> rusqlite::Result<Post> {
     let before = find(connection, id)?;
+    let first = fields.published_at.take().unwrap_or(now);
     if let Some(before) = before.as_ref().filter(|before| before.fields != fields) {
         keep_revision(connection, id, kind, &before.fields, before.updated_at)?;
     }
     record(connection, if before.is_some() { "updated" } else { "published" }, kind.key(), &fields.title)?;
-    let post = Post { id: id.to_owned(), kind, fields, published_at: before.map_or(now, |before| before.published_at), updated_at: now };
+    let post = Post { id: id.to_owned(), kind, fields, published_at: before.map_or(first, |before| before.published_at), updated_at: now };
     insert(connection, &post)?;
     delete_draft(connection, id)?;
     Ok(post)
@@ -329,9 +335,9 @@ pub fn publish(connection: &Connection, id: &str, kind: Kind, fields: Fields, no
 /// Takes a post offline and keeps it as a draft.
 pub fn unpublish(connection: &Connection, id: &str, now: i64) -> rusqlite::Result<bool> {
     let Some(post) = find(connection, id)? else { return Ok(false) };
-    if draft(connection, id)?.is_none() {
-        save_draft(connection, id, post.kind, &post.fields, now)?;
-    }
+    let mut fields = draft(connection, id)?.map_or_else(|| post.fields.clone(), |draft| draft.fields);
+    fields.published_at = Some(post.published_at);
+    save_draft(connection, id, post.kind, &fields, now)?;
     connection.execute("DELETE FROM posts WHERE id = ?1", [id])?;
     record(connection, "unpublished", post.kind.key(), &post.fields.title)?;
     Ok(true)
@@ -381,6 +387,18 @@ pub fn revisions(connection: &Connection, post_id: &str) -> rusqlite::Result<Vec
 
 pub fn revision(connection: &Connection, id: i64) -> rusqlite::Result<Option<SavedRevision>> {
     connection.prepare("SELECT id, post_id, data, saved_at FROM revisions WHERE id = ?1")?.query_row([id], read_revision).optional()
+}
+
+/// Makes an earlier version of a post its draft, and keeps the draft it replaces.
+pub fn revive(connection: &Connection, post_id: &str, id: i64, now: i64) -> rusqlite::Result<bool> {
+    let Some(old) = revision(connection, id)?.filter(|old| old.post_id == post_id) else { return Ok(false) };
+    let mut fields = old.fields;
+    if let Some(draft) = draft(connection, post_id)? {
+        fields.published_at = draft.fields.published_at;
+        keep_revision(connection, post_id, draft.kind, &draft.fields, draft.saved_at)?;
+    }
+    save_draft(connection, post_id, old.kind, &fields, now)?;
+    Ok(true)
 }
 
 /// The last version of every post that no longer exists.

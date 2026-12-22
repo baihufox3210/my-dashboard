@@ -11,6 +11,7 @@ mod jobs;
 mod library;
 mod media;
 mod pages;
+mod uploads;
 
 use app::App;
 use config::Config;

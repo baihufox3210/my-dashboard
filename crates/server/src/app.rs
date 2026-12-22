@@ -22,6 +22,8 @@ pub struct App {
     pub secret: String,
     pub presence: Presence,
     pub views: Views,
+    /// When this process started.
+    pub awake_since: i64,
     library: RwLock<Arc<Library>>,
     drawing: Semaphore,
 }
@@ -42,6 +44,7 @@ impl App {
             library: RwLock::new(Arc::new(library)),
             limits: Limits::default(),
             presence: Presence::default(),
+            awake_since: crate::now(),
             drawing: Semaphore::new(2),
             config,
             db,

@@ -1,7 +1,9 @@
 //! Routes, and what happens around every request.
 
+mod admin;
 mod feeds;
 mod files;
+mod form;
 pub mod limits;
 mod session;
 mod site;
@@ -79,6 +81,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/feed.xml", get(feeds::feed))
         .route("/api/rss.xml", get(feeds::feed))
         .route("/healthz", get(health))
+        .merge(admin::routes(&app))
         .fallback(|| async { Error::not_found() })
         .layer(DefaultBodyLimit::max(FORM_BYTES))
         .layer(from_fn_with_state(app.clone(), problems))

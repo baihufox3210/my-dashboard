@@ -33,6 +33,16 @@ pub fn backup_name(config: &Config, now: i64) -> PathBuf {
     config.backups().join(format!("{}-{:02}{:02}{:02}.db", day_key(local_day(now)), time.hour, time.minute, time.second))
 }
 
+/// Whether a file name is one of ours.
+pub fn is_backup(name: &str) -> bool {
+    name.strip_suffix(".db").is_some_and(|name| {
+        let (day, time) = (name.get(..10), name.get(10..));
+        name.len() == 17
+            && day.and_then(parse_day_key).is_some()
+            && time.is_some_and(|time| time.starts_with('-') && time[1..].bytes().all(|byte| byte.is_ascii_digit()))
+    })
+}
+
 fn daily(app: &App, now: i64) -> Result<()> {
     let today = day_key(local_day(now));
     if app.db.read_now(|c| meta(c, LAST_RUN))?.as_deref() == Some(&today) {
@@ -58,12 +68,7 @@ fn daily(app: &App, now: i64) -> Result<()> {
 fn keep_newest(directory: &Path, most: usize) -> Result<()> {
     let mut backups: Vec<PathBuf> = std::fs::read_dir(directory)?
         .filter_map(|entry| Some(entry.ok()?.path()))
-        .filter(|path| path.extension().is_some_and(|extension| extension == "db"))
-        .filter(|path| {
-            path.file_stem()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| name.len() == 17 && name.get(..10).and_then(parse_day_key).is_some())
-        })
+        .filter(|path| path.file_name().and_then(|name| name.to_str()).is_some_and(is_backup))
         .collect();
     backups.sort();
     let extra = backups.len().saturating_sub(most);

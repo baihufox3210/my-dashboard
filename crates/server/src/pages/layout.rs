@@ -7,7 +7,7 @@ use crate::library::{Framed, Library};
 use baihu_core::astro::{lit_path, moon_phase};
 use baihu_core::sky::Sky;
 use baihu_core::text::thousands;
-use baihu_core::time::{DAY, local_day, taipei};
+use baihu_core::time::{DAY, taipei};
 use maud::{DOCTYPE, Html, Output, ToHtml, html};
 use std::sync::Arc;
 
@@ -146,12 +146,15 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
                 }
                 link rel="preload" as="font" type="font/ttf" href=(format!("/font/{}.ttf", view.library.font.hash)) crossorigin;
                 link rel="stylesheet" href=(format!("/style/{}.css", view.library.styles.0));
+                @if head.section == Section::Admin { link rel="stylesheet" href=(format!("/style/desk-{}.css", assets::DESK.0)); }
                 link rel="icon" type="image/png" href="/favicon.png";
                 link rel="apple-touch-icon" href="/icon.png";
                 link rel="alternate" type="application/rss+xml" title=(site.site_name) href="/feed.xml";
-                @if let Some(app) = assets::app("site") {
-                    link rel="preload" as="fetch" type="application/wasm" href=(app.wasm()) crossorigin;
-                    script type="module" src=(app.script()) {}
+                @for name in ["site", "studio"] {
+                    @if let Some(app) = assets::app(name).filter(|_| name == "site" || head.section == Section::Admin) {
+                        link rel="preload" as="fetch" type="application/wasm" href=(app.wasm()) crossorigin;
+                        script type="module" src=(app.script()) {}
+                    }
                 }
             }
             body data-plain[head.section == Section::Admin] data-eggs=[assets::app("eggs").map(assets::App::script)] {
@@ -250,9 +253,4 @@ pub fn framed(picture: &Framed, class: &str, sizes: &str, alt: &str, lazy: bool)
                 alt=(alt) loading=[lazy.then_some("lazy")] fetchpriority=[(!lazy).then_some("high")] decoding="async";
         }
     }
-}
-
-/// `Today` as a day number, for comparing with other days.
-pub fn day_of(at: i64) -> i64 {
-    local_day(at)
 }

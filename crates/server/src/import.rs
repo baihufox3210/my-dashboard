@@ -154,6 +154,7 @@ fn read_post(item: &Value, kind: Kind) -> std::result::Result<Post, String> {
         document_name: text(item, "documentName"),
         seo_title: text(item, "seoTitle"),
         seo_description: text(item, "seoDescription"),
+        published_at: None,
     };
     Ok(Post { id, kind, fields, published_at, updated_at: time(item, "updatedAt").unwrap_or(published_at) })
 }

@@ -25,6 +25,12 @@ fn file(bytes: Vec<u8>, mime: &'static str, cache: &'static str) -> Response {
     ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, cache)], bytes).into_response()
 }
 
+/// A file to save instead of show.
+pub fn attachment(bytes: Vec<u8>, name: &str) -> Response {
+    let disposition = format!("attachment; filename=\"{name}\"");
+    ([(header::CONTENT_TYPE, "application/octet-stream".to_owned()), (header::CONTENT_DISPOSITION, disposition)], bytes).into_response()
+}
+
 /// Sends brotli data as it is to browsers that can read it.
 fn packed(visitor: &Visitor, bytes: &[u8], mime: &'static str) -> Response {
     let headers = [(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, FOREVER), (header::VARY, "accept-encoding")];
@@ -130,8 +136,9 @@ pub async fn app(visitor: Visitor, Path(name): Path<String>) -> Result<Response>
 }
 
 pub async fn style(State(app): State<Arc<App>>, visitor: Visitor, Path(name): Path<String>) -> Result<Response> {
-    let _wanted = name.strip_suffix(".css").ok_or_else(Error::not_found)?;
-    Ok(packed(&visitor, &app.library().styles.1, "text/css; charset=utf-8"))
+    let wanted = name.strip_suffix(".css").ok_or_else(Error::not_found)?;
+    let sheet = if wanted.starts_with("desk-") { assets::DESK.1.clone() } else { app.library().styles.1.clone() };
+    Ok(packed(&visitor, &sheet, "text/css; charset=utf-8"))
 }
 
 pub async fn icon() -> Response {

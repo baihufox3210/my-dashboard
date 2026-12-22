@@ -150,7 +150,7 @@ pub fn save_site(connection: &Connection, site: &Site, now: i64) -> rusqlite::Re
     save_setting(connection, "site", &serde_json::to_string(site).unwrap_or_default(), now)
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Friend {
     pub id: String,
     pub name: String,

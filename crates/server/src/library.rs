@@ -20,7 +20,7 @@ const INLINE_WIDTHS: [u32; 3] = [640, 1280, 1920];
 const COVER_WIDTHS: [u32; 3] = [640, 1280, 1920];
 
 /// Titles that are part of the pages themselves; their characters go into the title font.
-const FIXED_TITLES: &str = "文章作品朋友關於留言近況搜尋登入管理全部篇件位則找不到這一頁現在經歷興趣網站怎麼做的隱私出處年月日總覽流量音樂個人資料系統草稿新增編輯設定會記錄用到最近造訪看目呢，。？！、：「」（）…";
+const FIXED_TITLES: &str = "文章作品朋友關於留言近況搜尋登入管理全部篇件位則找不到這一頁現在經歷興趣網站怎麼做的隱私出處年月日總覽流量音樂個人資料系統草稿新增編輯設定會記錄用最造訪看目呢，。？！、：「」（）…與還沒寫完回兩週瀏半來發布了什舊版本刪掉和中裝置備份程式客紀面地區從哪裡源器業加其他";
 
 pub struct Entry {
     pub post: Post,
@@ -162,6 +162,11 @@ impl Library {
 
     pub fn inline(&self, url: &str) -> Option<Picture> {
         inline(&self.uploads, &self.signer, url)
+    }
+
+    /// Renders text that is not published, the way it will look when it is.
+    pub fn render(&self, source: &str, site_url: &str) -> markdown::Page {
+        markdown::render(source, &Options { site: site_url, picture: &|url| self.inline(url) })
     }
 
     pub fn cover(&self, entry: &Entry) -> Option<Framed> {
@@ -383,7 +388,7 @@ mod tests {
     #[test]
     fn the_title_font_follows_the_titles() {
         let library = library(&[("a", Kind::Article, article("鳴潮", "# 椿"))]);
-        assert!(library.font.characters.contains(&'鳴') && library.font.characters.contains(&'椿'));
+        assert_eq!(library.font.missing("鳴潮椿嵩"), "嵩");
         let css = String::from_utf8(crate::assets::unpack(&library.styles.1)).unwrap();
         assert!(css.contains(&library.font.hash) && css.contains("[data-sky=night]{--sky:#141d3a"));
     }

@@ -4,7 +4,7 @@
 use crate::assets;
 use crate::error::{Error, Result};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::HashSet;
 use std::sync::OnceLock;
 
 static PACKED: &[u8] = include_bytes!("../../assets/fonts/title.ttf.br");
@@ -24,36 +24,38 @@ pub struct Subset {
     pub hash: String,
     /// Brotli-compressed.
     pub packed: Vec<u8>,
-    pub characters: BTreeSet<char>,
 }
 
 impl Subset {
     pub fn new(texts: impl IntoIterator<Item = impl AsRef<str>>) -> Result<Self> {
-        let mut characters: BTreeSet<char> = (' '..='~').collect();
+        let mut wanted: HashSet<char> = (' '..='~').collect();
         for text in texts {
-            characters.extend(text.as_ref().chars().filter(|c| !c.is_control()));
+            wanted.extend(text.as_ref().chars().filter(|c| !c.is_control()));
         }
-        let wanted: HashSet<char> = characters.iter().copied().collect();
         let font = fontcull::subset_font_data(full(), &wanted, &[]).map_err(|error| Error::internal(format!("title font: {error:?}")))?;
-        Ok(Self { hash: hash(&font), packed: assets::pack(&font, 6), characters })
+        Ok(Self { hash: hash(&font), packed: assets::pack(&font, 6) })
+    }
+
+    /// Characters of a text that are not in the subset.
+    #[cfg(test)]
+    pub fn missing(&self, text: &str) -> String {
+        use ab_glyph::Font;
+        let bytes = assets::unpack(&self.packed);
+        let font = ab_glyph::FontRef::try_from_slice(&bytes).unwrap();
+        text.chars().filter(|c| !c.is_whitespace() && font.glyph_id(*c).0 == 0).collect()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ab_glyph::{Font, FontRef};
 
     #[test]
     fn subsets_hold_only_what_is_asked_for() {
         let subset = Subset::new(["春日影", "特選心得，"]).unwrap();
         let bytes = assets::unpack(&subset.packed);
         assert!(bytes.len() < 60_000, "{}", bytes.len());
-        let font = FontRef::try_from_slice(&bytes).unwrap();
-        for c in "春日影特選心得，Rust 2026".chars() {
-            assert_ne!(font.glyph_id(c).0, 0, "{c}");
-        }
-        assert_eq!(font.glyph_id('月').0, 0);
+        assert_eq!(subset.missing("春日影特選心得，Rust 2026 月"), "月");
         assert_eq!(subset.hash, Subset::new(["特選心得，春日影"]).unwrap().hash, "the order of the texts does not matter");
     }
 }

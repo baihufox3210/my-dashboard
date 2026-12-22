@@ -49,10 +49,6 @@ impl Db {
         })))
     }
 
-    pub fn path(&self) -> &Path {
-        &self.0.path
-    }
-
     fn reader(&self) -> Result<Connection> {
         if let Some(connection) = lock(&self.0.readers).pop() {
             return Ok(connection);
@@ -169,6 +165,21 @@ pub fn record(connection: &Connection, action: &str, subject: &str, title: &str)
         title,
     ))?;
     connection.execute("DELETE FROM activity WHERE id <= (SELECT MAX(id) - 500 FROM activity)", []).map(drop)
+}
+
+pub struct Activity {
+    pub at: i64,
+    pub action: String,
+    pub subject: String,
+    pub title: String,
+}
+
+/// What was changed lately, newest first.
+pub fn activity(connection: &Connection, most: i64) -> rusqlite::Result<Vec<Activity>> {
+    connection
+        .prepare("SELECT at, action, subject, title FROM activity ORDER BY id DESC LIMIT ?1")?
+        .query_map([most], |row| Ok(Activity { at: row.get(0)?, action: row.get(1)?, subject: row.get(2)?, title: row.get(3)? }))?
+        .collect()
 }
 
 #[cfg(test)]
