@@ -15,12 +15,18 @@ use std::collections::HashMap;
 
 /// A page fetched because the pointer rested on its link is used for this long.
 const FRESH: i64 = 10_000;
+/// For this long, and so many of them, pages are kept for people who go back to them.
+const KEPT: (i64, usize) = (300_000, 12);
 
 #[derive(Clone, Copy, PartialEq)]
 enum Move {
     Forward,
-    /// The address bar has already changed; the number is the entry of the history.
-    Back(u32),
+    /// The address bar has already changed. After a swipe the browser may have shown the page as
+    /// well.
+    Back {
+        entry: u32,
+        shown: bool,
+    },
     /// The same page with other content, such as search results.
     Refresh,
 }
@@ -51,6 +57,12 @@ struct Fetched {
     done: Promise,
 }
 
+struct Kept {
+    url: String,
+    at: i64,
+    text: String,
+}
+
 thread_local! {
     /// Counts what was asked for, so that a slow answer cannot replace a newer one.
     static ASKED: Cell<u32> = const { Cell::new(0) };
@@ -60,6 +72,7 @@ thread_local! {
     static FETCHED: RefCell<Option<Fetched>> = const { RefCell::new(None) };
     static REPLY: RefCell<Option<Reply>> = const { RefCell::new(None) };
     static RESTING: RefCell<Option<Timer>> = const { RefCell::new(None) };
+    static PAGES: RefCell<Vec<Kept>> = const { RefCell::new(Vec::new()) };
     static SHOWN: RefCell<String> = RefCell::default();
 }
 
@@ -113,6 +126,13 @@ pub fn start() {
         RESTING.set(target.map(|url| after(70, move || prefetch(&url))));
     })
     .forever();
+    // A finger does not rest on a link first, but it takes a moment until it is lifted again.
+    on(&document(), "pointerdown", |event: PointerEvent| {
+        if let Some(url) = link(&event).filter(|_| event.button() == 0) {
+            prefetch(&url);
+        }
+    })
+    .forever();
     on(&document(), "submit", |event: SubmitEvent| {
         let Some(form) = within(&event, "form[role=search]").and_then(|form| form.dyn_into::<HtmlFormElement>().ok()) else { return };
         event.prevent_default();
@@ -131,7 +151,8 @@ pub fn start() {
             restore(entry);
         } else {
             menu::leave(None);
-            go(window().location().href().unwrap_or_default(), Move::Back(entry));
+            let shown = member(&event, "hasUAVisualTransition").as_bool() == Some(true);
+            go(window().location().href().unwrap_or_default(), Move::Back { entry, shown });
         }
     })
     .forever();
@@ -218,23 +239,61 @@ fn go(url: String, how: Move) {
     RESTING.set(None);
     let slow = after(250, || root().class("waiting", true));
     spawn(async move {
-        let reply = take(url.split('#').next().unwrap_or_default()).await;
+        let address = url.split('#').next().unwrap_or_default();
+        let known = if matches!(how, Move::Back { .. }) { kept(address) } else { None };
+        let page = match known {
+            Some(text) => Some((text, address.to_owned())),
+            None => {
+                let page = take(address).await.ok().filter(|reply| reply.html).map(|reply| (reply.text, reply.url));
+                if let Some((text, landed)) = page.as_ref().filter(|_| how != Move::Refresh) {
+                    keep(landed, text);
+                }
+                page
+            }
+        };
         menu::moving().await;
         drop(slow);
         if ASKED.get() != asked {
             return;
         }
         root().class("waiting", false);
-        let page = reply.ok().filter(|reply| reply.html).and_then(|reply| Some((read(&reply.text)?, reply.url)));
-        match page {
+        match page.and_then(|(text, landed)| Some((read(&text)?, landed))) {
             Some((page, landed)) if same_version(&page) => {
                 let hash = url.split_once('#').map(|(_, hash)| hash.to_owned()).unwrap_or_default();
+                let left = SHOWN.with_borrow(Clone::clone);
                 show(page, landed, hash, how).await;
+                // The way back is short when the page is here already.
+                if how != Move::Refresh
+                    && kept(&left).is_none()
+                    && let Ok(reply) = get(&left).await
+                    && reply.html
+                {
+                    keep(&left, &reply.text);
+                }
             }
             // Not a page, no connection, or a new version of the site: let the browser do it.
             _ => drop(window().location().set_href(&url)),
         }
     });
+}
+
+fn keep(url: &str, text: &str) {
+    PAGES.with_borrow_mut(|pages| {
+        pages.retain(|page| page.url != url);
+        pages.push(Kept { url: url.to_owned(), at: now(), text: text.to_owned() });
+        if pages.len() > KEPT.1 {
+            pages.remove(0);
+        }
+    });
+}
+
+fn kept(url: &str) -> Option<String> {
+    PAGES.with_borrow(|pages| pages.iter().find(|page| page.url == url && now() - page.at < KEPT.0).map(|page| page.text.clone()))
+}
+
+/// Somebody wrote or changed something, so the pages that were kept are no longer true.
+pub fn forget() {
+    PAGES.take();
 }
 
 fn read(html: &str) -> Option<Document> {
@@ -287,7 +346,7 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
                 let entry = LAST_ENTRY.get() + 1;
                 remember(entry, Some(&target));
             }
-            Move::Back(entry) => ENTRY.set(entry),
+            Move::Back { entry, .. } => ENTRY.set(entry),
             Move::Refresh => {
                 let _ = window()
                     .history()
@@ -298,17 +357,18 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
         if how != Move::Refresh {
             name_cover(&leaving);
             match how {
-                Move::Back(entry) => restore(entry),
+                Move::Back { entry, .. } => restore(entry),
                 _ if hash.is_empty() => Place::default().show(),
                 _ => scroll_to_hash(),
             }
         }
     };
+    let still = calm() || matches!(how, Move::Back { shown: true, .. });
     let from_plane = phone && !behind_menu && on_plane();
     if behind_menu {
         swap();
         menu::arrive();
-    } else if how == Move::Refresh || phone {
+    } else if how == Move::Refresh || phone || still {
         swap()
     } else {
         transition(swap).await;
@@ -317,7 +377,7 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
         return;
     }
     if phone
-        && !calm()
+        && !still
         && let Some(frame) = find("#frame")
     {
         let to_plane = on_plane();
