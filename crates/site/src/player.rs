@@ -11,6 +11,7 @@ use std::cell::RefCell;
 struct Track {
     title: String,
     url: String,
+    seconds: f64,
 }
 
 struct Player {
@@ -89,7 +90,7 @@ fn tracks(list: &str) -> Vec<Track> {
         .take_while(JsValue::is_object)
         .map(|track| {
             let text = |name| member(&track, name).as_string().unwrap_or_default();
-            Track { title: text("title"), url: text("file") }
+            Track { title: text("title"), url: text("file"), seconds: member(&track, "seconds").as_f64().unwrap_or(0.0) }
         })
         .collect()
 }
@@ -108,8 +109,9 @@ async fn begin(at: f64) {
         on(&audio, kind, |_: Event| show()).forever();
     }
     on(&audio, "error", |_: Event| {
-        for name in find_all(".player .name") {
-            name.say("這首歌放不出來，換一首試試。");
+        // Turning the music off ends in an error as well.
+        if playing().is_some() {
+            show_name("這首歌放不出來，換一首試試。");
         }
     })
     .forever();
@@ -158,11 +160,12 @@ fn drag(slider: &Element, dragging: bool) {
         if !dragging {
             player.audio.set_current_time(at);
         }
+        player.audio.duration()
     });
-    if moved.is_some() {
-        show_time(at);
-    } else if !dragging {
-        spawn(begin(at));
+    match moved {
+        Some(whole) => show_time(at, whole),
+        None if !dragging => spawn(begin(at)),
+        None => {}
     }
 }
 
@@ -171,6 +174,9 @@ fn close() {
         let _ = player.audio.pause();
         player.audio.set_src("");
         player.strip.remove();
+        // The next time it starts with the first song again.
+        show_name(&player.tracks[0].title);
+        show_time(0.0, player.tracks[0].seconds);
     }
     show();
 }
@@ -183,25 +189,36 @@ fn show() {
             path.set("d", if on { PAUSE } else { PLAY });
         }
     }
-    if let Some(title) = with(|player| player.tracks[player.current].title.clone()) {
-        for name in find_all(".player .name") {
-            name.say(&title);
+    let now = with(|player| {
+        let at = if player.dragging { None } else { Some(player.audio.current_time()) };
+        (player.tracks[player.current].title.clone(), at, player.audio.duration())
+    });
+    match now {
+        Some((title, at, whole)) => {
+            show_name(&title);
+            if let Some(at) = at {
+                show_time(at, whole);
+            }
         }
-    }
-    if let Some(at) = with(|player| if player.dragging { None } else { Some(player.audio.current_time()) }) {
-        if let Some(at) = at {
-            show_time(at);
-        }
-    } else {
-        for slider in find_all(".player input") {
-            slider.set_value("0");
-            slider.css("--played", "0%");
+        None => {
+            for slider in find_all(".player input") {
+                slider.set_value("0");
+                slider.css("--played", "0%");
+            }
         }
     }
 }
 
-fn show_time(at: f64) {
-    let Some(whole) = with(|player| player.audio.duration()).filter(|whole| whole.is_finite()) else { return };
+fn show_name(name: &str) {
+    for place in find_all(".player .name") {
+        place.say(name);
+    }
+}
+
+fn show_time(at: f64, whole: f64) {
+    if !whole.is_finite() {
+        return;
+    }
     let time = format!("{}／{}", clock(at), clock(whole));
     for slider in find_all(".player input") {
         slider.set("max", &format!("{:.1}", whole.max(1.0)));

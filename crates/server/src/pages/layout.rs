@@ -186,7 +186,7 @@ fn header(view: &View, current: Section) -> Html {
                 button.shut type="button" popovertarget="menu" popovertargetaction="hide" { "關閉" }
                 @for (section, path, label) in NAVIGATION { a href=(path) aria-current=[here(section)] { (label) } }
                 a href="/search" aria-current=[here(Section::Search)] { "搜尋" }
-                @if view.admin { a href="/admin" aria-current=[here(Section::Admin)] { "管理" } }
+                @if view.admin { a.desk href="/admin" aria-current=[here(Section::Admin)] { "管理" } }
             }
         }
     }

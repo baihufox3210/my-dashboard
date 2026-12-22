@@ -28,8 +28,12 @@
 *,::before,::after{box-sizing:border-box}
 [hidden]{display:none!important}
 
-html{--planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0);background:var(--planes);-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--bar) + 20px)}
-html:has(main>.more){--planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0 calc(100% - var(--right)),var(--deep) 0)}
+html{
+  --planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0);--last:var(--sky);
+  background:var(--planes) no-repeat var(--last);-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--bar) + 20px);
+  scrollbar-gutter:stable;scrollbar-color:color-mix(in srgb,var(--ink) 34%,var(--last)) var(--last);
+}
+html:has(main>.more){--planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0 calc(100% - var(--right)),var(--deep) 0);--last:var(--deep)}
 html.turning{transition:--deep .9s,--sky .9s,--pale .9s,--ink .9s,--soft .9s}
 body{
   margin:0;min-height:100vh;display:flex;flex-direction:column;
@@ -66,14 +70,16 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline-offset:0
    you came for; the front page and the introduction have a third, and fit the screen. */
 .top{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:var(--left) minmax(0,1fr);align-items:center;height:var(--bar);background:var(--planes)}
 main{flex:1 0 auto;outline:0;display:grid;grid-template-columns:var(--left) minmax(0,1fr);align-items:start}
-.side{position:sticky;top:var(--bar);height:calc(100vh - var(--bar) - var(--strip) - var(--foot));height:calc(100dvh - var(--bar) - var(--strip) - var(--foot));display:flex;flex-direction:column;align-items:flex-start;padding:10px var(--edge) 16px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.side{position:sticky;top:var(--bar);height:calc(100vh - var(--bar) - var(--strip) - var(--foot));height:calc(100dvh - var(--bar) - var(--strip) - var(--foot));display:flex;flex-direction:column;align-items:flex-start;padding:10px var(--edge) 16px;overflow-y:auto}
 .side>*{max-width:100%}
 .stage{min-width:0;padding:10px var(--edge) clamp(60px,8vw,110px)}
 .stage>:first-child{margin-top:0}
 .stage:focus-visible{outline-offset:-4px}
 .bottom{position:fixed;left:0;bottom:var(--strip);width:var(--left);min-height:var(--foot);padding:2px var(--edge) 0;background:var(--pale);color:var(--soft);font-size:14px;line-height:1.75}
 main:has(>.more){grid-template-columns:var(--left) minmax(0,1fr) var(--right);height:calc(100vh - var(--bar) - var(--strip));height:calc(100dvh - var(--bar) - var(--strip));flex:none}
-main:has(>.more)>:is(.stage,.more){height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+main:has(>.more)>:is(.stage,.more){height:100%;overflow-y:auto;overscroll-behavior:contain}
+:is(.side,.stage,.more){scrollbar-width:thin;scrollbar-color:transparent transparent}
+:is(.side,.stage,.more):is(:hover,:focus-visible){scrollbar-color:var(--line) transparent}
 .more{display:flex;flex-direction:column;gap:clamp(20px,3.2vh,42px);padding:10px var(--edge) 30px}
 .more>section{flex:none}
 
@@ -100,6 +106,11 @@ main:has(>.more)>:is(.stage,.more){height:100%;overflow-y:auto;overscroll-behavi
 .top nav a:hover,.top nav a[aria-current]{color:var(--ink)}
 .top nav a[aria-current]{text-decoration-line:underline;text-decoration-color:currentColor;text-underline-offset:.42em}
 
+@media (min-width:1080px){
+  .top nav{position:relative}
+  .top .desk{position:absolute;right:calc(100% + 2*var(--edge));white-space:nowrap}
+}
+
 .bottom .links{gap:0 14px}
 .sky{display:flex;flex-wrap:wrap;gap:0 18px}
 .sky button:hover,.sky [aria-pressed=true]{color:var(--ink)}
@@ -107,12 +118,14 @@ main:has(>.more)>:is(.stage,.more){height:100%;overflow-y:auto;overscroll-behavi
 .terminal{font-family:var(--code)}
 
 /* Whose site this is. */
-.portrait{display:block;position:relative;flex:none;width:min(100%,27vh);border-radius:50%}
+.portrait{display:block;position:relative;flex:0 1 min(27vh,var(--left) - 2*var(--edge));min-height:88px;aspect-ratio:1;border-radius:50%}
+.portrait .avatar{height:100%}
 .avatar{display:block;aspect-ratio:1;border-radius:50%;overflow:hidden;background:var(--wash)}
 .avatar img{display:block;width:100%;height:100%;object-fit:cover}
 .avatar.letter{display:grid;place-items:center;font:400 38px/1 var(--title);color:var(--soft)}
 .portrait .letter{font-size:96px}
-.person h1{margin-top:clamp(14px,2.8vh,30px);font-size:clamp(40px,3.9vw,66px);line-height:1.25}
+.person>:not(.portrait){flex:none}
+.person h1{margin-top:clamp(12px,2.6vh,30px);font-size:clamp(40px,3.9vw,66px);line-height:1.25}
 .quote{font:400 18px/1.6 var(--title);color:var(--soft)}
 .words,.tags,.share{text-autospace:no-autospace}
 .words{display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:clamp(12px,2.4vh,26px)}
@@ -194,7 +207,7 @@ body:has(>.player){--strip:52px}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
 .back{color:var(--soft)}
 .progress{flex:none;margin-top:clamp(14px,2.4vh,26px);line-height:0}
-.progress .moon-glyph{width:72px;height:72px;margin:0}
+.progress .moon-glyph{width:clamp(50px,8vh,72px);height:auto;aspect-ratio:1;margin:0}
 .progress .moon-glyph circle{stroke-width:.4}
 .facts{margin-top:clamp(14px,2.4vh,26px)}
 .side .facts .meta{margin:0;padding:0}
@@ -280,7 +293,8 @@ pre .c{color:var(--soft);font-style:italic}
 .friend:hover h2 a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
 .friend p{line-height:1.75;white-space:pre-line}
 
-.write{display:grid;gap:14px;width:100%}
+.write{display:grid;gap:clamp(8px,1.7vh,14px);width:100%}
+.side>.write textarea{height:clamp(84px,16vh,134px)}
 .write label{display:block;color:var(--soft);font-size:15px;line-height:1.7}
 .write :is(input,textarea){color:var(--ink);font-size:17px;margin-top:3px}
 .narrow{max-width:360px}
@@ -314,7 +328,7 @@ pre .c{color:var(--soft);font-style:italic}
 .hits .post+.post{margin-top:clamp(28px,3.2vw,44px)}
 .hits .post h3{margin-top:0}
 
-.bubble{position:absolute;left:0;top:calc(100% - 34px);translate:0 6px;width:max-content;max-width:min(300px,84vw);background:var(--ink);color:var(--sky);border-radius:3px;padding:7px 15px;font-size:16px;line-height:1.6;opacity:0;visibility:hidden;transition:opacity .2s,translate .2s,visibility .2s;z-index:2}
+.bubble{position:absolute;left:0;top:calc(100% - 34px);translate:0 6px;width:max-content;max-width:calc(var(--left) - 2*var(--edge));background:var(--ink);color:var(--sky);border-radius:3px;padding:7px 15px;font-size:16px;line-height:1.6;opacity:0;visibility:hidden;transition:opacity .2s,translate .2s,visibility .2s;z-index:2}
 .bubble.on{opacity:1;visibility:visible;translate:0 0}
 .said{position:fixed;left:50%;bottom:calc(28px + var(--strip));translate:-50% 10px;max-width:min(480px,calc(100vw - 40px));margin:0;background:var(--ink);color:var(--sky);border-radius:3px;padding:8px 18px;line-height:1.7;opacity:0;visibility:hidden;transition:opacity .2s,translate .2s,visibility .2s;z-index:8}
 .said.on{opacity:1;visibility:visible;translate:-50% 0}
@@ -334,20 +348,27 @@ pre .c{color:var(--soft);font-style:italic}
 
 /* Not wide enough for three: the plane on the right goes below the wide one. */
 @media (min-width:760px) and (max-width:1079px){
-  html:has(main>.more){--planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0)}
-  main:has(>.more){grid-template-columns:var(--left) minmax(0,1fr);height:auto;flex:1 0 auto}
+  html:has(main>.more){--planes:linear-gradient(90deg,var(--pale) var(--left),var(--sky) 0);--last:var(--sky)}
+  main:has(>.more){grid-template:auto 1fr/var(--left) minmax(0,1fr);height:auto;flex:1 0 auto}
   main:has(>.more)>:is(.stage,.more){height:auto;overflow:visible}
   main:has(>.more)>.side{grid-row:1/3}
   main:has(>.more) .stage>section>.label{top:var(--bar)}
-  .more{grid-column:2;display:grid;grid-template-columns:1fr 1fr;gap:40px var(--edge);padding:44px var(--edge) 60px;background:var(--deep)}
+  .more{grid-column:2;align-self:stretch;display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:40px var(--edge);padding:44px var(--edge) 60px;background:var(--deep)}
   .above .moon{width:min(100%,230px);margin-inline:0}
   .more>.guests{min-height:220px}
   .top nav{justify-content:flex-end;gap:0 20px}
 }
+/* A phone on its side is too low for parts that stay in place. */
+@media (min-width:760px) and (max-width:1079px) and (max-height:540px){
+  body:not(:has(.editor)) .top{position:static}
+  main:not(:has(>.editor))>.side{position:static;height:auto;overflow:visible;padding-bottom:40px}
+  main:has(>.more) .stage>section>.label{position:static}
+  .bottom{position:static;width:auto;min-height:0;display:flex;flex-wrap:wrap;gap:0 30px;padding:20px var(--edge) calc(24px + var(--strip));background:var(--deep)}
+}
 
 @media (max-width:759px){
   :root{--edge:22px;--bar:60px}
-  html,html:has(main>.more){--planes:var(--deep);scroll-padding-top:calc(var(--bar) + 14px)}
+  html,html:has(main>.more){--planes:linear-gradient(var(--deep) 0 0);--last:var(--deep);scroll-padding-top:calc(var(--bar) + 14px)}
   body{font-size:16.5px}
   .top{grid-template-columns:minmax(0,1fr) auto;background:var(--pale)}
   .menu,.shut{display:block;padding:10px var(--edge)}
@@ -363,8 +384,9 @@ pre .c{color:var(--soft);font-style:italic}
   .bottom{position:static;width:auto;min-height:0;padding:26px var(--edge) calc(34px + var(--strip));background:var(--deep)}
   main:has(>.more)+.bottom{border-top:1px solid var(--line)}
   .person{min-height:calc(90svh - var(--bar))}
+  .bubble{max-width:min(300px,84vw)}
   .mark{font-size:19px}
-  .portrait{width:min(74vw,42vh)}
+  .portrait{flex-basis:min(74vw,42vh)}
   .person h1{font-size:54px;margin-top:24px}
   main:has(>.more) .stage>section>.label{position:static}
   .moonlight{padding:20px 0 40px}
@@ -402,6 +424,7 @@ pre .c{color:var(--soft);font-style:italic}
 /* The first of April. */
 .april,.april :is(h1,h2,h3,button,input){font-family:"Comic Sans MS","Comic Sans","Chalkboard SE","Comic Neue",cursive}
 .april :is(h1,h2){width:fit-content;transform:rotate(180deg)}
+.april{--foot:150px}
 
 /* Moving to another page: the planes stay, the moon travels to its place on the next page. */
 @view-transition{navigation:auto}
@@ -415,6 +438,12 @@ pre .c{color:var(--soft);font-style:italic}
 }
 
 @media print{
-  html,body{background:#fff;color:#000}
-  .top nav,.bottom,.reactions,.share,.around,.toc,.progress{display:none}
+  :root{--edge:0px}
+  [data-sky]{--ink:#000;--soft:#444;--sky:#fff;--pale:#fff;--deep:#fff;--moon:#fff;--shade:#777}
+  .top{position:static;height:auto;padding-bottom:22px}
+  .top nav,.menu,.bottom,.back,.reactions,.share,.around,.toc,.progress,body>.player{display:none}
+  main,main:has(>.more){display:block;height:auto}
+  .side,main:has(>.more)>:is(.stage,.more){position:static;height:auto;overflow:visible;padding:0 0 22px}
+  .stage{padding:0}
+  .side .facts{display:flex;flex-wrap:wrap;gap:0 16px}
 }
