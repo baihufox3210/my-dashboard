@@ -6,7 +6,7 @@ use baihu_core::text::thousands;
 use baihu_dom::wasm_bindgen::JsCast;
 use baihu_dom::web_sys::{Element, HtmlFormElement, InputEvent, MouseEvent, SubmitEvent};
 use baihu_dom::{
-    Ext, Store, Timer, after, announce, document, find, from_html, make, member, now, on, parse, pick, say, spawn, submit, within,
+    Ext, Store, Timer, after, announce, document, find, from_html, make, member, now, on, parse, pick, say, spawn, submit, window, within,
 };
 use std::cell::{Cell, RefCell};
 
@@ -109,14 +109,24 @@ async fn send(form: HtmlFormElement) {
     if let Some(message) = form.one("[name=message]") {
         message.set_value("");
     }
+    announce("guestbook");
+    if !form.is_connected() {
+        return;
+    }
     if let (Some(list), Some(new)) = (find("[data-entries]"), from_html(&reply.text)) {
+        if !list.has_attribute("data-first-page") {
+            let _ = window().location().assign("/guestbook?sent=1");
+            return;
+        }
         if let Some(empty) = list.one(".empty") {
             empty.remove();
         }
         new.class("new", true);
         let _ = list.prepend_with_node_1(&new);
+        if let Some(thread) = list.parent_element() {
+            thread.set_scroll_top(0);
+        }
     }
-    announce("guestbook");
 }
 
 fn talk(portrait: &Element) {
