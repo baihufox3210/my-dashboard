@@ -35,7 +35,7 @@ async fn titles_have_their_font() {
         r#"(?s)<h[1-6][^>]*>(.*?)</h[1-6]>"#,
         r#"|<[a-z]+ class="label"[^>]*>(.*?)</(?:p|h2|h3|div)>"#,
         r#"|<nav id="menu"[^>]*>(.*?)</nav>"#,
-        r#"|<p class="quote">(.*?)</p>"#,
+        r#"|<p class="(?:quote|statement)"[^>]*>(.*?)</p>"#,
         r#"|<details class="fold[^>]*><summary>(.*?)</summary>"#,
         r#"|<figure class="bars"><figcaption>(.*?)</figcaption>"#,
     ))
@@ -84,6 +84,7 @@ const ADMIN_PAGES: &[&str] = &[
     "/admin/friends",
     "/admin/music",
     "/admin/profile",
+    "/admin/wallpaper",
     "/admin/visits",
     "/admin/visits/log",
     "/admin/system",
@@ -352,8 +353,12 @@ const PAGE: &str = "text/html";
 const SCRIPT: &str = "*/*";
 
 fn png(width: u32, height: u32) -> Vec<u8> {
+    painted(width, height, [90, 120, 180])
+}
+
+fn painted(width: u32, height: u32, colour: [u8; 3]) -> Vec<u8> {
     let mut out = std::io::Cursor::new(Vec::new());
-    image::RgbImage::from_pixel(width, height, image::Rgb([90, 120, 180])).write_to(&mut out, image::ImageFormat::Png).unwrap();
+    image::RgbImage::from_pixel(width, height, image::Rgb(colour)).write_to(&mut out, image::ImageFormat::Png).unwrap();
     out.into_inner()
 }
 
@@ -383,6 +388,7 @@ async fn admin_pages_are_only_for_the_owner() {
         "/admin/music/order",
         "/admin/music/x",
         "/admin/profile",
+        "/admin/wallpaper",
         "/admin/system/sessions",
         "/admin/system/backup",
         "/admin/system/restore/1",
@@ -590,6 +596,74 @@ async fn the_profile() {
     let wrong = site.post_as("/admin/profile", "site_name=S&name=&introduction=kept", &cookie).await;
     assert!(wrong.status == 400 && wrong.text().contains("kept</textarea>"));
     assert_eq!(site.app.library().site, saved);
+}
+
+#[tokio::test]
+async fn the_front_page_has_three_pages() {
+    let site = site();
+    let parts = |page: &str| {
+        let whole = Regex::new(r#"<(?:section|div|aside) class="([a-z .]+)"[^>]* data-page"#).unwrap();
+        whole.captures_iter(page).map(|found| found[1].to_owned()).collect::<Vec<_>>()
+    };
+    let page = site.get("/").await.text();
+    assert_eq!(parts(&page), ["person page", "introduction page", "shelf page"]);
+    for (from, to) in [("person", "introduction"), ("introduction", "latest")] {
+        let part = &page[page.find(&format!("class=\"{from} page")).unwrap()..];
+        assert!(part[..part.find("</section>").unwrap()].contains(&format!("href=\"#{to}\"")), "from {from} on to {to}");
+    }
+    let cookie = site.sign_in().await;
+    let form = "site_name=S&name=N&introduction=&quote=&tags=&update_title=&update_text=&biography=&experience=&avatar_messages=";
+    assert_eq!(site.post_as("/admin/profile", form, &cookie).await.status, 303);
+    let page = site.get("/").await.text();
+    assert_eq!(parts(&page), ["person page", "shelf page"], "nothing to introduce, no empty page");
+    assert!(page.contains("href=\"#latest\""));
+}
+
+#[tokio::test]
+async fn the_wallpaper() {
+    let site = site();
+    let cookie = site.sign_in().await;
+    let styles = || site.app.library().styles.0.clone();
+    let plain = site.get("/").await.text();
+    assert!(plain.contains("<div class=\"wall own\"") && !plain.contains(" data-wall"));
+    let before = styles();
+    let form = "/admin/wallpaper";
+
+    let sunset = painted(1600, 900, [214, 130, 90]);
+    let one =
+        send_form(&site, form, &cookie, PAGE, &[("screen", "computer"), ("colours", "1")], &[("computer_file", "a.png", &sunset)]).await;
+    assert_eq!(one.header("location"), "/admin/wallpaper?screen=computer&done=saved");
+    let saved = site.app.library().wallpaper.clone().unwrap();
+    assert!(!saved.computer.borrowed && saved.phone.borrowed && saved.colours);
+    assert_eq!(saved.computer.url, saved.phone.url, "a phone without its own shows that of the computer");
+    let page = site.get("/").await.text();
+    assert!(page.contains(" data-wall") && page.contains("<source media=\"(max-width: 759px)\"") && !page.contains("wall own"));
+    assert!(!site.get("/panel").await.text().contains("class=\"wall"), "some pages stand for themselves");
+    assert!(!site.get_as(form, &cookie).await.text().contains("class=\"wall"));
+    assert_ne!(styles(), before, "other colours, another address");
+
+    let forest = painted(900, 1700, [40, 96, 60]);
+    let (url, chosen) = (saved.computer.url, [("computer_x", "20"), ("computer_y", "80"), ("computer_scale", "1.5")]);
+    let values = [&[("screen", "phone"), ("computer", url.as_str())][..], &chosen].concat();
+    let both = send_form(&site, form, &cookie, PAGE, &values, &[("phone_file", "b.png", &forest)]).await;
+    assert_eq!(both.header("location"), "/admin/wallpaper?screen=phone&done=saved", "it stays with the phone");
+    let saved = site.app.library().wallpaper.clone().unwrap();
+    assert!(saved.computer.url == url && saved.phone.url != url && !saved.phone.borrowed && !saved.colours);
+    assert_eq!((saved.computer.x, saved.computer.y, saved.computer.scale), (20.0, 80.0, 1.5));
+    let page = site.get_as("/admin/wallpaper?screen=phone", &cookie).await.text();
+    assert!(page.contains("value=\"phone\" checked") && page.contains(&saved.phone.url) && page.contains(&url));
+
+    let wrong = send_form(&site, form, &cookie, PAGE, &values, &[("phone_file", "b.png", b"nothing")]).await;
+    assert!(wrong.status == 400 && wrong.text().contains("這不是能用的圖片"));
+    for address in ["https://example.com/a.png", "/uploads/nothing.png", "/uploads/../data/baihu.db"] {
+        assert_eq!(send_form(&site, form, &cookie, PAGE, &[("computer", address)], &[]).await.status, 400, "{address}");
+    }
+    assert_eq!(site.app.library().wallpaper.as_ref(), Some(&saved), "what cannot be used changes nothing");
+
+    let gone = [("computer", url.as_str()), ("computer_remove", "1"), ("phone", &saved.phone.url), ("phone_remove", "1"), ("colours", "1")];
+    assert_eq!(send_form(&site, form, &cookie, PAGE, &gone, &[]).await.status, 303);
+    assert!(site.app.library().wallpaper.is_none());
+    assert!(site.get("/").await.text().contains("wall own") && styles() == before);
 }
 
 #[tokio::test]

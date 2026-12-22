@@ -32,7 +32,7 @@ pub struct Palette {
 
 /// The least contrast of `ink` and of `soft` with whatever is behind them.
 pub const READABLE: (f64, f64) = (7.0, 4.5);
-/// Next to a picture they get more, so that some of the picture can show through the planes.
+/// In front of a picture they get more, so that some of it can show through the planes.
 const WITH_ROOM: (f64, f64) = (9.0, 6.2);
 /// More of a picture than this never shows behind text, in percent: of a calm one and of a rough
 /// one, which would make lines hard to follow.
@@ -99,21 +99,9 @@ impl Sky {
         let horizon = if matches!(self, Self::Dawn | Self::Dusk) { tone.other } else { tone.hue };
         let (deep, pale) = (tint(plain.deep, tone.hue), tint(plain.pale, horizon));
         let middle = [plain.sky.lab()[0], (deep[1] + pale[1]) / 2.0, (deep[2] + pale[2]) / 2.0];
-        let planes = [deep, middle, pale].map(Colour::from_lab);
-        // Away from the planes until there is contrast enough with each of them.
-        let text = |colour: Colour, enough: f64| {
-            let mut lab = tint(colour, tone.hue);
-            let step = if plain.dark { 0.004 } else { -0.004 };
-            loop {
-                let shown = Colour::from_lab(lab);
-                if !(0.0..=1.0).contains(&lab[0]) || planes.iter().all(|plane| shown.contrast(*plane) >= enough) {
-                    return shown;
-                }
-                lab[0] += step;
-            }
-        };
-        let [deep, sky, pale] = planes;
-        Palette { deep, sky, pale, ink: text(plain.ink, WITH_ROOM.0), soft: text(plain.soft, WITH_ROOM.1), dark: plain.dark }
+        let [deep, sky, pale] = [deep, middle, pale].map(Colour::from_lab);
+        let [ink, soft] = [plain.ink, plain.soft].map(|colour| Colour::from_lab(tint(colour, tone.hue)));
+        Palette { deep, sky, pale, ink, soft, dark: plain.dark }.with_room()
     }
 
     /// The light a picture is seen in under this sky. A bright one would glare at night, so it is
@@ -134,13 +122,29 @@ impl Sky {
 }
 
 impl Palette {
+    /// The same planes with text that stands out more, so that a picture can show through them.
+    pub fn with_room(self) -> Self {
+        let away = |colour: Colour, enough: f64| {
+            let mut lab = colour.lab();
+            loop {
+                let shown = Colour::from_lab(lab);
+                if !(0.0..=1.0).contains(&lab[0]) || [self.deep, self.sky, self.pale].iter().all(|plane| shown.contrast(*plane) >= enough) {
+                    return shown;
+                }
+                lab[0] += if self.dark { 0.004 } else { -0.004 };
+            }
+        };
+        Self { ink: away(self.ink, WITH_ROOM.0), soft: away(self.soft, WITH_ROOM.1), ..self }
+    }
+
     /// How much of a picture can show through a plane while the text on it stays readable, from 0
     /// to 1.
     pub fn through(&self, plane: Colour, tone: &Tone, light: Light) -> f64 {
         let worst = light.on(if self.dark { tone.brightest } else { tone.darkest });
         let readable = |percent: &u32| {
             let behind = plane.mix(worst, f64::from(*percent) / 100.0);
-            self.ink.contrast(behind) >= READABLE.0 && self.soft.contrast(behind) >= READABLE.1
+            // A little more, because browsers round the colours they mix.
+            self.ink.contrast(behind) >= READABLE.0 + 0.1 && self.soft.contrast(behind) >= READABLE.1 + 0.1
         };
         let rough = ((tone.rough - 0.02) / 0.05).clamp(0.0, 1.0);
         let most = MOST_THROUGH.0 + (MOST_THROUGH.1 - MOST_THROUGH.0) * rough;

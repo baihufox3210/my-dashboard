@@ -168,7 +168,7 @@ fn scheme(screen: Option<&Screen>, colours: bool, sky: Sky, chosen: bool) -> Sch
     let Some(screen) = screen else { return Scheme { palette: sky.palette(), through: [0.0; 3], light: Light::PLAIN } };
     let tone = &screen.tone;
     let sky = if colours && !chosen && tone.is_dark() && matches!(sky, Sky::Dawn | Sky::Day) { Sky::Dusk } else { sky };
-    let palette = if colours { sky.tinted(tone) } else { sky.palette() };
+    let palette = if colours { sky.tinted(tone) } else { sky.palette().with_room() };
     let light = sky.light(tone, &palette);
     let through = [palette.deep, palette.sky, palette.pale].map(|plane| palette.through(plane, tone, light));
     Scheme { palette, through, light }
@@ -284,5 +284,72 @@ pub async fn prepare(app: Arc<App>) {
                 tracing::warn!("a smaller version of the wallpaper could not be made: {error}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{Site, site};
+
+    fn keep(site: &Site, name: &str, colour: [u8; 3]) {
+        image::RgbImage::from_pixel(320, 180, image::Rgb(colour)).save(site.app.config.uploads.join(name)).unwrap();
+    }
+
+    fn screen(colour: &str, rough: f64) -> Screen {
+        Screen { url: "/uploads/a.png".into(), tone: Tone { rough, ..Tone::of(&[Colour::hex(colour); 96], 96) }, ..Screen::default() }
+    }
+
+    #[test]
+    fn the_background_of_the_previous_version_is_taken_over_once() {
+        let site = site();
+        let (config, db) = (&site.app.config, &site.app.db);
+        let found = || db.read_now(load).unwrap();
+        adopt(config, db).unwrap();
+        assert!(found().is_none(), "nothing to take over");
+        let old = |url: &str| {
+            let old = serde_json::json!({
+                "backgroundUrl": url, "backgroundPositionX": 10, "backgroundPositionY": 20,
+                "backgroundDesktopPositionX": 0, "backgroundDesktopPositionY": 0, "backgroundMobilePositionX": 53.37
+            });
+            db.write_now(|c| save_setting(c, "legacy-site", &old.to_string(), 1)).unwrap();
+        };
+        for url in ["/profile-background.jpg", "/uploads/gone.png", "https://example.com/a.png"] {
+            old(url);
+            adopt(config, db).unwrap();
+            assert!(found().is_none(), "{url} is not there");
+        }
+        keep(&site, "old.png", [90, 120, 180]);
+        old("/uploads/old.png");
+        adopt(config, db).unwrap();
+        let taken = found().unwrap();
+        assert!(taken.computer.url == "/uploads/old.png" && taken.phone.url == taken.computer.url && taken.colours);
+        assert_eq!((taken.computer.x, taken.computer.y, taken.phone.x, taken.phone.y), (0.0, 0.0, 53.37, 20.0));
+        db.write_now(|c| save(c, None, 2)).unwrap();
+        adopt(config, db).unwrap();
+        assert!(found().is_none(), "the owner removed it");
+    }
+
+    #[test]
+    fn dark_pictures_keep_the_day_dark_unless_somebody_wants_it() {
+        let night = Wallpaper { computer: screen("#101830", 0.0), phone: screen("#c8d8e8", 0.0), colours: true };
+        assert!(palette(Some(&night), Device::Computer, Sky::Day, false).dark);
+        assert!(!palette(Some(&night), Device::Computer, Sky::Day, true).dark);
+        assert!(!palette(Some(&night), Device::Phone, Sky::Day, false).dark, "every screen has its own picture");
+        let css = styles(Some(&night));
+        let (computer, phone) = css.split_once("@media (max-width: 759px)").unwrap();
+        assert!(computer.contains("[data-sky=day][data-choice=auto]") && !phone.contains("[data-choice=auto]"));
+        let unmoved = Wallpaper { colours: false, ..night };
+        let plain = Sky::Day.palette();
+        let kept = palette(Some(&unmoved), Device::Computer, Sky::Day, false);
+        assert_eq!((kept.deep, kept.sky, kept.pale), (plain.deep, plain.sky, plain.pale));
+    }
+
+    #[test]
+    fn styles_without_a_picture_know_nothing_of_one() {
+        let css = styles(None);
+        assert_eq!(css.matches("[data-sky=").count(), Sky::ALL.len());
+        assert!(!css.contains("-over:") && !css.contains("@media"));
+        assert!(css.contains(&format!("--sky:{};", Sky::Night.palette().sky)));
     }
 }

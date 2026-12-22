@@ -194,7 +194,7 @@ impl Tone {
         let overall = seen.iter().map(|(_, chroma, _)| chroma).sum::<f64>() / count;
         let mut sorted: Vec<Colour> = pixels.to_vec();
         sorted.sort_by(|a, b| a.luminance().total_cmp(&b.luminance()));
-        let few = (sorted.len() / 40).max(1);
+        let few = (sorted.len() / 200).max(1);
         let mean = |part: &[Colour]| {
             Colour([0, 1, 2].map(|at| (part.iter().map(|c| f64::from(c.0[at])).sum::<f64>() / part.len() as f64).round() as u8))
         };

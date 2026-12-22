@@ -566,7 +566,11 @@ pub fn colophon(view: &View) -> Html {
                     h2.label { "怎麼做的" }
                     div.prose {
                         p { "全部用 Rust 寫成一個程式：伺服器、資料庫存取、圖片處理，還有在你瀏覽器裡執行的 WebAssembly。沒有前端框架，關掉 JavaScript 也能看文章、搜尋和留言。" }
-                        p { "背景是新莊現在的天色，由太陽的高度決定，從左邊的地平線一路深到右邊的天頂；月亮是照著今晚的月相算出來的。每篇文章日期旁邊的小月亮，是它發布那天的樣子，沒有封面的文章就用那天的月亮當封面。" }
+                        p {
+                            @if view.library.wall.is_some() { "背景的深淺跟著新莊現在的天色，由太陽的高度決定，天黑了桌布也會暗下來；" }
+                            @else { "背景是新莊現在的天色，由太陽的高度決定，從左邊的地平線一路深到右邊的天頂；" }
+                            "月亮是照著今晚的月相算出來的。每篇文章日期旁邊的小月亮，是它發布那天的樣子，沒有封面的文章就用那天的月亮當封面。"
+                        }
                         p {
                             "上線第 " (thousands((view.now - view.app.config.started).max(0) / DAY + 1)) " 天了，伺服器這次已經跑了 " (duration(view.now - view.app.awake_since)) "。"
                             @if let Some(changed) = view.library.changed() { "上次更新內容是" (relative(changed, view.now)) "，可以用 " a href="/feed.xml" data-plain { "RSS" } " 訂閱。" }
