@@ -306,7 +306,7 @@ fn run(console: &'static Console, line: &str) {
             after(700, move || show(console, Effect::Matrix)).forever();
         }
         "padoru" => {
-            say(Tone::Strong, "🛷 走れソリよ～ PADORU PADORU!");
+            say(Tone::Strong, "🎅 PADORU PADORU!");
             show(console, Effect::Padoru);
         }
         "thanos" | "snap" => {

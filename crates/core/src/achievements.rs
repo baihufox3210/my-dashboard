@@ -53,7 +53,7 @@ pub const ACHIEVEMENTS: [Achievement; 42] = [
     find("zerg", "🐜", "Zerg Rush", "擊退了所有吃網頁的 o"),
     find("sus", "ඞ", "sus", "發現了冒名頂替者"),
     find("nyan", "🌈", "Nyan 狐", "讓彩虹狐狸飛過畫面"),
-    find("padoru", "🎅", "PADORU PADORU", "看到狐狸拉著雪橇飛過"),
+    find("padoru", "🎅", "PADORU PADORU", "被兩邊噴出來的 padoru 包圍"),
     find("lunar-new-year", "🧧", "恭喜你發財", "收到紅包雨"),
     find("konami", "🎮", "老玩家", "輸入了 Konami Code"),
     find("fox-runner", "🏃", "狐狸快跑", "在鍵盤上打出 fox"),

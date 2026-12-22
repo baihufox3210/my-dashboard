@@ -81,21 +81,20 @@ main:is(.askew,.rolling,.flipped,.shaking){background-color:var(--sky);transitio
 @keyframes weigh{from{translate:0 -11px;rotate:-8deg}to{translate:0 11px;rotate:8deg}}
 @keyframes pop-in{0%{opacity:0;scale:.6}10%,85%{opacity:1;scale:1}100%{opacity:0;scale:1.15}}
 
+/* The four moments of a gallop next to each other, see pixels.rs. */
+.strip{display:block;flex:none;overflow:hidden;fill:currentColor}
+.strip g{animation:stride .4s steps(4) infinite}
+.strip .edge{fill:var(--sky);stroke:var(--sky);stroke-width:2}
+@keyframes stride{to{transform:translateX(-156px)}}
+
 /* Passing by. */
 .flying,.running,.scuttling{inset:auto auto auto 0;width:max-content;overflow:visible;display:flex;align-items:center;white-space:nowrap}
-.flying i,.scuttling i{font-style:normal;background:var(--ink);color:var(--sky);border-radius:3px;padding:3px 14px}
+.scuttling i{font-style:normal;background:var(--ink);color:var(--sky);border-radius:3px;padding:3px 14px}
 .nyan{top:30vh;animation:fly 4.5s linear forwards}
-.nyan i{width:44vw;height:42px;padding:0;border-radius:0;background:linear-gradient(#ff4d4d 0 16.6%,#ff9f1c 0 33.3%,#ffe14d 0 50%,#4dd96b 0 66.6%,#4da6ff 0 83.3%,#9b5de5 0);animation:wave .3s steps(2) infinite}
-.nyan span{font-size:54px;line-height:1;scale:-1 1}
+.nyan i{width:44vw;height:48px;margin-right:-20px;background:linear-gradient(#ff4d4d 0 16.6%,#ff9f1c 0 33.3%,#ffe14d 0 50%,#4dd96b 0 66.6%,#4da6ff 0 83.3%,#9b5de5 0);animation:wave .4s steps(2) infinite}
 @keyframes fly{from{translate:-100% 0}to{translate:104vw 0}}
-@keyframes wave{50%{translate:0 5px}}
-.padoru{top:20vh;gap:8px;animation:sledge 6s cubic-bezier(.4,0,.6,1) forwards}
-.padoru span{font-size:46px;line-height:1.2;animation:weigh .5s ease-in-out infinite alternate}
-.padoru b{font-size:52px;line-height:1.2;font-weight:400;scale:-1 1}
-@keyframes sledge{from{translate:-100% 0}50%{translate:42vw -6vh}to{translate:104vw 2vh}}
-.running{bottom:8px;font-size:40px;line-height:1.2;animation:fly 3.2s linear forwards}
-.running span{scale:-1 1}
-.running::before{content:"💨";font-size:24px;margin-right:-4px}
+@keyframes wave{50%{translate:0 4px}}
+.running{bottom:0;animation:fly 3.2s linear forwards}
 .scuttling{bottom:8px;gap:12px;animation:fly 8s steps(46) forwards}
 .scuttling span{font-size:44px;line-height:1.2;animation:scuttle .35s ease-in-out infinite alternate}
 @keyframes scuttle{from{rotate:-7deg}to{rotate:7deg;translate:0 -4px}}
@@ -136,6 +135,7 @@ main:is(.askew,.rolling,.flipped,.shaking){background-color:var(--sky);transitio
 .runner header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 26px}
 .runner h2{font-size:27px;margin-right:auto}
 .runner .score{font-variant-numeric:tabular-nums}
+@media (max-width:560px){.runner .score{order:1;flex-basis:100%}}
 .runner header button{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.28em}
 .runner canvas{display:block;width:100%;height:auto;margin:10px 0 6px;cursor:pointer;touch-action:manipulation}
 .runner .hint{opacity:.8}

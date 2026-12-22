@@ -77,6 +77,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/favicon.png", get(files::favicon))
         .route("/favicon.ico", get(files::favicon))
         .route("/eggs/xkcd-327-bobby-tables.jpg", get(files::comic))
+        .route("/eggs/padoru.webp", get(files::padoru))
         .route("/google9c172585145d0cb6.html", get(files::google_verification))
         .route("/robots.txt", get(feeds::robots))
         .route("/sitemap.xml", get(feeds::sitemap))

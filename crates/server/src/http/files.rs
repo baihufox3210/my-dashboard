@@ -156,6 +156,10 @@ pub async fn comic() -> Response {
     file(assets::COMIC.to_vec(), "image/jpeg", A_DAY)
 }
 
+pub async fn padoru() -> Response {
+    file(assets::PADORU.to_vec(), "image/webp", A_DAY)
+}
+
 pub async fn google_verification() -> Response {
     file(assets::GOOGLE.to_vec(), "text/html; charset=utf-8", A_DAY)
 }

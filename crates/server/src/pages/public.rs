@@ -554,6 +554,7 @@ pub fn colophon(view: &View) -> Html {
                         li { a href="https://db-ip.com" { "IP Geolocation by DB-IP" } "，CC BY 4.0。" }
                         li { "台灣鄉鎮市區界線來自內政部，經 " a href="https://github.com/dkaoster/taiwan-atlas" { "taiwan-atlas" } " 整理，MIT。" }
                         li { a href="https://xkcd.com/327/" { "Exploits of a Mom" } "，xkcd，CC BY-NC 2.5。" }
+                        li { "padoru 彩蛋的圖由 ManaAlchemist 繪製，角色是 Fate 系列的 Nero Claudius。" }
                     }
                 }
             }

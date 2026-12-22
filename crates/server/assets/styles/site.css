@@ -70,7 +70,7 @@ main>.row,main>article>.row{padding-bottom:var(--between)}
 .top a{text-decoration:none}
 .mark{font:400 24px/1.3 var(--title);display:inline-flex;align-items:center;justify-self:start}
 .mark .moon-glyph{width:22px;height:22px;margin-right:12px;view-transition-name:moon}
-.top nav{display:flex;flex-wrap:wrap;gap:4px clamp(18px,2.2vw,30px)}
+.top nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px clamp(18px,2.2vw,30px)}
 .top nav a{color:var(--soft)}
 .top nav a:hover,.top nav a[aria-current]{color:var(--ink)}
 .top nav a[aria-current]{text-decoration-line:underline;text-decoration-color:currentColor;text-underline-offset:.4em}
@@ -271,7 +271,7 @@ body:has(.player) .bottom{padding-bottom:110px}
   .row{grid-template-columns:minmax(0,1fr)}
   .rail:empty{display:none}
   .top{padding-top:22px;row-gap:12px}
-  .top nav{gap:2px 20px}
+  .top nav{justify-content:space-between;gap:2px 12px}
   .hero{row-gap:30px}
   .hero .rail{width:min(52vw,230px)}
   .row>.label{position:static}

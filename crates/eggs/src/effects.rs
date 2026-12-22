@@ -2,7 +2,8 @@
 //! the page itself are moved with styles that are taken back at the end.
 
 use crate::achievements::unlock;
-use crate::{life, runner, zerg};
+use crate::pixels::{GALLOP, strip};
+use crate::{fountain, life, runner, zerg};
 use baihu_core::astro::{moon_phase, moon_picture};
 use baihu_core::sky::{Palette, Sky};
 use baihu_core::time::taipei;
@@ -86,12 +87,10 @@ pub fn play(effect: Effect) {
         Effect::Runner => runner::open(false),
         Effect::Zerg => zerg::start(),
         Effect::Sus => sus(),
-        Effect::Nyan => show(r#"<div class="egg flying nyan" aria-hidden="true"><i></i><span>🦊</span></div>"#, 4_500),
-        Effect::Fox => show(r#"<div class="egg running" aria-hidden="true"><span>🦊</span></div>"#, 3_200),
+        Effect::Nyan => show(&format!(r#"<div class="egg flying nyan" aria-hidden="true"><i></i>{}</div>"#, strip(&GALLOP, 4)), 4_500),
+        Effect::Fox => show(&format!(r#"<div class="egg running" aria-hidden="true">{}</div>"#, strip(&GALLOP, 4)), 3_200),
         Effect::Crab => show(r#"<div class="egg scuttling" aria-hidden="true"><i>用 Rust 重寫！</i><span>🦀</span></div>"#, 8_000),
-        Effect::Padoru => {
-            show(r#"<div class="egg flying padoru" aria-hidden="true"><span>🦊🎅</span><b>🛷</b><i>PADORU PADORU!</i></div>"#, 6_000);
-        }
+        Effect::Padoru => fountain::play(),
         Effect::NewYear => new_year(),
         Effect::Petals => rain(&["🦊", "🌸", "✨", "🍡", "🦊", "🌸"]),
         Effect::Fireworks => rain(&["🎆", "🎇", "✨", "🎉", "🦊"]),
