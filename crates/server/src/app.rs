@@ -1,7 +1,7 @@
 //! What every request can reach: settings, database, and the content kept in memory.
 
 use crate::config::Config;
-use crate::db::{self, Db, visits};
+use crate::db::{self, Db, content, visits};
 use crate::error::{Error, Result};
 use crate::geo::Geo;
 use crate::http::limits::Limits;
@@ -35,6 +35,7 @@ impl App {
         let secret = db.write_now(|c| db::secret(c))?;
         let signer = Signer::new(&secret);
         wallpaper::adopt(&config, &db)?;
+        db.write_now(|c| content::follow_titles(c, crate::now()))?;
         let library = Library::load(&db, &signer, &config)?;
         let views = Views::default();
         db.read_now(|c| {

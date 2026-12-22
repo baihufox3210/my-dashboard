@@ -282,7 +282,9 @@ body:has(.editor) .bottom{display:none}
 
 @media (max-width:759px){
   .side .filters{gap:2px 18px}
-  .leave{margin-top:2px}
+  .side:has(>.leave){flex-flow:row wrap;gap:2px 18px}
+  .side:has(>.leave) .filters{display:contents}
+  .leave{margin:0}
   .bars li{grid-template-columns:minmax(0,1fr) 28% 3em}
   .plot,.ticks{margin-left:34px}
   .rule{left:-34px;grid-template-columns:28px 1fr;gap:6px}

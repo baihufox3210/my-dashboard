@@ -41,10 +41,11 @@ pub fn editor(view: &View, editing: &Editing) -> Html {
     let f = &editing.fields;
     let library = &view.library;
     let article = editing.kind == Kind::Article;
-    let title = format!("{}{}", if f.title.is_empty() { "新的" } else { "編輯" }, editing.kind.label());
+    let kind = editing.kind.title();
+    let title = if f.title.is_empty() { format!("新しい{kind}") } else { format!("{kind}の編集") };
     let mut head = Head::hidden(view, &title, Section::Admin);
     if !f.title.is_empty() {
-        head.title = format!("編輯「{}」", f.title);
+        head.title = format!("「{}」の編集", f.title);
     }
     let rendered = library.render(&f.body, &view.app.config.site_url).html;
     let words = stats(&baihu_core::markdown::plain(&f.body));
@@ -58,7 +59,7 @@ pub fn editor(view: &View, editing: &Editing) -> Html {
                     input type="hidden" name="version" value=(editing.version);
                     @if editing.conflict { input type="hidden" name="force" value="1"; }
                     div.commands {
-                        a.back href="/admin/posts" { "回" (Tab::Posts.label()) }
+                        a.back href="/admin/posts" { "回「" (Tab::Posts.name()) "」" }
                         p.state role="status" { (state(editing, view.now)) }
                         p.meta data-words { (words.words) " 字，約 " (words.minutes) " 分鐘" }
                         span.views hidden { button type="button" data-show="write" aria-pressed="true" { "寫" } button type="button" data-show="read" aria-pressed="false" { "看" } }
@@ -87,12 +88,12 @@ pub fn editor(view: &View, editing: &Editing) -> Html {
                             @if editing.revisions > 0 { p { a href=(format!("/admin/history/{}", editing.id)) { "舊的版本" } "，" (editing.revisions) " 個" } }
                             @if editing.published && editing.drafted.is_some() { (confirm("丟掉沒發布的修改", "會回到網站上的那個版本。", "do", "discard")) }
                             @if editing.published { (confirm("下架", "網站上會看不到，內容會變成草稿。", "do", "unpublish")) }
-                            (confirm("刪除", "刪掉之後 30 天內可以在「系統」找回來。", "do", "delete"))
+                            (confirm("刪除", "刪掉之後 30 天內可以在「システム」找回來。", "do", "delete"))
                         }
                     }
                 }
                 div.stage {
-                    h1.quiet { (title) }
+                    h1.quiet lang="ja" { (title) }
                     p.problem role="alert" { (editing.problem) }
                     (picture_field("cover", &f.cover, Some(f.crop()), "封面"))
                     label.quiet for="title" { "標題" }

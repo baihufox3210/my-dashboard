@@ -15,6 +15,7 @@ pub mod visitor;
 use crate::app::App;
 use crate::eggs;
 use crate::error::Error;
+use crate::pages::layout::name_of;
 use crate::pages::public;
 use axum::Router;
 use axum::body::{Body, HttpBody, to_bytes};
@@ -200,31 +201,31 @@ fn is_html(response: &Response) -> bool {
 
 /// The page someone probably meant.
 fn guess(path: &str) -> Option<(&'static str, &'static str)> {
-    const KNOWN: [(&str, &str, &str); 17] = [
-        ("blog", "/blog", "文章"),
-        ("post", "/blog", "文章"),
-        ("article", "/blog", "文章"),
-        ("posts", "/blog", "文章"),
-        ("project", "/projects", "作品"),
-        ("projects", "/projects", "作品"),
-        ("work", "/projects", "作品"),
-        ("portfolio", "/projects", "作品"),
-        ("friend", "/friends", "朋友"),
-        ("friends", "/friends", "朋友"),
-        ("links", "/friends", "朋友"),
-        ("about", "/about", "關於"),
-        ("me", "/about", "關於"),
-        ("guestbook", "/guestbook", "留言"),
-        ("contact", "/guestbook", "留言"),
-        ("admin", "/admin", "管理"),
-        ("search", "/search", "搜尋"),
+    const KNOWN: [(&str, &str); 17] = [
+        ("blog", "/blog"),
+        ("post", "/blog"),
+        ("article", "/blog"),
+        ("posts", "/blog"),
+        ("project", "/projects"),
+        ("projects", "/projects"),
+        ("work", "/projects"),
+        ("portfolio", "/projects"),
+        ("friend", "/friends"),
+        ("friends", "/friends"),
+        ("links", "/friends"),
+        ("about", "/about"),
+        ("me", "/about"),
+        ("guestbook", "/guestbook"),
+        ("contact", "/guestbook"),
+        ("admin", "/admin"),
+        ("search", "/search"),
     ];
     let first = path.trim_matches('/').split('/').next()?.to_lowercase();
     if first.is_empty() {
         return None;
     }
     let (distance, found) = KNOWN.iter().map(|known| (distance(&first, known.0), known)).min_by_key(|(distance, _)| *distance)?;
-    (distance <= 2 && distance < found.0.len()).then_some((found.1, found.2))
+    (distance <= 2 && distance < found.0.len()).then_some((found.1, name_of(found.1)))
 }
 
 /// How many letters have to be changed, added or removed to get from one word to the other.

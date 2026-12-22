@@ -86,7 +86,7 @@ music          播放或暫停，也可以 music next、music prev
 sky            換天色：sky day、sky night、sky auto
 moon           現在的月亮
 achievements   你找到的成就
-certificate    通關證書
+certificate    找齊彩蛋的證書
 fortune  date  echo  history  clear  exit";
 
 const TOYS: &str = "\
