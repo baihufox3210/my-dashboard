@@ -27,6 +27,10 @@
 [data-sky]{--moon:var(--ink);--shade:transparent}
 :is([data-sky=day],[data-sky=dawn]){--moon:#fff;--shade:color-mix(in srgb,var(--soft) 60%,var(--sky))}
 
+/* The ribbon through the name in the corner, deep enough to be seen on the sky it is on. */
+[data-sky]{--r1:#ff6b64;--r2:#ff9b66;--r3:#ffd54a;--r4:#aee05c;--r5:#35cdd0}
+:is([data-sky=day],[data-sky=dawn]){--r1:#e0524f;--r2:#ee7a45;--r3:#e0980f;--r4:#7fa92f;--r5:#1a9ea6}
+
 *,::before,::after{box-sizing:border-box}
 [hidden]{display:none!important}
 
@@ -105,12 +109,14 @@ main:has(>.more)>:is(.stage,.more){overflow-y:auto;overscroll-behavior:contain}
 
 .top a{text-decoration:none}
 .mark{display:flex;align-items:center;font:400 20px/1 var(--title);letter-spacing:.02em;white-space:nowrap}
+.mark svg{display:block;width:auto;height:calc(var(--bar)*.36);aspect-ratio:4038/319}
+.turning .mark stop{transition:stop-color .9s}
 .menu,.menu span+span{display:none}
 .top nav{position:static;inset:auto;display:flex;gap:clamp(20px,2.6vw,44px);width:auto;height:auto;margin:0;padding:0;letter-spacing:.1em;border:0;background:none;color:inherit;overflow:visible}
 /* The line under the bar is thicker where you are. */
 .top nav a{display:flex;align-items:center;margin:0 -.1em -1px 0;padding-top:2px;border-bottom:2px solid transparent;color:var(--soft)}
 .top nav a:hover,.top nav a[aria-current]{color:var(--ink)}
-.top nav a[aria-current]{border-color:var(--ink)}
+.top nav a[aria-current]{border-image:linear-gradient(90deg,var(--r1),var(--r2),var(--r3),var(--r4),var(--r5)) 1}
 .top :is(a,.menu){position:relative}
 .top :is(a,.menu):focus-visible{outline:0}
 .top :is(a,.menu):focus-visible::after{content:"";position:absolute;inset:7px -9px;border:2px solid;border-radius:2px}
@@ -379,7 +385,7 @@ pre .c{color:var(--soft);font-style:italic}
   html,html:has(main>.more){background:var(--pale);scroll-padding-top:calc(var(--bar) + 14px)}
   body{font-size:16.5px}
   .top{gap:12px;padding-right:0}
-  .menu{display:block;padding:0 calc(var(--edge) - .1em) 0 var(--edge);letter-spacing:.1em}
+  .menu{display:block;padding:0 calc(var(--edge) - .1em) 0 var(--edge);letter-spacing:.1em;white-space:nowrap}
   .top .menu:focus-visible::after{inset-inline:calc(var(--edge) - 9px)}
   .top nav{position:fixed;inset:var(--bar) 0 0;display:none;align-content:center;justify-items:start;gap:0;padding:0 var(--edge);background:var(--pale);color:var(--ink);font:400 33px/1.4 var(--title);overflow-y:auto}
   .top nav:popover-open{display:grid}
@@ -427,6 +433,7 @@ pre .c{color:var(--soft);font-style:italic}
 /* The narrowest phones have no room for the moon in the bar, nor for the note beside the last line. */
 @media (max-width:349px){
   .mark{font-size:16.5px}
+  .mark svg{height:16px}
   .progress{display:none}
   .bottom{padding-bottom:74px}
 }

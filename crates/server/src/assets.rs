@@ -21,6 +21,10 @@ pub static WHOLE_FONT: LazyLock<String> = LazyLock::new(|| {
     format!("@font-face{{font-family:TitleAll;src:url(/font/all-{font}.ttf) format(\"truetype\");font-display:swap}}")
 });
 
+/// The name of the site drawn as lettering, and the name it says.
+pub static LOGO: &str = include_str!("../assets/static/logo.svg");
+pub const LOGO_SAYS: &str = "Baihu Personal Website";
+
 pub static ICON: &[u8] = include_bytes!("../assets/static/icon.png");
 pub static FAVICON: &[u8] = include_bytes!("../assets/static/favicon.png");
 pub static COMIC: &[u8] = include_bytes!("../assets/static/xkcd-327-bobby-tables.jpg");

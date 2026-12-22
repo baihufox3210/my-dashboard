@@ -576,12 +576,17 @@ async fn songs() {
 async fn the_profile() {
     let site = site();
     let cookie = site.sign_in().await;
+    let drawn = site.get("/").await.text();
+    assert!(
+        drawn.contains("<a class=\"mark\" href=\"/\"><svg") && drawn.contains(r#"<span class="quiet">Baihu Personal Website</span></a>"#)
+    );
     let form = "site_name=S&name=N&introduction=%E5%97%A8&quote=&tags=a%2Cb&update_title=&update_text=&biography=**x**&experience=\
         &avatar_messages=one%0D%0Atwo&social_name=GitHub&social_url=https%3A%2F%2Fgithub.com%2Fx&social_name=&social_url=";
     assert_eq!(site.post_as("/admin/profile", form, &cookie).await.header("location"), "/admin/profile?done=saved");
     let saved = site.app.library().site.clone();
     assert_eq!((saved.tags.len(), saved.avatar_messages.len(), saved.socials.len()), (2, 2, 1));
-    assert!(site.get("/about").await.text().contains("<strong>x</strong>"));
+    let renamed = site.get("/about").await.text();
+    assert!(renamed.contains("<strong>x</strong>") && renamed.contains(r#"<a class="mark" href="/">S</a>"#));
     let wrong = site.post_as("/admin/profile", "site_name=S&name=&introduction=kept", &cookie).await;
     assert!(wrong.status == 400 && wrong.text().contains("kept</textarea>"));
     assert_eq!(site.app.library().site, saved);

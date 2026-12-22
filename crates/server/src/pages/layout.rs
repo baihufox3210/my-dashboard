@@ -177,11 +177,16 @@ fn april_fools(now: i64) -> bool {
     (today.month, today.day) == (4, 1)
 }
 
+/// The lettering, or plain text when the owner calls the site something else.
+fn name(site: &str) -> Html {
+    html! { @if site == assets::LOGO_SAYS { (Raw(assets::LOGO)) span.quiet { (site) } } @else { (site) } }
+}
+
 fn header(view: &View, current: Section) -> Html {
     let here = |section| (section == current).then_some("page");
     html! {
         header.top {
-            a.mark href="/" { (view.library.site.site_name) }
+            a.mark href="/" { (name(&view.library.site.site_name)) }
             button.menu type="button" popovertarget="menu" { span { "選單" } span { "關閉" } }
             nav #menu popover="auto" aria-label="主選單" {
                 @for (section, path, label) in NAVIGATION { a href=(path) aria-current=[here(section)] { (label) } }
