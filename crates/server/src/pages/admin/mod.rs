@@ -30,22 +30,21 @@ pub enum Tab {
     System,
 }
 
-/// The last column is what a link says to people who point at it.
-const TABS: [(Tab, &str, &str, &str); 9] = [
-    (Tab::Overview, "/admin", "概要", "總覽"),
-    (Tab::Posts, "/admin/posts", "記事と作品", "文章與作品"),
-    (Tab::Guestbook, "/admin/guestbook", "伝言板", "留言板"),
-    (Tab::Friends, "/admin/friends", "友だち", "朋友"),
-    (Tab::Music, "/admin/music", "音楽", "音樂"),
-    (Tab::Profile, "/admin/profile", "プロフィール", "個人資料"),
-    (Tab::Wallpaper, "/admin/wallpaper", "壁紙", "桌布"),
-    (Tab::Visits, "/admin/visits", "アクセス解析", "流量"),
-    (Tab::System, "/admin/system", "システム", "系統"),
+const TABS: [(Tab, &str, &str); 9] = [
+    (Tab::Overview, "/admin", "總覽"),
+    (Tab::Posts, "/admin/posts", "文章與作品"),
+    (Tab::Guestbook, "/admin/guestbook", "留言"),
+    (Tab::Friends, "/admin/friends", "朋友"),
+    (Tab::Music, "/admin/music", "音樂"),
+    (Tab::Profile, "/admin/profile", "個人資料"),
+    (Tab::Wallpaper, "/admin/wallpaper", "桌布"),
+    (Tab::Visits, "/admin/visits", "流量"),
+    (Tab::System, "/admin/system", "系統"),
 ];
 
 impl Tab {
-    fn name(self) -> &'static str {
-        TABS.iter().find(|(tab, ..)| *tab == self).map_or("", |(_, _, name, _)| name)
+    fn label(self) -> &'static str {
+        TABS.iter().find(|(tab, ..)| *tab == self).map_or("", |(.., label)| label)
     }
 }
 
@@ -53,7 +52,7 @@ impl Tab {
 const NOTICES: [(&str, &str); 14] = [
     ("saved", "存好了。"),
     ("unpublished", "已經下架，內容留在草稿裡。"),
-    ("deleted", "刪掉了。30 天內可以在「システム」找回來。"),
+    ("deleted", "刪掉了。30 天內可以在「系統」找回來。"),
     ("discarded", "丟掉沒發布的修改了，下面是網站上的版本。"),
     ("restored", "找回來了，放在草稿裡。"),
     ("revived", "下面是舊的版本，發布之後才會換上去。"),
@@ -80,7 +79,7 @@ pub fn desk(view: &View, tab: Tab, title: &str, main: Html) -> Html {
         &Head::hidden(view, title, Section::Admin),
         html! {
             aside.side {
-                nav.filters lang="ja" aria-label="管理" { @for (other, path, name, meaning) in TABS { a href=(path) title=(meaning) aria-current=[(other == tab).then_some("page")] { (name) } } }
+                nav.filters aria-label="管理" { @for (other, path, label) in TABS { a href=(path) aria-current=[(other == tab).then_some("page")] { (label) } } }
                 form.leave method="post" action="/logout" { button { "登出" } }
             }
             div.stage.bench {
@@ -154,7 +153,7 @@ mod tests {
 
     #[test]
     fn notices_come_from_a_list() {
-        assert_eq!(notice("/admin/posts?done=deleted"), Some("刪掉了。30 天內可以在「システム」找回來。"));
+        assert_eq!(notice("/admin/posts?done=deleted"), Some("刪掉了。30 天內可以在「系統」找回來。"));
         assert_eq!(notice("/admin/x?a=1&done=saved"), Some("存好了。"));
         assert_eq!(notice("/admin/x?done=%3Cb%3E"), None);
         assert_eq!(notice("/admin"), None);

@@ -40,8 +40,7 @@ pub enum Section {
     Other,
 }
 
-/// The titles of pages and of their parts are in Japanese, and everything else is in Chinese. The
-/// last column is what a link says to people who point at it.
+/// Japanese navigation labels and their Chinese equivalents.
 const NAVIGATION: [(Section, &str, &str, &str); 7] = [
     (Section::Articles, "/blog", "記事", "文章"),
     (Section::Projects, "/projects", "作品", "作品"),
@@ -52,9 +51,9 @@ const NAVIGATION: [(Section, &str, &str, &str); 7] = [
     (Section::Admin, "/admin", "管理", "管理"),
 ];
 
-/// The name of a page that is in the navigation.
+/// The Chinese name used when suggesting a page.
 pub fn name_of(path: &str) -> &'static str {
-    NAVIGATION.iter().find(|(_, other, ..)| *other == path).map_or("", |(_, _, name, _)| name)
+    NAVIGATION.iter().find(|(_, other, ..)| *other == path).map_or("", |(_, _, _, meaning)| meaning)
 }
 
 /// HTML made by `core::markdown` or written here, which must not be escaped again.

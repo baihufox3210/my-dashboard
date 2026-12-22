@@ -162,11 +162,10 @@ pub fn open(offline: bool) {
         return;
     }
     unlock("dino");
-    let (title, why) =
-        if offline { ("オフラインです", "沒有網路。趁它回來前跑一下吧。") } else { ("きつねダッシュ", "") };
+    let (title, why) = if offline { ("沒有網路連線", "趁網路回來前跑一下吧。") } else { ("狐狸跑酷", "") };
     let hint = format!("{why}{}開始，跑起來之後也是這樣跳。", how());
     let dialog = from_html(&format!(
-        r#"<dialog class="runner" aria-label="狐狸跑酷"><header><h2 lang="ja">{title}</h2><p class="score"></p><button type="button">關閉</button></header><div></div><p class="hint">{hint}</p></dialog>"#
+        r#"<dialog class="runner" aria-label="狐狸跑酷"><header><h2>{title}</h2><p class="score"></p><button type="button">關閉</button></header><div></div><p class="hint">{hint}</p></dialog>"#
     ));
     let Some(dialog) = dialog.and_then(|dialog| dialog.dyn_into::<HtmlDialogElement>().ok()) else { return };
     let width = if screen().0 < 600.0 { NARROW } else { WIDTH };

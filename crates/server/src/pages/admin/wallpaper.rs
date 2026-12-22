@@ -14,9 +14,9 @@ pub fn wallpaper(view: &View, shown: Device, problem: &str) -> Html {
     desk(
         view,
         Tab::Wallpaper,
-        Tab::Wallpaper.name(),
+        "桌布",
         html! {
-            header.heading { h1 lang="ja" { (Tab::Wallpaper.name()) } }
+            header.heading { h1 { "桌布" } }
             form.write method="post" action="/admin/wallpaper" enctype="multipart/form-data" data-unsaved {
                 p.problem role="alert" { (problem) }
                 fieldset.switch {
@@ -36,7 +36,7 @@ pub fn wallpaper(view: &View, shown: Device, problem: &str) -> Html {
                 button.button { "儲存" }
             }
             @if let Some(wallpaper) = wallpaper {
-                section { h2 lang="ja" { "一日のうつろい" } @for (device, _) in names { (samples(wallpaper, device)) } }
+                section { h2 { "一天裡的樣子" } @for (device, _) in names { (samples(wallpaper, device)) } }
             }
         },
     )

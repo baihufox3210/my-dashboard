@@ -5,13 +5,13 @@ use super::public::moonlight;
 use maud::{Html, html};
 
 pub fn form(view: &View, username: &str, problem: &str, next: &str) -> Html {
-    let head = Head::hidden(view, "管理者ログイン", Section::Other);
+    let head = Head::hidden(view, "管理員登入", Section::Other);
     page(
         view,
         &head,
         html! {
             aside.side {
-                h1 lang="ja" { "ログイン" }
+                h1 { "登入" }
                 form.write method="post" action="/login" {
                     input type="hidden" name="next" value=(next);
                     label { "帳號" input name="username" required value=(username) autocomplete="username" autocapitalize="none" spellcheck="false" autofocus[username.is_empty()]; }
@@ -27,13 +27,13 @@ pub fn form(view: &View, username: &str, problem: &str, next: &str) -> Html {
 
 /// The answer to an injection attempt: what the statement would have been, and why it did nothing.
 pub fn injection(view: &View, username: &str, password: &str, flag: Option<&str>) -> Html {
-    let head = Head::hidden(view, "Bobby Tables 参上", Section::Other);
+    let head = Head::hidden(view, "Bobby Tables 來了", Section::Other);
     page(
         view,
         &head,
         html! {
             aside.side data-unlock="bobby-tables" {
-                h1 lang="ja" { "Bobby Tables 参上" }
+                h1 { "Bobby Tables 來了" }
                 p { "這裡的登入不會把你打的字接進 SQL，所以什麼事都沒發生。不過很高興你有試。" }
             }
             div.stage {

@@ -11,10 +11,10 @@ pub fn guestbook(view: &View, entries: &[Entry], total: i64, unanswered: i64, pa
     desk(
         view,
         Tab::Guestbook,
-        Tab::Guestbook.name(),
+        "留言",
         html! {
             header.heading {
-                h1 lang="ja" { (Tab::Guestbook.name()) }
+                h1 { "留言" }
                 p.lead { @if total == 0 { "還沒有人留言。" } @else { "一共 " (thousands(total)) " 則" @if unanswered > 0 { "，" (thousands(unanswered)) " 則還沒回" } "。" } }
             }
             section {

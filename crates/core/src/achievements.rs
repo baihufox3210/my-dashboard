@@ -72,7 +72,7 @@ pub fn required() -> impl Iterator<Item = &'static Achievement> {
 }
 
 /// Words the easter eggs show in the title font, which only has the characters it is told about.
-pub const BIG_WORDS: &str = "新年快樂恭喜你發財精彩全実績解除達成証明書茲證明神秘的訪客找到了網站的所有彩蛋，個成就年月日農曆正二三四五六七八九十廿初閏きつねダッシュオフラインです";
+pub const BIG_WORDS: &str = "新年快樂恭喜你發財精彩全成就達通關證書茲明神秘的訪客找到了網站所有蛋個農曆正二三四五六七八九十廿初閏baihu0123456789狐狸跑酷沒路連線詐騙集團後台長這樣証，月日";
 
 #[cfg(test)]
 mod tests {

@@ -50,16 +50,16 @@ pub fn list(view: &View, drafts: &[Draft], views: &HashMap<String, i64>) -> Html
     desk(
         view,
         Tab::Posts,
-        Tab::Posts.name(),
+        "文章與作品",
         html! {
             header.heading {
-                h1 lang="ja" { (Tab::Posts.name()) }
+                h1 { "文章與作品" }
                 p.actions { a.button href="/admin/new/article" { "寫文章" } a.button.quietly href="/admin/new/project" { "新的作品" } }
             }
-            @if !unpublished.is_empty() { section { h2 lang="ja" { "下書き" } @for draft in unpublished { (draft_item(draft, view.now)) } } }
+            @if !unpublished.is_empty() { section { h2 { "草稿" } @for draft in unpublished { (draft_item(draft, view.now)) } } }
             @for kind in [Kind::Article, Kind::Project] {
                 section {
-                    h2 lang="ja" { (kind.title()) }
+                    h2 { (kind.label()) }
                     @if view.library.list(kind).is_empty() { p.empty { "還沒有發布過" (kind.label()) "。" } }
                     @for entry in view.library.list(kind) {
                         (entry_item(entry, views.get(&entry.post.id).copied().unwrap_or(0), changed.contains(entry.post.id.as_str()), view.now))
@@ -74,10 +74,10 @@ pub fn history(view: &View, id: &str, title: &str, revisions: &[SavedRevision]) 
     desk(
         view,
         Tab::Posts,
-        "変更履歴",
+        "舊的版本",
         html! {
             header.heading {
-                h1 lang="ja" { "変更履歴" }
+                h1 { "舊的版本" }
                 p.lead { a href=(format!("/admin/edit/{id}")) { (name(title)) } }
             }
             section {
@@ -99,7 +99,7 @@ pub fn old_version(view: &View, revision: &SavedRevision) -> Html {
     desk(
         view,
         Tab::Posts,
-        "変更履歴",
+        "舊的版本",
         html! {
             header.heading {
                 h1 { (name(&f.title)) }

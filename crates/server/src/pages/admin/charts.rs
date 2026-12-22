@@ -31,7 +31,7 @@ pub fn columns(title: &str, unit: &str, series: &[&str], items: &[Column]) -> Ht
     let (step, top) = axis(most);
     html! {
         figure.chart {
-            figcaption lang="ja" { (title) }
+            figcaption { (title) }
             @if series.len() > 1 { p.legend { @for name in series { span { i {} (name) } } } }
             div.plot style=(format!("--top:{top}")) {
                 @for line in (step..=top).step_by(step as usize) { span.rule style=(format!("--v:{line}")) { (thousands(line)) } }
@@ -78,7 +78,7 @@ pub fn bars(title: &str, unit: &str, items: &[Bar]) -> Html {
     let most = items.iter().map(|item| item.value).max().unwrap_or(1).max(1);
     html! {
         figure.bars {
-            figcaption lang="ja" { (title) }
+            figcaption { (title) }
             @if items.is_empty() { p.empty { "還沒有紀錄。" } }
             ol {
                 @for item in items {

@@ -142,19 +142,19 @@ pub fn visits(view: &View, report: &Report, days: i64, latest: &[Visit]) -> Html
     desk(
         view,
         Tab::Visits,
-        Tab::Visits.name(),
+        "流量",
         html! {
             header.heading {
-                h1 lang="ja" { (Tab::Visits.name()) }
+                h1 { "流量" }
                 nav.filters aria-label="期間" { @for (length, label) in PERIODS { a href=(format!("/admin/visits?days={length}")) aria-current=[(length == days).then_some("true")] { (label) } } }
             }
             section.summary { (summary(report, days)) }
             section {
-                @if days > 1 { (columns("日別", "次", &["瀏覽"], &daily_columns(report))) }
-                (columns("時間帯別（台湾時間）", "次", &["瀏覽"], &hours))
+                @if days > 1 { (columns("每天", "次", &["瀏覽"], &daily_columns(report))) }
+                (columns("一天裡的時段（台灣時間）", "次", &["瀏覽"], &hours))
             }
             section {
-                h2 lang="ja" { "訪問者" }
+                h2 { "訪客" }
                 p.meta { "依瀏覽次數排，最多 50 個。點 IP 看每一次瀏覽。" }
                 @if report.top.is_empty() { p.empty { "還沒有紀錄。" } } @else {
                     div.table {
@@ -178,19 +178,19 @@ pub fn visits(view: &View, report: &Report, days: i64, latest: &[Visit]) -> Html
                 }
             }
             section {
-                h2 lang="ja" { "最近の閲覧" }
+                h2 { "最近的瀏覽" }
                 (log_table(view, latest))
                 @if !latest.is_empty() { p { a href="/admin/visits/log" { "看全部紀錄" } } }
             }
             section.pairs-of-charts {
-                (bars("ページ", "次", &simple(&report.pages, page_name)))
-                (bars("記事と作品", "次", &posts))
-                (bars("地域", "次", &places))
-                (bars("流入元", "次", &simple(&report.sources, source_name)))
-                (bars("参照元サイト", "次", &referrers))
-                (bars("端末", "次", &simple(&report.devices, device_name)))
-                (bars("ブラウザ", "次", &simple(&report.browsers, |name| name)))
-                (bars("OS", "次", &simple(&report.systems, |name| name)))
+                (bars("頁面", "次", &simple(&report.pages, page_name)))
+                (bars("文章與作品", "次", &posts))
+                (bars("地區", "次", &places))
+                (bars("從哪裡來", "次", &simple(&report.sources, source_name)))
+                (bars("來源網站", "次", &referrers))
+                (bars("裝置", "次", &simple(&report.devices, device_name)))
+                (bars("瀏覽器", "次", &simple(&report.browsers, |name| name)))
+                (bars("作業系統", "次", &simple(&report.systems, |name| name)))
             }
             p.meta { "單筆紀錄和 IP 保留 " (view.app.config.visit_days) " 天，每日總數保留 400 天。你自己登入後的瀏覽不會算進去。" }
         },
@@ -231,17 +231,17 @@ pub fn log(view: &View, visits: &[Visit], ip: Option<&str>) -> Html {
     desk(
         view,
         Tab::Visits,
-        "閲覧履歴",
+        "瀏覽紀錄",
         html! {
             header.heading {
-                h1 lang="ja" { "閲覧履歴" }
+                h1 { "瀏覽紀錄" }
                 p.lead { @match ip { Some(ip) => { (ip) " 的每一次瀏覽，新的在前面。" } None => "每一次瀏覽，重複的也算，新的在前面。" } }
                 form.inline action="/admin/visits/log" {
                     label.quiet for="ip" { "IP" }
                     input #ip name="ip" value=(ip.unwrap_or_default()) placeholder="只看一個 IP" autocapitalize="none" spellcheck="false";
                     button.button.quietly { "找" }
                     @if ip.is_some() { a href="/admin/visits/log" { "看全部" } }
-                    a href="/admin/visits" { "回「" (Tab::Visits.name()) "」" }
+                    a href="/admin/visits" { "回流量" }
                 }
             }
             section {

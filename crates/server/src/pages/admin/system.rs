@@ -38,11 +38,11 @@ pub fn system(view: &View, facts: &Facts) -> Html {
     desk(
         view,
         Tab::System,
-        Tab::System.name(),
+        "系統",
         html! {
-            header.heading { h1 lang="ja" { (Tab::System.name()) } }
+            header.heading { h1 { "系統" } }
             section {
-                h2 lang="ja" { "バックアップ" }
+                h2 { "備份" }
                 p { "每天自動備份一次資料庫，留最近 14 份。圖片、音樂和 PDF 在 " code { (view.app.config.uploads.display()) } "，要另外備份。" }
                 form.actions method="post" action="/admin/system/backup" { button.button.quietly { "現在備份" } }
                 @if !facts.backups.is_empty() {
@@ -53,7 +53,7 @@ pub fn system(view: &View, facts: &Facts) -> Html {
             }
             @if !facts.deleted.is_empty() {
                 section {
-                    h2 lang="ja" { "削除した記事と作品" }
+                    h2 { "刪掉的文章和作品" }
                     p.meta { "30 天後會真的消失。" }
                     ul.plain {
                         @for revision in &facts.deleted {
@@ -68,7 +68,7 @@ pub fn system(view: &View, facts: &Facts) -> Html {
                 }
             }
             section {
-                h2 lang="ja" { "ログイン中の端末" }
+                h2 { "登入中的裝置" }
                 ul.plain {
                     @for session in &facts.sessions {
                         li {
@@ -85,14 +85,14 @@ pub fn system(view: &View, facts: &Facts) -> Html {
                 }
             }
             section {
-                h2 lang="ja" { "このプログラム" }
+                h2 { "這個程式" }
                 p {
                     "baihu " (crate::version()) "，" (moment(view.app.awake_since, view.now)) " 啟動。資料庫 " (megabytes(facts.database)) "，"
                     (thousands(library.uploads.len() as i64)) " 個檔案共 " (megabytes(stored)) "。"
                     @if view.app.geo.available() { "訪客地區可以查到城市和鄉鎮市區。" } @else { "沒有地區資料庫，只看得到 Cloudflare 提供的地區。" }
                 }
             }
-            @if !facts.activity.is_empty() { section { h2 lang="ja" { "最近の操作" } (activity_list(&facts.activity, view.now)) } }
+            @if !facts.activity.is_empty() { section { h2 { "最近做了什麼" } (activity_list(&facts.activity, view.now)) } }
         },
     )
 }

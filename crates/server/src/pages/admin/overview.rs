@@ -110,19 +110,19 @@ pub fn overview(view: &View, facts: &Facts) -> Html {
     desk(
         view,
         Tab::Overview,
-        Tab::Overview.name(),
+        "總覽",
         html! {
             header.heading {
-                h1 lang="ja" { (Tab::Overview.name()) }
+                h1 { "總覽" }
                 p.lead { "上線第 " (thousands(days.max(1))) " 天，有 " (library.articles.len()) " 篇文章和 " (library.projects.len()) " 件作品，一共 " (thousands(words as i64)) " 個字。" }
                 p.actions { a.button href="/admin/new/article" { "寫文章" } a.button.quietly href="/admin/new/project" { "新的作品" } }
             }
             @if !facts.drafts.is_empty() {
-                section { h2 lang="ja" { "書きかけ" } @for draft in &facts.drafts { (draft_item(draft, view.now)) } }
+                section { h2 { "還沒寫完" } @for draft in &facts.drafts { (draft_item(draft, view.now)) } }
             }
             @if facts.unanswered > 0 {
                 section {
-                    h2 lang="ja" { "返信待ちの伝言" }
+                    h2 { "還沒回的留言" }
                     @for entry in &facts.waiting {
                         p.waiting-message { b { (entry.name) } " " (mood_emoji(&entry.mood)) " " (entry.message) " " small.meta { (ago(entry.created_at, view.now)) } }
                     }
@@ -130,24 +130,24 @@ pub fn overview(view: &View, facts: &Facts) -> Html {
                 }
             }
             section {
-                h2 lang="ja" { "この二週間の閲覧" }
+                h2 { "這兩週的瀏覽" }
                 p.lead {
                     "今天 " b { (thousands(facts.today.total)) } " 次，來自 " b { (thousands(facts.today.visitors)) } " 個 IP；昨天 " b { (thousands(facts.today.previous)) } " 次。"
                 }
                 p.meta { "累計 " (thousands(total)) " 次，現在 " (view.app.presence.count(view.now)) " 人在看。" }
-                (columns("日別の閲覧数", "次", &["瀏覽"], &daily_columns(&facts.fortnight)))
+                (columns("每天的瀏覽次數", "次", &["瀏覽"], &daily_columns(&facts.fortnight)))
                 @if let Some(top) = facts.today.top.first() { p.meta { "今天看最多的是 " (log_link(&top.ip)) "，" (thousands(top.views)) " 次。" } }
                 p { a href="/admin/visits" { "看完整的流量" } }
             }
             section {
-                h2 lang="ja" { "半年間の更新" }
-                (columns("月別の公開と更新", "篇", &["發布", "更新"], &months(view)))
+                h2 { "半年來的發布" }
+                (columns("每個月發布和更新的篇數", "篇", &["發布", "更新"], &months(view)))
                 @let categories = library.categories(Kind::Article);
                 @if !categories.is_empty() {
                     p.meta { "文章分類：" @for (index, (name, count)) in categories.iter().enumerate() { @if index > 0 { "、" } a href=(format!("/blog?category={}", crate::pages::public::encode(name))) { (name) } " " (count) } }
                 }
             }
-            @if !facts.activity.is_empty() { section { h2 lang="ja" { "最近の操作" } (activity_list(&facts.activity, view.now)) } }
+            @if !facts.activity.is_empty() { section { h2 { "最近做了什麼" } (activity_list(&facts.activity, view.now)) } }
             p.meta { "最後一次改動內容：" @match library.changed() { Some(at) => (moment(at, view.now)), None => "還沒有" } }
         },
     )

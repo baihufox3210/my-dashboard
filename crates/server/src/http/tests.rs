@@ -57,7 +57,7 @@ async fn titles_have_their_font() {
     let injection = site.post("/login", "username=%27+OR+1%3D1+--&password=x").await.text();
     assert!(injection.contains("Bobby Tables"));
     let trouble = site.post("/blog", "").await.text();
-    assert!(trouble.contains("問題が"), "{trouble}");
+    assert!(trouble.contains("這裡出了點問題"), "{trouble}");
     pages.extend([("an injection", injection), ("a problem", trouble)]);
     let (mut checked, mut problems) = (0, String::new());
     for (path, page) in &pages {

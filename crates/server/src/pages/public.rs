@@ -45,11 +45,6 @@ fn onward(to: &str) -> Html {
     html! { a.down href=(to) aria-label="往下看" { svg viewBox="0 0 30 16" aria-hidden="true" { path d="M2 2l13 11L28 2" {} } } }
 }
 
-/// Whether a text the owner wrote is in Japanese.
-fn kana(text: &str) -> bool {
-    text.chars().any(|c| ('ぁ'..='ヿ').contains(&c))
-}
-
 fn words(tags: &[String]) -> Html {
     html! { @if !tags.is_empty() { p.words { @for tag in tags { span { "#" (tag) } } } } }
 }
@@ -90,7 +85,7 @@ pub fn home(view: &View) -> Html {
     let introduced = !library.statement.is_empty() || !site.update_text.is_empty();
     let mut head = Head::new(
         view,
-        "自己紹介、作品集とブログ",
+        "個人介紹、作品集與 Blog",
         &format!("{} 的個人網站：個人介紹、作品集與 Blog。{}", site.name, shorten(&squeeze(&site.introduction), 80)),
         "/",
         Section::Home,
@@ -113,7 +108,7 @@ pub fn home(view: &View) -> Html {
                 section.introduction.page #introduction data-page tabindex="-1" aria-label="介紹" {
                     @if !library.statement.is_empty() { p.statement data-long[library.statement.chars().count() > 48] { (library.statement) } }
                     div.now {
-                        @if !site.update_text.is_empty() { h2.label lang=[kana(&site.update_title).then_some("ja")] { (site.update_title) } div.prose { (Raw(&library.update)) } }
+                        @if !site.update_text.is_empty() { h2.label { (site.update_title) } div.prose { (Raw(&library.update)) } }
                         (words(&site.tags))
                         p { a href="/about" { "更多關於我" } }
                     }
@@ -148,11 +143,11 @@ pub fn home(view: &View) -> Html {
 fn latest(view: &View, kind: Kind, most: usize) -> Html {
     let entries = view.library.list(kind);
     let (all, title, sizes) =
-        if kind == Kind::Article { ("/blog", "最新記事", HOME_SIZES) } else { ("/projects", "作品", WORKS_SIZES) };
+        if kind == Kind::Article { ("/blog", "最新文章", HOME_SIZES) } else { ("/projects", "作品", WORKS_SIZES) };
     html! {
         @if !entries.is_empty() {
             section {
-                h2.label lang="ja" { (title) small lang="zh-Hant-TW" { a href=(all) aria-label=(format!("全部{}", kind.label())) { "全部" } } }
+                h2.label { (title) small { a href=(all) aria-label=(format!("全部{}", kind.label())) { "全部" } } }
                 div.posts { @for (index, entry) in entries.iter().take(most).enumerate() { (post(view, entry, sizes, index > 1)) } }
             }
         }
@@ -206,7 +201,7 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
         Kind::Project => ("/projects", Section::Projects, format!("{} 正在進行與完成的作品。", library.site.name)),
     };
     let title = match kind {
-        Kind::Article => "Blog 記事",
+        Kind::Article => "Blog 文章",
         Kind::Project => "Projects 作品集",
     };
     let shown: Vec<&Entry> = library
@@ -226,7 +221,7 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
         &head,
         html! {
             aside.side {
-                h1 lang=[filtered.is_none().then_some("ja")] { @match filter.tag { Some(tag) => { "#" (tag) } None => (filter.category.unwrap_or(kind.title())) } }
+                h1 { @match filter.tag { Some(tag) => { "#" (tag) } None => (filter.category.unwrap_or(kind.label())) } }
                 nav.filters aria-label="分類" {
                     a href=(path) aria-current=[filtered.is_none().then_some("true")] { "全部" }
                     @for (name, _) in library.categories(kind) {
@@ -235,7 +230,7 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
                 }
                 @if !library.tags(kind).is_empty() {
                     details.fold open[filter.tag.is_some()] {
-                        summary lang="ja" { "タグ" }
+                        summary { "標籤" }
                         nav.filters.tags aria-label="標籤" {
                             @for (name, _) in library.tags(kind).into_iter().take(24) {
                                 a href=(link("tag", name)) aria-current=[(filter.tag == Some(name)).then_some("true")] { "#" (name) }
@@ -342,7 +337,7 @@ pub fn reading(view: &View, entry: &Entry, reactions: &Reactions) -> Html {
                 }
                 @if entry.headings.len() > 1 {
                     details.fold.toc open[!on_phone] {
-                        summary lang="ja" { "目次" }
+                        summary { "目錄" }
                         ol { @for heading in &entry.headings { li data-level=(heading.level) { a href=(format!("#{}", heading.id)) { (heading.text) } } } }
                     }
                 }
@@ -391,13 +386,13 @@ pub fn reaction_form(entry: &Entry, reactions: &Reactions) -> Html {
 }
 
 pub fn friends(view: &View) -> Html {
-    let head = Head::new(view, "Friends 友だち", "喜歡的創作者與朋友的網站。", "/friends", Section::Friends);
+    let head = Head::new(view, "Friends 友站", "喜歡的創作者與朋友的網站。", "/friends", Section::Friends);
     let list = &view.library.friends;
     page(
         view,
         &head,
         html! {
-            aside.side { h1 lang="ja" { "友だち" } }
+            aside.side { h1 { "朋友" } }
             div.stage {
                 @if list.is_empty() { p.empty { "還沒有朋友的網站，晚點再來看看。" } }
                 div.friends { @for friend in list { (friend_card(view, friend)) } }
@@ -427,8 +422,8 @@ pub fn about(view: &View) -> Html {
     let site = &library.site;
     let description =
         if site.introduction.is_empty() { format!("關於 {}。", site.name) } else { shorten(&squeeze(&site.introduction), 120) };
-    let mut head = Head::new(view, "About わたしについて", &description, "/about", Section::About);
-    head.preview.title = format!("{} について", site.name);
+    let mut head = Head::new(view, "個人介紹 About", &description, "/about", Section::About);
+    head.preview.title = format!("關於 {}", site.name);
     page(
         view,
         &head,
@@ -436,14 +431,14 @@ pub fn about(view: &View) -> Html {
             aside.side.person data-page { (person(view, &site.tags)) (onward("#story")) }
             div.stage #story data-page tabindex="0" role="region" aria-label="關於我" {
                 section {
-                    h2.label lang="ja" { "わたしについて" }
+                    h2.label { "關於我" }
                     @if library.biography.is_empty() { p.empty { "還沒寫。" } }
                     div.prose { (Raw(&library.biography)) }
                 }
             }
             aside.more {
-                @if !site.introduction.is_empty() { section { h2.label lang="ja" { "簡単な紹介" } p.lines { (site.introduction) } } }
-                @if !library.experience.is_empty() { section { h2.label lang="ja" { "経歴" } div.prose { (Raw(&library.experience)) } } }
+                @if !site.introduction.is_empty() { section { h2.label { "簡單介紹" } p.lines { (site.introduction) } } }
+                @if !library.experience.is_empty() { section { h2.label { "經歷" } div.prose { (Raw(&library.experience)) } } }
             }
         },
     )
@@ -460,7 +455,7 @@ pub struct Typed {
 }
 
 pub fn guestbook(view: &View, entries: &[guestbook::Entry], total: i64, page_number: i64, pages: i64, typed: &Typed) -> Html {
-    let mut head = Head::new(view, "伝言板", &format!("留一句話給 {}。", view.library.site.name), "/guestbook", Section::Guestbook);
+    let mut head = Head::new(view, "留言", &format!("留一句話給 {}。", view.library.site.name), "/guestbook", Section::Guestbook);
     if page_number > 1 {
         head.canonical = None;
     }
@@ -470,7 +465,7 @@ pub fn guestbook(view: &View, entries: &[guestbook::Entry], total: i64, page_num
         &head,
         html! {
             aside.side {
-                h1 lang="ja" { "伝言板" }
+                h1 { "留言" }
                 form.write method="post" action="/guestbook" data-guestbook {
                     label { "名字" input name="name" required maxlength=(GUEST_NAME) value=(typed.name) autocomplete="nickname"; }
                     fieldset.moods {
@@ -514,14 +509,14 @@ pub fn message(entry: &guestbook::Entry, now: i64) -> Html {
 }
 
 pub fn search(view: &View, query: &str, hits: &[Hit]) -> Html {
-    let title = if query.is_empty() { "検索".to_owned() } else { format!("「{query}」の検索結果") };
+    let title = if query.is_empty() { "搜尋".to_owned() } else { format!("搜尋「{query}」") };
     let head = Head { canonical: None, ..Head::new(view, &title, "", "/search", Section::Search) };
     page(
         view,
         &head,
         html! {
             aside.side {
-                h1 lang="ja" { "検索" }
+                h1 { "搜尋" }
                 form.search role="search" action="/search" {
                     input type="search" name="q" value=(query) placeholder="文章和作品" aria-label="搜尋文章和作品" autocomplete="off" autofocus[query.is_empty()] enterkeyhint="search";
                 }
@@ -563,16 +558,16 @@ fn mark(text: &str, query: &str) -> Html {
 }
 
 pub fn colophon(view: &View) -> Html {
-    let head = Head::new(view, "このサイトについて", "這個網站怎麼做的、會記錄什麼，以及用到了誰的作品。", "/colophon", Section::Other);
+    let head = Head::new(view, "關於這個網站", "這個網站怎麼做的、會記錄什麼，以及用到了誰的作品。", "/colophon", Section::Other);
     let days = view.app.config.visit_days;
     page(
         view,
         &head,
         html! {
-            aside.side { h1 lang="ja" { "このサイト" wbr; "について" } }
+            aside.side { h1 { "關於這個網站" } }
             div.stage {
                 section {
-                    h2.label lang="ja" { "仕組み" }
+                    h2.label { "怎麼做的" }
                     div.prose {
                         p { "全部用 Rust 寫成一個程式：伺服器、資料庫存取、圖片處理，還有在你瀏覽器裡執行的 WebAssembly。沒有前端框架，關掉 JavaScript 也能看文章、搜尋和留言。" }
                         p {
@@ -587,14 +582,14 @@ pub fn colophon(view: &View) -> Html {
                     }
                 }
                 section {
-                    h2.label lang="ja" { "記録する情報" }
+                    h2.label { "會記錄什麼" }
                     div.prose {
                         p { "瀏覽頁面時會記下時間、頁面、IP 位址、瀏覽器種類、大概的地區和從哪個網站來，用來看有多少人來、從哪裡來。單筆紀錄保留 " (days) " 天，之後只留下每日總數。不會交給別人，也沒有廣告或第三方追蹤。" }
                         p { "留言會存下你填的名字、內容和 IP 位址，IP 只有站長看得到。你選的天色存在一個 Cookie 裡，只有這個用途。想刪除留言，寫信或私訊我就好。" }
                     }
                 }
                 section {
-                    h2.label lang="ja" { "お借りした素材" }
+                    h2.label { "用到的作品" }
                     div.prose {
                         ul {
                             li { a href="https://github.com/MoonlitOwen/CactusSerif" { "仙人掌明體" } "，SIL Open Font License 1.1。標題用的字。" }
@@ -612,17 +607,17 @@ pub fn colophon(view: &View) -> Html {
 }
 
 pub fn problem(view: &View, status: u16, message: &str, suggestion: Option<(&str, &str)>) -> Html {
-    let title = if status == 404 { ["ページが", "見つかり", "ません"] } else { ["問題が", "発生", "しました"] };
-    let head = Head::hidden(view, &title.concat(), Section::Other);
+    let title = if status == 404 { "找不到這一頁" } else { "這裡出了點問題" };
+    let head = Head::hidden(view, title, Section::Other);
     page(
         view,
         &head,
         html! {
             aside.side data-unlock=[(status == 404).then_some("lost")] {
-                h1 lang="ja" { @for phrase in title { (phrase) wbr; } }
+                h1 { (title) }
                 @if status == 404 {
                     p { "網址可能打錯了，或是文章已經拿掉了。" }
-                    @if let Some((path, name)) = suggestion { p { "你是不是要去 " a href=(path) lang="ja" { (name) } "？" } }
+                    @if let Some((path, label)) = suggestion { p { "你是不是要去 " a href=(path) { (label) } "？" } }
                 } @else { p { (message) } }
                 p.links { a href="/" { "回首頁" } a href="/search" { "搜尋" } }
             }
@@ -648,13 +643,13 @@ FLAG=flag{再努力一點，真的那個不在這裡}";
 
 /// For scanners that ask for WordPress and the like, and for the curious.
 pub fn trap(view: &View, path: &str) -> Html {
-    let head = Head::hidden(view, "何をお探しですか？", Section::Other);
+    let head = Head::hidden(view, "你在找什麼呢", Section::Other);
     let settings = path.contains(".env");
     page(
         view,
         &head,
         html! {
-            aside.side data-unlock="scanner" { h1 lang="ja" { "何を" wbr; "お探し" wbr; "ですか？" } }
+            aside.side data-unlock="scanner" { h1 { "你在找什麼呢？" } }
             div.stage {
                 p.lead { "這裡沒有 WordPress，沒有 phpMyAdmin，也沒有忘記刪掉的設定檔。整個網站是一個 Rust 程式。" }
                 div.prose {
@@ -687,7 +682,7 @@ pub fn certificate(view: &View) -> Html {
             style { (Raw(&WHOLE_FONT)) }
             div.stage {
                 section data-certificate { p { "正在看你找到了哪些…" } noscript { p { "你找到的彩蛋只記在你的瀏覽器裡，所以這一頁要開啟 JavaScript 才能看。" } } }
-                section { h2.label lang="ja" { "隠し要素一覧" } ul.finds data-finds {} }
+                section { h2.label { "全部的彩蛋" } ul.finds data-finds {} }
             }
         },
     )
@@ -702,7 +697,7 @@ pub fn panel(view: &View) -> Html {
         &head,
         html! {
             div.panel data-panel {
-                h1 lang="ja" { "詐欺グループの" wbr; "管理画面" }
+                h1 { "詐騙集團的後台長這樣" }
                 p { "這是一個諷刺詐騙的彩蛋，所有資料都是假的。要開啟 JavaScript 才看得到。" }
                 p { "真正的重點：簡訊驗證碼不給任何人，有疑問就撥 165。" }
                 p { a href="/" { "回首頁" } }

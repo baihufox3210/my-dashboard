@@ -67,7 +67,7 @@ impl Default for Site {
             avatar_messages: ["嗨，歡迎來逛逛！ (｡•̀ᴗ-)✧", "今天也要保持好奇心！ (ง •̀_•́)ง", "謝謝你來看我的網站～ (´▽`ʃ♡ƪ)"]
                 .map(Into::into)
                 .into(),
-            update_title: "最近のこと".into(),
+            update_title: "最近在做什麼".into(),
             update_text: "目前專注在機器人、程式與新點子的實作。".into(),
             biography: String::new(),
             experience: String::new(),
@@ -150,21 +150,17 @@ pub fn save_site(connection: &Connection, site: &Site, now: i64) -> rusqlite::Re
     save_setting(connection, "site", &serde_json::to_string(site).unwrap_or_default(), now)
 }
 
-/// What stood above the news before the titles of the site became Japanese.
-const OLD_UPDATE_TITLE: &str = "最近在做什麼";
-
-/// The one title that is kept with the content follows the others, once, unless the owner has
-/// written another.
+/// Restore the Chinese heading on sites where the previous release localized it.
 pub fn follow_titles(connection: &Connection, now: i64) -> rusqlite::Result<()> {
-    if setting(connection, "titles")?.is_some() {
+    if setting(connection, "titles")?.as_deref() != Some("\"ja\"") {
         return Ok(());
     }
     let mut site = site(connection)?;
-    if site.update_title == OLD_UPDATE_TITLE {
+    if site.update_title == "最近のこと" {
         site.update_title = Site::default().update_title;
         save_site(connection, &site, now)?;
     }
-    save_setting(connection, "titles", "\"ja\"", now)
+    save_setting(connection, "titles", "\"zh-Hant\"", now)
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -408,17 +404,21 @@ mod tests {
         let title = |c: &Connection| site(c).map(|site| site.update_title);
         let write = |c: &Connection, title: &str| save_site(c, &Site { update_title: title.into(), ..Site::default() }, 1);
         db.write_now(|c| {
-            write(c, OLD_UPDATE_TITLE)?;
+            write(c, "最近のこと")?;
+            follow_titles(c, 1)?;
+            assert_eq!(title(c)?, "最近のこと", "only revise sites that ran the previous migration");
+            save_setting(c, "titles", "\"ja\"", 1)?;
             follow_titles(c, 2)?;
-            assert_eq!(title(c)?, "最近のこと");
-            write(c, OLD_UPDATE_TITLE)?;
+            assert_eq!(title(c)?, "最近在做什麼");
+            write(c, "最近のこと")?;
             follow_titles(c, 3)?;
-            assert_eq!(title(c)?, OLD_UPDATE_TITLE, "whoever writes it again means it");
+            assert_eq!(title(c)?, "最近のこと", "whoever writes it again means it");
             Ok(())
         })
         .unwrap();
         let db = crate::testing::database();
         db.write_now(|c| {
+            save_setting(c, "titles", "\"ja\"", 1)?;
             write(c, "這個月")?;
             follow_titles(c, 2)?;
             assert_eq!(title(c)?, "這個月");
