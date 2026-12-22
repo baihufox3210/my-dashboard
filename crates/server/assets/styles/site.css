@@ -455,17 +455,11 @@ pre .c{color:var(--soft);font-style:italic}
 .message blockquote{margin:10px 0 0;padding-left:20px;border-left:2px solid var(--line);color:var(--soft);white-space:pre-line}
 .pages{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 24px;color:var(--soft);font-size:15px;margin-top:10px}
 
-.guestbook-jump{display:none}
-.guestbook-compose{padding:0 var(--edge) 32px;background:var(--side-veil,var(--pale-veil))}
-
 @media screen and (min-width:760px){
   main:has(>.guestbook-thread){
-    grid-template-rows:minmax(0,1fr) auto;
+    grid-template-rows:minmax(0,1fr);
     align-items:stretch;
   }
-  main:has(>.guestbook-thread)>.side,
-  :is(main,.shelf):has(>.guestbook-thread)::before{grid-area:1/1/3/2}
-  .guestbook-jump{display:block}
   .guestbook-thread{
     grid-area:1/2;
     display:flex;
@@ -505,19 +499,6 @@ pre .c{color:var(--soft);font-style:italic}
   .guestbook-thread .message>p:not(.meta),
   .guestbook-thread .message blockquote{max-width:64ch}
   .guestbook-thread .pages{margin:0;padding:12px 0;border-bottom:1px solid var(--line)}
-  .guestbook-compose{
-    grid-area:2/2;
-    grid-template-columns:minmax(120px,200px) minmax(0,1fr) auto;
-    align-items:end;
-    gap:8px clamp(12px,2vw,24px);
-    padding:14px calc(var(--edge) + 62px) 18px var(--edge);
-    border-top:1px solid var(--rim);
-    background:var(--pale);
-  }
-  .guestbook-compose .guestbook-text{grid-column:1/3}
-  .guestbook-compose textarea{min-height:3.2em;max-height:24vh;height:3.4em}
-  .guestbook-compose .button{grid-column:3;grid-row:2;white-space:nowrap}
-  .guestbook-compose :is(.problem,.sent){grid-column:1/-1;grid-row:3}
 }
 
 @media screen and (min-width:760px) and (min-height:600px){
@@ -622,7 +603,6 @@ pre .c{color:var(--soft);font-style:italic}
   .wall.own img{inset:3svh -27vw auto auto;height:min(98vw,48svh)}
   .side{position:static;top:auto;height:auto;margin:0;overflow:hidden;padding:26px var(--edge) 32px}
   :is(main,.shelf)>.side{padding-bottom:32px;background:var(--side-veil,var(--pale-veil))}
-  main:has(>.guestbook-thread)>.side{padding-bottom:16px}
   :is(main,.shelf):has(>.side)::before{display:none}
   /* With a picture behind them the planes, which are now below each other, become one. */
   [data-wall] main{--pale-veil:var(--sky-veil);--deep-veil:var(--sky-veil)}

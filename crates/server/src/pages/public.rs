@@ -466,21 +466,20 @@ pub fn guestbook(view: &View, entries: &[guestbook::Entry], total: i64, page_num
         html! {
             aside.side {
                 h1 { "留言" }
-                a.guestbook-jump href="#guestbook-compose" { "寫留言" }
-            }
-            form.write.guestbook-compose #guestbook-compose method="post" action="/guestbook" data-guestbook tabindex="-1" {
-                label.guestbook-name { "名字" input name="name" required maxlength=(GUEST_NAME) value=(typed.name) autocomplete="nickname"; }
-                fieldset.moods {
-                    legend { "心情" }
-                    @for (id, emoji, label) in MOODS {
-                        label title=(label) { input type="radio" name="mood" value=(id) checked[id == mood]; span aria-hidden="true" { (emoji) } span.quiet { (label) } }
+                form.write method="post" action="/guestbook" data-guestbook {
+                    label { "名字" input name="name" required maxlength=(GUEST_NAME) value=(typed.name) autocomplete="nickname"; }
+                    fieldset.moods {
+                        legend { "心情" }
+                        @for (id, emoji, label) in MOODS {
+                            label title=(label) { input type="radio" name="mood" value=(id) checked[id == mood]; span aria-hidden="true" { (emoji) } span.quiet { (label) } }
+                        }
                     }
+                    label { "想說的話" textarea name="message" required maxlength=(GUEST_MESSAGE) rows="4" { (typed.message) } }
+                    label.quiet aria-hidden="true" { "不要填這格" input name="website" tabindex="-1" autocomplete="off"; }
+                    p.problem role="alert" { (typed.problem) }
+                    p.sent role="status" { @if typed.sent { "謝謝你的留言！" } }
+                    button.button { "送出留言" }
                 }
-                label.guestbook-text { "想說的話" textarea name="message" required maxlength=(GUEST_MESSAGE) rows="4" { (typed.message) } }
-                label.quiet aria-hidden="true" { "不要填這格" input name="website" tabindex="-1" autocomplete="off"; }
-                p.problem role="alert" { (typed.problem) }
-                p.sent role="status" { @if typed.sent { "謝謝你的留言！" } }
-                button.button { "送出留言" }
             }
             div.stage.guestbook-thread tabindex="0" role="region" aria-label="留言串" {
                 div.messages data-entries data-first-page[page_number == 1] {
