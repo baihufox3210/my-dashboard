@@ -237,23 +237,16 @@ html:not([data-wall]) .introduction::after{display:none}
 
 /* What people say about themselves. All of it begins at one line, and what a part is about hangs
    to the left of that. */
-.story dd{margin:0}
-.story :is(dt,section>h2){font:400 1em/1.9 var(--title);letter-spacing:.045em;color:var(--soft)}
-.story .two{margin-right:-2.09em;letter-spacing:2.135em;white-space:nowrap}
-.story .three{margin-right:-.52em;letter-spacing:.57em;white-space:nowrap}
+.story section>h2{font:400 clamp(17px,1.25vw,21px)/1.6 var(--title);letter-spacing:.045em;color:var(--soft)}
 .story .words{justify-content:flex-start;margin-top:0;color:var(--soft)}
-.story .prose{max-width:none}
-.story :is(.prose>:not(dl),dd){max-width:36em}
-.story dl>div+div{margin-top:.55em}
+.story .prose{max-width:40em}
 .story>.words{margin-top:clamp(12px,2vh,20px)}
 .story>.prose{margin-top:clamp(24px,4.4vh,48px)}
-.story>section{margin-top:clamp(20px,3.4vh,36px)}
+.story>section{margin-top:clamp(24px,4.4vh,48px)}
 @supports (grid-template-columns:subgrid){
-  .story{display:grid;grid-template-columns:fit-content(9em) minmax(0,1fr);align-content:start;column-gap:clamp(24px,2.7vw,48px)}
-  .story>*,.story>*>.prose,.story>.prose>*{grid-column:2}
-  .story>:is(.prose,section),.story>.prose>dl,.story>.prose>dl>div{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:baseline}
-  .story section dl{display:grid;grid-template-columns:fit-content(9em) minmax(0,1fr);column-gap:1.3em}
-  .story section dl>div{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:baseline}
+  .story{display:grid;grid-template-columns:fit-content(11em) minmax(0,1fr);align-content:start;column-gap:clamp(24px,2.7vw,48px)}
+  .story>*,.story>section>.prose{grid-column:2}
+  .story>section{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:baseline}
 }
 .introduction .story{grid-template-columns:fit-content(11em) auto}
 .introduction .story>section{margin-top:clamp(28px,5.4vh,60px)}
@@ -728,20 +721,18 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   .introduction{grid-template-rows:auto minmax(110px,1fr);justify-items:stretch;padding:clamp(34px,8.5svh,80px) var(--edge) 0}
   html:not([data-wall]) .introduction{padding-bottom:96px}
   .introduction::after{margin:0 calc(-1*var(--edge))}
-  .introduction .story,.introduction .story>section{display:block}
-  .introduction .story>section{margin-top:clamp(30px,6svh,52px)}
-  .introduction .story h2{margin-bottom:14px;font-size:20px;color:inherit}
+  .story,.story>section{display:block}
+  .story>section{margin-top:clamp(30px,6svh,52px)}
+  .story section>h2,.introduction .story h2{margin-bottom:14px;font-size:20px;color:inherit}
   main:has(>.story){--from:10px;--to:calc(min(8svh,72px) + 200px);--into:var(--sky-veil)}
   main:has(>.story)>.side{padding:min(8svh,72px) var(--edge) 30px;background:none}
   .side>.portrait{width:min(34vw,132px)}
   .side.person h1{margin-top:14px;font-size:46px}
   .side>.places{margin-top:18px}
-  main>.story{column-gap:20px;align-content:start;padding-top:22px;background:none}
+  main>.story{padding-top:22px;background:none}
   main>.story>.statement{font-size:clamp(26px,7.6vw,34px)}
   main>.story>.statement[data-long]{font-size:21px}
-  main>.story>:is(.statement,.words,.empty),main>.story>.prose>:not(dl){grid-column:1/-1}
-  main>.story>.prose>dl+p:has(+dl){grid-column:2}
-  main>.story>.prose{margin-top:44px}
+  main>.story>.prose{margin-top:36px}
   .statement{font-size:clamp(28px,8.6vw,38px)}
   .statement[data-long]{font-size:23px}
   .shelf{display:flex;flex-direction:column;align-items:stretch}

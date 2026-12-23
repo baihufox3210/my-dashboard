@@ -206,7 +206,7 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
             }
             body.april[fools] data-plain[admin || bare] data-eggs=[assets::app("eggs").filter(|_| !admin).map(assets::App::script)] {
                 @if opening { (OPENING) }
-                @if public { (backdrop(view, wall, matches!(head.section, Section::Home | Section::About))) }
+                @if public { (backdrop(view, wall)) }
                 @if !bare { a.skip href="#main" { "跳到內容" } (header(view, head.section)) }
                 div #frame {
                     main #main tabindex="-1" { (main) }
@@ -220,7 +220,8 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
 
 /// What is behind the page: the picture of the owner, or the sky itself with the moon of tonight.
 /// It stays while the pages above it change, and each of them decides how much of it can be seen.
-fn backdrop(view: &View, wall: Option<&Wall>, first: bool) -> Html {
+/// Nobody sees it before the program runs, so that comes first.
+fn backdrop(view: &View, wall: Option<&Wall>) -> Html {
     let Some(wall) = wall else {
         let phase = moon_phase(view.now);
         return html! {
@@ -236,7 +237,7 @@ fn backdrop(view: &View, wall: Option<&Wall>, first: bool) -> Html {
         div.wall aria-hidden="true" style=(wall.style) {
             picture {
                 source media=(PHONES) srcset=(if phone.srcset.is_empty() { &phone.src } else { &phone.srcset }) sizes=[some(&phone.sizes)];
-                img src=(src) srcset=[some(srcset)] sizes=[some(sizes)] alt="" decoding="async" fetchpriority=(if first { "high" } else { "low" });
+                img src=(src) srcset=[some(srcset)] sizes=[some(sizes)] alt="" decoding="async";
             }
         }
     }
@@ -392,13 +393,36 @@ pub fn face(faces: &Faces, login: &str, name: &str) -> Html {
     }
 }
 
+/// When a picture is fetched: before others, because people see it first, after them, or not
+/// until somebody comes near.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Fetched {
+    First,
+    Next,
+    Near,
+}
+
+impl Fetched {
+    pub fn loading(self) -> Option<&'static str> {
+        (self == Self::Near).then_some("lazy")
+    }
+
+    pub fn priority(self) -> Option<&'static str> {
+        match self {
+            Self::First => Some("high"),
+            Self::Next => Some("low"),
+            Self::Near => None,
+        }
+    }
+}
+
 /// A picture cut to a frame by the server, or by the browser when it moves.
-pub fn framed(picture: &Framed, class: &str, sizes: &str, alt: &str, lazy: bool) -> Html {
+pub fn framed(picture: &Framed, class: &str, sizes: &str, alt: &str, when: Fetched) -> Html {
     let srcset = (!picture.srcset.is_empty()).then_some(&picture.srcset);
     html! {
         span class=(class) {
             img src=(picture.src) srcset=[srcset] sizes=[srcset.map(|_| sizes)] style=[(!picture.style.is_empty()).then_some(&picture.style)]
-                alt=(alt) loading=[lazy.then_some("lazy")] fetchpriority=[(!lazy).then_some("high")] decoding="async";
+                alt=(alt) loading=[when.loading()] fetchpriority=[when.priority()] decoding="async";
         }
     }
 }

@@ -40,10 +40,10 @@ pub async fn transition(change: impl FnOnce() + 'static) -> Option<Promise> {
     // They fail when another change starts before this one is over, which is fine.
     let moving = running.clone();
     spawn(async move {
-        if reached(&moving, "ready").await {
-            lighten();
-        }
+        let lighter = if reached(&moving, "ready").await { lighten() } else { Vec::new() };
         reached(&moving, "finished").await;
+        // Without this they would hold the parts of the next change where these came to rest.
+        lighter.iter().for_each(Animation::cancel);
     });
     reached(&running, "updateCallbackDone").await;
     promise(&running, "finished")
@@ -87,7 +87,8 @@ async fn reached(running: &JsValue, moment: &str) -> bool {
 
 /// Browsers give a part that goes to another place a new size for every picture, and the page has
 /// to work that out. Scaled from the size it had, it moves apart from the page.
-fn lighten() {
+fn lighten() -> Vec<Animation> {
+    let mut lighter = Vec::new();
     for animation in document().get_animations() {
         let effect = member(&animation, "effect");
         let part = member(&effect, "pseudoElement").as_string().unwrap_or_default();
@@ -106,8 +107,11 @@ fn lighten() {
         let still = before == after && wide == 1.0 && high == 1.0;
         let way = [("transform", vec![format!("{before} scale({wide},{high})"), after])];
         let long = member(&timing, "duration").as_f64().unwrap_or(250.0);
-        if still || animate(&root(), &part, &way, long, &text(&from, "easing")).is_some() {
+        let instead = if still { None } else { animate(&root(), &part, &way, long, &text(&from, "easing")) };
+        if still || instead.is_some() {
             animation.unchecked_ref::<Animation>().cancel();
         }
+        lighter.extend(instead);
     }
+    lighter
 }

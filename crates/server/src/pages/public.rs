@@ -1,6 +1,6 @@
 //! The pages everyone can see.
 
-use super::layout::{Head, Preview, Raw, Section, View, controls, face, footer, framed, moon_glyph, page};
+use super::layout::{Fetched, Head, Preview, Raw, Section, View, controls, face, footer, framed, moon_glyph, page};
 use crate::assets::WHOLE_FONT;
 use crate::db::content::Friend;
 use crate::db::guestbook;
@@ -79,7 +79,7 @@ fn person(view: &View) -> Html {
     html! {
         button.portrait type="button" data-messages=(json!(site.avatar_messages)) aria-label="點頭像看一句話" {
             @match view.library.avatar(&site.avatar, baihu_core::crop::CENTER, 300) {
-                Some(picture) => (framed(&picture, "avatar", "300px", &format!("{} 的頭像", site.name), false)),
+                Some(picture) => (framed(&picture, "avatar", "300px", &format!("{} 的頭像", site.name), Fetched::First)),
                 None => span.avatar.letter aria-hidden="true" { (site.name.chars().next().unwrap_or('?')) }
             }
         }
@@ -173,7 +173,9 @@ fn latest(view: &View, kind: Kind, most: usize) -> Html {
         @if !entries.is_empty() {
             section {
                 h2.label { (title) small { a href=(all) aria-label=(format!("全部{}", kind.label())) { "全部" } } }
-                div.posts { @for (index, entry) in entries.iter().take(most).enumerate() { (post(view, entry, sizes, index > 1)) } }
+                div.posts { @for (index, entry) in entries.iter().take(most).enumerate() {
+                        (post(view, entry, sizes, if index < 2 { Fetched::Next } else { Fetched::Near }))
+                    } }
             }
         }
     }
@@ -191,14 +193,14 @@ fn meta(view: &View, entry: &Entry) -> Html {
 }
 
 /// The cover of a post, or the moon as it was on the day it came out.
-fn cover(view: &View, entry: &Entry, class: &str, sizes: &Sizes, lazy: bool) -> Html {
+fn cover(view: &View, entry: &Entry, class: &str, sizes: &Sizes, when: Fetched) -> Html {
     match view.library.cover(entry) {
-        Some(picture) => framed(&picture, class, sizes.cover, "", lazy),
+        Some(picture) => framed(&picture, class, sizes.cover, "", when),
         None => {
             let phase = moon_phase(entry.post.published_at);
             html! {
                 span class=(format!("{class} night")) {
-                    img src=(moon_picture(phase)) srcset=(moon_pictures(phase)) sizes=(sizes.moon) width="960" height="960" alt="" loading=[lazy.then_some("lazy")] decoding="async";
+                    img src=(moon_picture(phase)) srcset=(moon_pictures(phase)) sizes=(sizes.moon) width="960" height="960" alt="" loading=[when.loading()] fetchpriority=[when.priority()] decoding="async";
                 }
             }
         }
@@ -206,10 +208,10 @@ fn cover(view: &View, entry: &Entry, class: &str, sizes: &Sizes, lazy: bool) -> 
 }
 
 /// One post in a list. The link covers all of it.
-fn post(view: &View, entry: &Entry, sizes: &Sizes, lazy: bool) -> Html {
+fn post(view: &View, entry: &Entry, sizes: &Sizes, when: Fetched) -> Html {
     html! {
         article.post {
-            (cover(view, entry, "cover", sizes, lazy))
+            (cover(view, entry, "cover", sizes, when))
             h3 { a href=(entry.path()) { (entry.post.fields.title) } }
             (meta(view, entry))
             @if !entry.excerpt.is_empty() { p.excerpt { (entry.excerpt) } }
@@ -273,7 +275,7 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
                 }
                 div.posts.index {
                     @for (index, entry) in shown.iter().enumerate() {
-                        (post(view, entry, &LIST, index > 1))
+                        (post(view, entry, &LIST, if index < 2 { Fetched::First } else { Fetched::Near }))
                     }
                 }
             }
@@ -371,7 +373,7 @@ pub fn reading(view: &View, entry: &Entry, reactions: &Reactions) -> Html {
                 }
             }
             article.stage.reading data-post=(post.id) data-kind=(post.kind.key()) data-path=(path) {
-                (cover(view, entry, "cover", &WIDE, false))
+                (cover(view, entry, "cover", &WIDE, Fetched::First))
                 header {
                     h1 { (f.title) }
                     @if !article && !f.summary.is_empty() { p.lead { (f.summary) } }
@@ -434,7 +436,7 @@ fn friend_card(view: &View, friend: &Friend) -> Html {
     html! {
         article.friend {
             @match view.library.avatar(&friend.avatar, friend.crop, 136) {
-                Some(picture) => (framed(&picture, "avatar", "136px", "", true)),
+                Some(picture) => (framed(&picture, "avatar", "136px", "", Fetched::Near)),
                 None => span.avatar.letter aria-hidden="true" { (friend.name.chars().next().unwrap_or('?')) }
             }
             div {
@@ -462,7 +464,7 @@ pub fn about(view: &View) -> Html {
                 (words(&site.tags))
                 @if site.introduction.is_empty() && library.biography.is_empty() && library.experience.is_empty() { p.empty { "還沒寫。" } }
                 @if !library.biography.is_empty() { div.prose { (Raw(&library.biography)) } }
-                @if !library.experience.is_empty() { section { h2.two { "經歷" } div.prose { (Raw(&library.experience)) } } }
+                @if !library.experience.is_empty() { section { h2 { "經歷" } div.prose { (Raw(&library.experience)) } } }
             }
         },
     )

@@ -142,6 +142,19 @@ async fn articles_and_their_short_links() {
 }
 
 #[tokio::test]
+async fn pictures_come_in_the_order_people_see_them() {
+    let site = site();
+    for title in ["甲", "乙", "丙"] {
+        site.publish(Kind::Article, fields(title, "x")).await;
+    }
+    let cover = Regex::new(r#"<span class="cover night"><img [^>]*? (loading="lazy"|fetchpriority="[a-z]+") decoding"#).unwrap();
+    let covers = |page: &str| cover.captures_iter(page).map(|found| found[1].to_owned()).collect::<Vec<_>>();
+    let [first, next, near] = ["fetchpriority=\"high\"", "fetchpriority=\"low\"", "loading=\"lazy\""];
+    assert_eq!(covers(&site.get("/blog").await.text()), [first, first, near]);
+    assert_eq!(covers(&site.get("/").await.text()), [next, next, near], "they are on the last page");
+}
+
+#[tokio::test]
 async fn text_from_people_is_escaped() {
     let site = site();
     let id = site.publish(Kind::Article, fields("<script>alert(1)</script>", "<img src=x onerror=alert(1)>")).await;
@@ -766,17 +779,15 @@ async fn the_page_about_the_owner() {
         format!("site_name=S&name=N&introduction={introduction}&tags=a%2Cb&biography={biography}&experience={experience}")
     };
     let words = "喜歡動手做，也喜歡把想法變成作品。";
-    let about = form(words, "暱稱：baihu\n座右銘：好玩就好", "2023：科展\n2024：FRC");
+    let about = form(words, "暱稱：baihu\n興趣：好玩就好\n\n**還有**這些", "2023：科展\n2024：FRC");
     assert_eq!(site.post_as("/admin/profile", &about, &cookie).await.status, 303);
     let page = site.get("/about").await.text();
     let said = "<p class=\"statement\"><span>喜歡動手做，</span><span>也喜歡把想法變成作品。</span></p>";
     for part in [
         "<div class=\"stage story\" id=\"story\" tabindex=\"0\" role=\"region\"",
         said,
-        "<dt class=\"two\">暱稱</dt><dd>baihu</dd>",
-        "<dt class=\"three\">座右銘</dt>",
-        "<h2 class=\"two\">經歷</h2>",
-        "<dt>2023</dt><dd>科展</dd>",
+        "<div class=\"prose\"><p>暱稱：baihu<br>興趣：好玩就好</p><p><strong>還有</strong>這些</p></div>",
+        "<section><h2>經歷</h2><div class=\"prose\"><p>2023：科展<br>2024：FRC</p></div></section>",
     ] {
         assert_eq!(page.matches(part).count(), 1, "{part}");
     }

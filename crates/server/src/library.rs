@@ -122,8 +122,7 @@ impl Library {
         }
         let picture = |url: &str| inline(&uploads, signer, url);
         let options = Options { site: &config.site_url, picture: &picture };
-        let profile = |source: &str| markdown::profile(source, &options);
-        let own = [profile(&site.biography), profile(&site.experience), markdown::render(&site.update_text, &options)];
+        let own = [&site.biography, &site.experience, &site.update_text].map(|text| markdown::render(text, &options));
         let (mut articles, mut projects) = (Vec::new(), Vec::new());
         for post in posts {
             let page = markdown::render(&post.fields.body, &options);
@@ -149,9 +148,7 @@ impl Library {
             titles.extend(entry.headings.iter().map(|heading| heading.text.as_str()));
         }
         titles.extend(friends.iter().map(|friend| friend.name.as_str()));
-        for text in &own {
-            titles.extend(text.headings.iter().map(|heading| &heading.text).chain(&text.terms).map(String::as_str));
-        }
+        titles.extend(own.iter().flat_map(|text| &text.headings).map(|heading| heading.text.as_str()));
         let font = Subset::new(titles.into_iter().map(str::to_owned))?;
         let [biography, experience, update] = own.map(|text| text.html);
         let css = stylesheet(&font.hash, wallpaper.as_ref());
