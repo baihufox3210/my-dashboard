@@ -7,7 +7,7 @@ use super::{back, done};
 use crate::app::App;
 use crate::db::content::{self, Friend, List, Site, Social, Track};
 use crate::db::guestbook as messages;
-use crate::db::posts::too_long;
+use crate::db::posts::{split_tags, too_long};
 use crate::db::record;
 use crate::error::{Error, Result};
 use crate::jobs;
@@ -284,10 +284,14 @@ pub async fn save_profile(State(app): State<Arc<App>>, visitor: Visitor, mut sen
     let mut site = Site {
         site_name: sent.text("site_name"),
         name: sent.text("name"),
+        introduction: sent.text("introduction"),
         quote: sent.text("quote"),
         avatar: sent.text("avatar"),
         socials: sent.all("social_name").into_iter().zip(sent.all("social_url")).map(|(name, url)| Social { name, url }).collect(),
+        tags: split_tags(&sent.text("tags")),
         avatar_messages: sent.text("avatar_messages").lines().map(|line| line.trim().to_owned()).collect(),
+        update_title: sent.text("update_title"),
+        update_text: sent.text("update_text"),
         story: Some(sent.text("story")),
         ..app.library().site.clone()
     };

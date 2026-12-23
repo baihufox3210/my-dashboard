@@ -12,6 +12,7 @@ use crate::library::{Entry, Hit};
 use baihu_core::astro::{illumination, moon_phase, moon_picture, moon_pictures};
 use baihu_core::limits::{GUEST_MESSAGE, MOODS, REACTIONS, mood_emoji};
 use baihu_core::sky::{moon_day, tonight};
+use baihu_core::story::{statement, topics};
 use baihu_core::text::{shorten, squeeze, thousands};
 use baihu_core::time::{DAY, date_label, duration, full_date, relative, taipei, to_iso};
 use maud::{DOCTYPE, Html, html};
@@ -91,11 +92,11 @@ pub fn home(view: &View) -> Html {
     let library = &view.library;
     let site = &library.site;
     let phase = moon_phase(view.now);
-    let opening = library.story.opening();
+    let introduced = !library.statement.is_empty() || !site.update_text.is_empty();
     let mut head = Head::new(
         view,
         "個人介紹、作品集與 Blog",
-        &format!("{} 的個人網站：個人介紹、作品集與 Blog。{}", site.name, shorten(&library.story.statement, 80)),
+        &format!("{} 的個人網站：個人介紹、作品集與 Blog。{}", site.name, shorten(&squeeze(&site.introduction), 80)),
         "/",
         Section::Home,
     );
@@ -112,12 +113,14 @@ pub fn home(view: &View) -> Html {
         view,
         &head,
         html! {
-            section.person.page data-page aria-label="首頁" { (person(view)) (onward(if opening.is_empty() { "#latest" } else { "#introduction" })) }
-            @if !opening.is_empty() {
+            section.person.page data-page aria-label="首頁" { (person(view)) (onward(if introduced { "#introduction" } else { "#latest" })) }
+            @if introduced {
                 section.introduction.page #introduction data-page tabindex="-1" aria-label="介紹" {
                     div.story {
-                        (Raw(&opening))
-                        @if library.story.opening < library.story.blocks.len() { p { a href="/about" { "更多關於我" } } }
+                        (Raw(&statement(&library.statement)))
+                        (Raw(&topics(&site.tags)))
+                        @if !site.update_text.is_empty() { section { h2 { (site.update_title) } div.prose { (Raw(&library.update)) } } }
+                        p { a href="/about" { "更多關於我" } }
                     }
                     (onward("#latest"))
                 }
@@ -441,7 +444,7 @@ pub fn about(view: &View) -> Html {
             aside.side.person { (person(view)) }
             div.stage.story #story tabindex="0" role="region" aria-label="關於我" {
                 @if story.blocks.is_empty() { p.empty { "還沒寫。" } }
-                (Raw(&story.opening())) (Raw(&story.parts()))
+                (Raw(&story.html()))
             }
         },
     )

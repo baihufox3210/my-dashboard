@@ -12,12 +12,16 @@ const STRAY: f64 = 0.62;
 
 pub fn draw(figures: &Figures) -> String {
     let page = html! {
-        @if !figures.numbers.is_empty() {
-            dl.figures { @for (name, number) in &figures.numbers { div { dt { (name) } dd { (number) } } } }
+        @if !figures.numbers.is_empty() || !figures.days.is_empty() {
+            div.card {
+                @if !figures.numbers.is_empty() { dl.figures { @for (name, number) in &figures.numbers { div { dt { (name) } dd { (number) } } } } }
+                @if !figures.days.is_empty() { (sky(figures)) }
+            }
         }
-        @if !figures.days.is_empty() { (sky(figures)) }
         @if !figures.languages.is_empty() {
-            dl.shares { @for (name, share) in &figures.languages { div style=(format!("--share:{share}%")) { dt { (name) } dd { (share) "%" } } } }
+            div.card {
+                dl.shares { @for (name, share) in &figures.languages { div style=(format!("--share:{share}%")) { dt { (name) } dd { (share) "%" } } } }
+            }
         }
     };
     page.into_string()
@@ -85,8 +89,8 @@ mod tests {
             Figures { numbers: vec![("Commits".into(), "889".into())], languages: vec![("C<".into(), 64.9)], ..Figures::default() };
         assert_eq!(
             draw(&figures),
-            "<dl class=\"figures\"><div><dt>Commits</dt><dd>889</dd></div></dl>\
-             <dl class=\"shares\"><div style=\"--share:64.9%\"><dt>C&lt;</dt><dd>64.9%</dd></div></dl>"
+            "<div class=\"card\"><dl class=\"figures\"><div><dt>Commits</dt><dd>889</dd></div></dl></div>\
+             <div class=\"card\"><dl class=\"shares\"><div style=\"--share:64.9%\"><dt>C&lt;</dt><dd>64.9%</dd></div></dl></div>"
         );
     }
 }

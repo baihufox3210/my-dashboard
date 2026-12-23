@@ -23,6 +23,8 @@ use std::sync::Arc;
 
 const INLINE_WIDTHS: [u32; 3] = [640, 1280, 1920];
 const COVER_WIDTHS: [u32; 4] = [640, 1280, 1920, 2560];
+/// How much of the introduction the front page shows; the rest is one link away.
+const STATEMENT: usize = 120;
 
 /// Titles that are part of the pages themselves; their characters go into the title font.
 const FIXED_TITLES: &str = "文章作品朋友關於留言近況搜尋登入管理全部篇件位則找不到這一頁現在興趣網站怎麼做的隱私出處年月日總覽流量音樂個人資料系統草稿新增編輯設定會記錄用最造訪看目呢，。？！、：「」（）…與還沒寫完回兩週瀏半來發布了什舊版本刪掉和中裝置備份程式客紀面地區從哪裡源器業加其他標籤簡單介紹我點問題桌畫事だちわたし伝板検索達成証明書閉じるメニュー";
@@ -94,6 +96,10 @@ pub struct Library {
     pub friends: Vec<Friend>,
     pub tracks: Vec<Track>,
     pub uploads: HashMap<String, Upload>,
+    /// The introduction as it stands on the front page, in large letters, and what is new.
+    pub statement: String,
+    pub update: String,
+    /// The page about the owner.
     pub story: Story,
     /// What there is to show about accounts on GitHub, by their names in small letters.
     pub accounts: BTreeMap<String, String>,
@@ -142,9 +148,11 @@ impl Library {
             };
             if entry.post.kind == Kind::Article { articles.push(entry) } else { projects.push(entry) }
         }
+        let statement = text::shorten(&text::squeeze(&site.introduction), STATEMENT);
+        let update = markdown::render(&site.update_text, &options);
         let own = story.titles();
-        let mut titles: Vec<&str> = vec![FIXED_TITLES, BIG_WORDS, &site.site_name, &site.name, &site.quote];
-        titles.extend(own.iter().map(String::as_str));
+        let mut titles: Vec<&str> = vec![FIXED_TITLES, BIG_WORDS, &site.site_name, &site.name, &site.quote, &site.update_title, &statement];
+        titles.extend(own.iter().map(String::as_str).chain(update.headings.iter().map(|heading| heading.text.as_str())));
         titles.extend(figures.values().flat_map(|figures| &figures.numbers).map(|(_, number)| number.as_str()));
         for entry in articles.iter().chain(&projects) {
             let f = &entry.post.fields;
@@ -161,6 +169,8 @@ impl Library {
             projects,
             friends,
             tracks,
+            statement,
+            update: update.html,
             story,
             accounts,
             wallpaper,

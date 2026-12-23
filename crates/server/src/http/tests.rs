@@ -734,11 +734,12 @@ async fn the_profile() {
     assert!(
         drawn.contains("<a class=\"mark\" href=\"/\"><svg") && drawn.contains(r#"<span class="quiet">Baihu Personal Website</span></a>"#)
     );
-    let form = "site_name=S&name=N&quote=&story=%23%20%E5%97%A8%0D%0A%0D%0A%23%23%20A%0D%0A%0D%0A**x**&\
-        &avatar_messages=one%0D%0Atwo&social_name=GitHub&social_url=https%3A%2F%2Fgithub.com%2Fx&social_name=&social_url=";
+    let form = "site_name=S&name=N&introduction=%E5%97%A8&quote=&tags=a%2Cb&update_title=&update_text=&\
+        story=%23%20%E5%97%A8%0D%0A%0D%0A%23%23%20A%0D%0A%0D%0A**x**&avatar_messages=one%0D%0Atwo&social_name=GitHub&social_url=https%3A%2F%2Fgithub.com%2Fx&social_name=&social_url=";
     assert_eq!(site.post_as("/admin/profile", form, &cookie).await.header("location"), "/admin/profile?done=saved");
     let saved = site.app.library().site.clone();
-    assert_eq!((saved.story(), saved.avatar_messages.len(), saved.socials.len()), ("# 嗨\n\n## A\n\n**x**", 2, 1));
+    assert_eq!((saved.introduction.as_str(), saved.story()), ("嗨", "# 嗨\n\n## A\n\n**x**"));
+    assert_eq!((saved.tags.len(), saved.avatar_messages.len(), saved.socials.len()), (2, 2, 1));
     let renamed = site.get("/about").await.text();
     assert!(renamed.contains("<strong>x</strong>") && renamed.contains(r#"<a class="mark" href="/">S</a>"#));
     let wrong = site.post_as("/admin/profile", "site_name=S&name=&story=kept", &cookie).await;
@@ -776,32 +777,36 @@ async fn the_page_about_the_owner() {
     let site = site();
     let cookie = site.sign_in().await;
     let write = async |story: &str| {
-        let form = format!("site_name=S&name=N&story={}", encode(story));
+        let form = format!("site_name=S&name=N&introduction={}&tags=c%2Cd&story={}", encode("自己打的，照樣"), encode(story));
         assert_eq!(site.post_as("/admin/profile", &form, &cookie).await.status, 303);
-        (site.get("/").await.text(), site.get("/about").await.text())
+        site.get("/about").await.text()
     };
-    let (front, about) = (site.get("/").await.text(), site.get("/about").await.text());
-    assert!(front.contains("<pre class=\"shell\">") && front.contains("<a href=\"/about\">更多關於我</a>") && !front.contains("精選專案"));
-    assert!(about.contains("<div class=\"projects\"><article>") && !about.contains("經歷"), "a new site has something to begin with");
+    let begun = site.get("/about").await.text();
+    assert!(
+        begun.contains("<div class=\"card\"><pre class=\"shell\">") && begun.contains("<div class=\"projects\"><article class=\"card\">")
+    );
+    assert!(!begun.contains("經歷"));
 
     let words = "喜歡動手做，也喜歡把想法變成作品。";
-    let (front, about) = write(&format!("# {words}\n\n#a #b\n\n## 關於我\n\n暱稱：baihu\n興趣：好玩就好\n\n**還有**這些")).await;
-    let said = "<p class=\"statement\"><span>喜歡動手做，</span><span>也喜歡把想法變成作品。</span></p>\
-        <p class=\"words\"><span>#a</span><span>#b</span></p>";
+    let about = write(&format!("# {words}\n\n#a #b\n\n暱稱：baihu\n興趣：好玩就好\n\n**還有**這些\n\n```console\n$ ls\n```")).await;
     for part in [
         "<div class=\"stage story\" id=\"story\" tabindex=\"0\" role=\"region\"",
-        said,
-        "<div class=\"prose\"><p>暱稱：baihu<br>興趣：好玩就好</p><p><strong>還有</strong>這些</p></div>",
+        "<p class=\"statement\"><span>喜歡動手做，</span><span>也喜歡把想法變成作品。</span></p><p class=\"words\"><span>#a</span><span>#b</span></p>",
+        "<div class=\"card prose\"><p>暱稱：baihu<br>興趣：好玩就好</p><p><strong>還有</strong>這些</p></div>",
     ] {
         assert_eq!(about.matches(part).count(), 1, "{part}");
     }
-    assert!(front.contains(said) && !front.contains("暱稱"), "the front page has what comes before the first part");
-    let (_, about) = write("## 甲\n\n<p align=\"center\" onclick=\"x()\">中</p>\n<script>alert(1)</script>\n\n<!-- 給自己看的 -->").await;
+    let front = site.get("/").await.text();
+    let own = "<p class=\"statement\"><span>自己打的，</span><span>照樣</span></p><p class=\"words\"><span>#c</span><span>#d</span></p>";
+    assert!(front.contains(own) && front.contains("<a href=\"/about\">更多關於我</a>"));
+    assert!(!front.contains("喜歡動手做") && !front.contains("class=\"shell\""), "the front page has words of its own");
+
+    let about = write("## 甲\n\n<p align=\"center\" onclick=\"x()\">中</p>\n<script>alert(1)</script>\n\n<!-- 給自己看的 -->").await;
     assert!(about.contains("<p align=\"center\">中</p>") && !about.contains("alert(1)") && !about.contains("給自己"));
-    let (_, about) = write(&format!("# {}", words.repeat(3))).await;
+    let about = write(&format!("# {}", words.repeat(3))).await;
     assert!(about.contains(&format!("<p class=\"statement\" data-long><span>{}</span></p>", words.repeat(3))));
-    let (front, about) = write("").await;
-    assert!(about.contains("還沒寫。") && !about.contains("statement") && !front.contains("更多關於我"));
+    let about = write("").await;
+    assert!(about.contains("還沒寫。") && !about.contains("statement"));
 }
 
 /// The program next to the code saves in place, and is told what there is to show from GitHub.

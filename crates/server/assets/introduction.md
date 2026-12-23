@@ -13,22 +13,16 @@ Finished release [optimized]
 $
 ```
 
-## 關於我
-
 | 主力語言 | Rust，也寫 Python、TypeScript、Java、C++ |
 | 平台 | Arch Linux、Wayland、fcitx5 |
 | 在做的事 | 輸入法、Linux 硬體控制、AI 閘道、自架服務 |
 | 也會碰 | Discord 機器人、FRC 機器人程式、ESP32 |
 | 最近 | 讓澄意注音的選字更準 |
 
-## 技術
-
 | 語言 | `Rust` `Python` `TypeScript` `Java` `C++` `QML` |
 | 框架 | `Axum` `Tokio` `Dioxus` `React` `Vite` `Qt 6` `WPILib` `discord.py` |
 | 資料與 AI | `SQLite` `llama.cpp` `ONNX Runtime` `OpenAI API` |
 | 工具與平台 | `Docker` `GitHub Actions` `Arch Linux` `Wayland` `fcitx5` `ESP32` |
-
-## 精選專案
 
 ### [澄意注音](https://github.com/baihufox3210/chengyi-ime)
 
@@ -66,7 +60,7 @@ Discord AI 角色對話 Bot，有長期記憶、多步驟搜尋代理與提示�
 
 `Python` `SQLite` `SearXNG`
 
-## [其他專案](https://github.com/baihufox3210?tab=repositories)
+### [其他專案](https://github.com/baihufox3210?tab=repositories)
 
 | Crux Controller | AstraCore 的 DMS 桌面前端：風扇曲線、效能模式與燈光 |
 | Rolebot | Discord 反應身分組機器人，附 Discord 登入的 Web 控制台 |
@@ -77,8 +71,6 @@ Discord AI 角色對話 Bot，有長期記憶、多步驟搜尋代理與提示�
 | Discord-Logger | Python 的 Discord webhook logger |
 | New-Year-countdown | Rust + WebAssembly 的新年倒數網頁 |
 | USB-HID-Template | ESP32-S3 USB HID 手把測試專案 |
-
-## [GitHub](https://github.com/baihufox3210)
 
 ```github
 baihufox3210

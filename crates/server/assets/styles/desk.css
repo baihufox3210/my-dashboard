@@ -159,13 +159,13 @@ body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Son
 .track:has(.grip) .confirm[open]{grid-column:2/-1}
 
 .bench .write{max-width:640px}
-.bench .profile{max-width:820px}
 .write .actions{align-items:center;margin-top:2px}
-.pairs{border:0;margin:0;padding:0;min-width:0;display:grid;gap:8px}
-.pairs legend{color:var(--soft);font-size:15px;padding:0 0 4px}
+:is(.pairs,.group){border:0;margin:0;padding:0;min-width:0;display:grid;gap:8px}
+:is(.pairs,.group) legend{color:var(--soft);font-size:15px;padding:0 0 4px}
+.group{gap:clamp(8px,1.7vh,14px);margin-block:12px}
+.group legend{color:var(--ink);font-size:17px}
 .pair{display:grid;grid-template-columns:minmax(90px,30%) minmax(0,1fr);gap:8px}
 .write .pair input{margin:0}
-.field>label{margin-bottom:4px}
 
 /* The editor: settings on the left, writing in the middle, reading on the right. Every plane
    reaches the bottom of the screen and scrolls by itself. */
@@ -211,7 +211,6 @@ body:has(.editor) .bottom{display:none}
 
 .source{position:relative;background:var(--wash);border-radius:3px;min-width:0}
 .source textarea{background:none;font:15px/1.8 var(--code);letter-spacing:0;padding:14px 18px;margin:0;resize:vertical;min-height:max(60vh,100%);tab-size:4}
-.source.small textarea{min-height:0}
 .source.lined{padding:14px 0;min-height:60vh}
 .source.lined.small{min-height:0}
 .source.lined :where(textarea,.lines>div){
@@ -225,7 +224,6 @@ body:has(.editor) .bottom{display:none}
 .source.lined textarea::selection{background:color-mix(in srgb,var(--ink) 24%,transparent);color:transparent}
 .source.lined:focus-within{box-shadow:0 0 0 1px var(--line)}
 .source{--numbers:58px}
-.source.small{--numbers:44px}
 /* The plane is the paper, and the numbers stand in its margin. */
 .editor .source{--numbers:var(--edge);background:none;border-radius:0;margin:20px calc(-1*var(--edge)) 0}
 .editor .source.lined{flex:1 0 auto;min-height:50vh}
@@ -238,7 +236,6 @@ body:has(.editor) .bottom{display:none}
 .lines>div.here{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .lines>div.here::before{color:var(--ink);opacity:1}
 .lines i{font-style:normal;color:color-mix(in srgb,var(--soft) 82%,var(--sky))}
-.source.small:not(:focus-within) .here{background:none}
 .source.dropping .here{box-shadow:0 2px 0 var(--ink)}
 .picture-field.dropping{outline:2px solid var(--ink);outline-offset:8px;border-radius:3px}
 
@@ -311,7 +308,7 @@ body:has(.editor) .bottom{display:none}
   .track:has(.grip){grid-template-columns:24px minmax(0,1fr)}
   .track:has(.grip)>:not(.grip,.track-name){grid-column:2}
   .answerable form{grid-template-columns:auto minmax(0,1fr)}
-  .source,.source.small{--numbers:40px}
+  .source{--numbers:40px}
   .source textarea,.source.lined :where(textarea,.lines>div){font-size:16px;padding-right:12px}
   .lines>div::before{width:calc(var(--numbers) - 12px);font-size:12px}
   .format button{min-width:44px;height:40px;line-height:40px;flex:1}

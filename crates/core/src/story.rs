@@ -5,11 +5,12 @@
 //! |---|---|
 //! | the first `# ` | the large sentence |
 //! | a line of `#Rust #Linux` | topics |
-//! | `## ` | a part, with its heading beside it |
-//! | lines of `\| 平台 \| Linux \|` without a heading | rows of a name and what belongs to it |
-//! | `### [Name](https://…)`, a text, and a line of `` `Rust` `SQLite` `` | a project |
-//! | a fence called `console` | a terminal, in which lines with `$` are typed |
-//! | a fence called `github` around the name of an account | what that account did in the past year |
+//! | a fence called `console` | a card with a terminal, in which lines with `$` are typed |
+//! | lines of `\| 平台 \| Linux \|` without a heading | a card with rows of a name and what belongs to it |
+//! | `### [Name](https://…)`, a text, and a line of `` `Rust` `SQLite` `` | a card for a project |
+//! | a fence called `github` around the name of an account | cards with what that account did in the past year |
+//! | any other text, up to one of these or a `---` | a card |
+//! | `## ` | a heading above the cards that follow |
 
 use crate::html;
 use crate::markdown::{self, Block, Node, Writer, ease_emphasis, parse_with_starts, plain_into};
@@ -38,10 +39,8 @@ pub struct Options<'a> {
 #[derive(Debug, Default)]
 pub struct Story {
     pub statement: String,
-    pub topics: Vec<String>,
-    /// The page in pieces. Those before the first part are the opening.
+    /// The page in pieces: what stands alone, and the cards.
     pub blocks: Vec<Block>,
-    pub opening: usize,
     /// Accounts on GitHub that it wants to know about.
     pub accounts: Vec<String>,
 }
@@ -57,21 +56,17 @@ impl Story {
             counted = start;
             lines[line]
         });
-        let mut press = Press { writer: Writer::below(&options.page, 2), options, story: Self::default(), begun: 0, part: false };
+        let count =
+            |wanted| nodes.iter().filter(|node| matches!(node, Node::Element(Tag::Heading { level, .. }, _) if *level == wanted)).count();
+        let headed = count(HeadingLevel::H1) > 1 || count(HeadingLevel::H2) > 0;
+        let writer = Writer::below(&options.page, if headed { 2 } else { 3 });
+        let mut press = Press { writer, options, story: Self::default(), begun: 0 };
         press.print(&nodes, &lines.collect::<Vec<_>>());
         press.story
     }
 
-    fn html(blocks: &[Block]) -> String {
-        blocks.iter().map(|block| block.html.as_str()).collect()
-    }
-
-    pub fn opening(&self) -> String {
-        Self::html(&self.blocks[..self.opening])
-    }
-
-    pub fn parts(&self) -> String {
-        Self::html(&self.blocks[self.opening..])
+    pub fn html(&self) -> String {
+        self.blocks.iter().map(|block| block.html.as_str()).collect()
     }
 
     /// Everything that is set in the font of the titles.
@@ -86,64 +81,50 @@ struct Press<'a> {
     story: Story,
     /// The line on which the present piece begins.
     begun: usize,
-    /// Whether the first part has begun.
-    part: bool,
 }
 
 impl Press<'_> {
     fn print(&mut self, nodes: &[Node], lines: &[usize]) {
         let mut at = 0;
         while let Some(node) = nodes.get(at) {
-            let free = !self.writer.inside();
-            let heading = match node {
-                Node::Element(Tag::Heading { level: HeadingLevel::H1, .. }, title) if !self.part && self.story.statement.is_empty() => {
-                    self.cut(lines[at]);
-                    self.statement(title);
-                    at += 1;
-                    continue;
+            self.cut(lines[at]);
+            let rest = &nodes[at..];
+            at += match node {
+                Node::Rule => 1,
+                Node::Element(Tag::Heading { level: HeadingLevel::H1, .. }, title) if self.story.statement.is_empty() => {
+                    let mut text = String::new();
+                    plain_into(&mut text, title);
+                    self.writer.push(&statement(&text));
+                    self.story.statement = lines_of(&text).concat();
+                    1
                 }
-                Node::Element(Tag::Heading { level: HeadingLevel::H1 | HeadingLevel::H2, .. }, title) if free => Some(title),
-                _ => None,
+                Node::Element(Tag::Heading { level: HeadingLevel::H1 | HeadingLevel::H2, .. }, title) => {
+                    self.writer.heading(2, title);
+                    1
+                }
+                Node::Element(Tag::Paragraph, children) if topics_of(children).is_some() => {
+                    self.block(node);
+                    1
+                }
+                _ if project(rest).is_some() => self.projects(rest),
+                _ if is_fence(node, "github") => {
+                    self.block(node);
+                    1
+                }
+                _ if stands_alone(rest) => {
+                    self.card("card", |press| press.block(node));
+                    1
+                }
+                _ => self.text(rest),
             };
-            if free && (heading.is_some() || !self.part) {
-                self.cut(lines[at]);
-            }
-            if let Some(title) = heading {
-                if !self.part {
-                    self.part = true;
-                    self.story.opening = self.story.blocks.len();
-                }
-                self.writer.push("<section>");
-                self.writer.heading(2, title);
-                self.writer.push("<div class=\"prose\">");
-                at += 1;
-            } else if free && project(&nodes[at..]).is_some() {
-                self.writer.push("<div class=\"projects\">");
-                while let Some(length) = project(&nodes[at..]) {
-                    self.project(&nodes[at..at + length]);
-                    at += length;
-                }
-                self.writer.push("</div>");
-            } else {
-                self.block(node);
-                at += 1;
-            }
         }
         self.cut(lines.last().copied().unwrap_or_default());
-        if !self.part {
-            self.story.opening = self.story.blocks.len();
-        }
-        self.part = false;
-        self.writer.footnotes(nodes);
+        self.card("card prose", |press| press.writer.footnotes(nodes));
         self.cut(0);
     }
 
     /// Ends a piece, and says where the next one begins.
     fn cut(&mut self, line: usize) {
-        self.writer.close(0);
-        if self.part {
-            self.writer.push("</div></section>");
-        }
         let html = std::mem::take(&mut self.writer.page.html);
         let line = std::mem::replace(&mut self.begun, line);
         if !html.trim().is_empty() {
@@ -151,46 +132,47 @@ impl Press<'_> {
         }
     }
 
-    fn statement(&mut self, title: &[Node]) {
-        let mut text = String::new();
-        plain_into(&mut text, title);
-        let lines: Vec<String> = text.lines().map(squeeze).filter(|line| !line.is_empty()).collect();
-        if lines.is_empty() {
-            return;
+    /// A frame around what is written, unless that is nothing that can be seen.
+    fn card(&mut self, class: &str, write: impl FnOnce(&mut Self)) {
+        let before = self.writer.page.html.len();
+        self.writer.push(&format!("<div class=\"{class}\">"));
+        let start = self.writer.page.html.len();
+        write(self);
+        self.writer.close(0);
+        if self.writer.page.html[start..].trim().is_empty() {
+            self.writer.page.html.truncate(before);
+        } else {
+            self.writer.push("</div>");
         }
-        self.story.statement = lines.concat();
-        let long = self.story.statement.chars().count() > LONG;
-        self.writer.push(if long { "<p class=\"statement\" data-long>" } else { "<p class=\"statement\">" });
-        for line in &lines {
-            for verse in if long { vec![line.as_str()] } else { verses(line) } {
-                self.writer.push(&format!("<span>{}</span>", escape(verse)));
+    }
+
+    /// Goes on until something else begins, but never leaves hand-written HTML in the middle.
+    fn text(&mut self, nodes: &[Node]) -> usize {
+        let mut length = 0;
+        self.card("card prose", |press| {
+            while length < nodes.len() && (length == 0 || press.writer.inside() || !stands_alone(&nodes[length..])) {
+                press.block(&nodes[length]);
+                length += 1;
             }
-        }
-        self.writer.push("</p>");
+        });
+        length
     }
 
     fn block(&mut self, node: &Node) {
         match node {
             Node::Element(Tag::Paragraph, children) => {
-                if let Some(topics) = topics(children) {
-                    self.writer.push("<p class=\"words\">");
-                    for topic in &topics {
-                        self.writer.push(&format!("<span>#{}</span>", escape(topic)));
-                    }
-                    self.writer.push("</p>");
-                    if !self.part {
-                        self.story.topics.extend(topics);
-                    }
+                if let Some(words) = topics_of(children) {
+                    self.writer.push(&topics(&words));
                 } else if let Some(names) = names(children).filter(|names| names.len() > 1) {
                     self.names(&names);
                 } else {
                     self.writer.node(node);
                 }
             }
-            Node::Element(Tag::CodeBlock(CodeBlockKind::Fenced(language)), children) if ["console", "github"].contains(&&**language) => {
+            Node::Element(_, children) if is_fence(node, "console") || is_fence(node, "github") => {
                 let code: String =
                     children.iter().filter_map(|node| if let Node::Text(text) = node { Some(text.as_str()) } else { None }).collect();
-                if &**language == "console" { self.terminal(code.trim_end()) } else { self.github(&code) }
+                if is_fence(node, "console") { self.terminal(code.trim_end()) } else { self.github(&code) }
             }
             Node::Element(Tag::Table(_), rows) if is_rows(rows) => self.rows(&rows[1..]),
             _ => self.writer.node(node),
@@ -224,8 +206,19 @@ impl Press<'_> {
         self.writer.push("</dl>");
     }
 
+    fn projects(&mut self, nodes: &[Node]) -> usize {
+        let mut at = 0;
+        self.writer.push("<div class=\"projects\">");
+        while let Some(length) = project(&nodes[at..]) {
+            self.project(&nodes[at..at + length]);
+            at += length;
+        }
+        self.writer.push("</div>");
+        at
+    }
+
     fn project(&mut self, nodes: &[Node]) {
-        self.writer.push("<article>");
+        self.writer.push("<article class=\"card\">");
         self.writer.heading(3, inside(&nodes[0]));
         for node in &nodes[1..] {
             match node {
@@ -277,10 +270,40 @@ impl Press<'_> {
     }
 }
 
+/// A sentence in large letters, in lines that end where it pauses.
+pub fn statement(text: &str) -> String {
+    let lines = lines_of(text);
+    if lines.is_empty() {
+        return String::new();
+    }
+    let long = lines.iter().map(|line| line.chars().count()).sum::<usize>() > LONG;
+    let mut html = String::from(if long { "<p class=\"statement\" data-long>" } else { "<p class=\"statement\">" });
+    for line in &lines {
+        for verse in if long { vec![line.as_str()] } else { verses(line) } {
+            html.push_str(&format!("<span>{}</span>", escape(verse)));
+        }
+    }
+    html.push_str("</p>");
+    html
+}
+
+fn lines_of(text: &str) -> Vec<String> {
+    text.lines().map(squeeze).filter(|line| !line.is_empty()).collect()
+}
+
+/// What somebody cares about, as it is written on other sites.
+pub fn topics(words: &[String]) -> String {
+    if words.is_empty() {
+        return String::new();
+    }
+    let words: String = words.iter().map(|word| format!("<span>#{}</span>", escape(word))).collect();
+    format!("<p class=\"words\">{words}</p>")
+}
+
 /// What somebody who writes about an account sees until there is something to show.
 pub fn unknown(login: &str) -> String {
     let login = escape(login);
-    format!("<p class=\"meta\">{login} 的數據還沒讀到。存檔時會去讀 github.com/{login}/{login} 裡 charts 資料夾的圖。</p>")
+    format!("<p class=\"card meta\">{login} 的數據還沒讀到。存檔時會去讀 github.com/{login}/{login} 裡 charts 資料夾的圖。</p>")
 }
 
 fn inside<'n, 'a>(node: &'n Node<'a>) -> &'n [Node<'a>] {
@@ -288,7 +311,7 @@ fn inside<'n, 'a>(node: &'n Node<'a>) -> &'n [Node<'a>] {
 }
 
 /// The words of a line in which every one starts with `#`.
-fn topics(nodes: &[Node]) -> Option<Vec<String>> {
+fn topics_of(nodes: &[Node]) -> Option<Vec<String>> {
     let mut words = Vec::new();
     for node in nodes {
         match node {
@@ -318,11 +341,25 @@ fn names<'n>(nodes: &'n [Node]) -> Option<Vec<&'n str>> {
     (!names.is_empty()).then_some(names)
 }
 
+fn is_fence(node: &Node, name: &str) -> bool {
+    matches!(node, Node::Element(Tag::CodeBlock(CodeBlockKind::Fenced(language)), _) if **language == *name)
+}
+
+/// Whether what begins here is no part of the text before it.
+fn stands_alone(nodes: &[Node]) -> bool {
+    match &nodes[0] {
+        Node::Rule | Node::Element(Tag::Heading { level: HeadingLevel::H1 | HeadingLevel::H2, .. }, _) => true,
+        Node::Element(Tag::Table(_), rows) => is_rows(rows),
+        node => is_fence(node, "console") || is_fence(node, "github") || project(nodes).is_some(),
+    }
+}
+
 /// How many nodes belong to the project that begins here. It ends with its line of names, or
 /// before the next heading.
 fn project(nodes: &[Node]) -> Option<usize> {
     let [Node::Element(Tag::Heading { level: HeadingLevel::H3, .. }, title), rest @ ..] = nodes else { return None };
-    let length = rest.iter().take_while(|node| !matches!(node, Node::Element(Tag::Heading { .. }, _) | Node::Rule)).count();
+    let ends = |node: &Node| matches!(node, Node::Element(Tag::Heading { .. }, _) | Node::Rule) || is_fence(node, "github");
+    let length = rest.iter().take_while(|node| !ends(node)).count();
     let named = rest[..length].iter().position(|node| matches!(node, Node::Element(Tag::Paragraph, children) if names(children).is_some()));
     let linked = matches!(title.as_slice(), [Node::Element(Tag::Link { .. }, _)]);
     match named {
@@ -399,65 +436,96 @@ mod tests {
     }
 
     fn html(source: &str) -> String {
-        Story::html(&read(source).blocks)
+        read(source).html()
+    }
+
+    fn card(inside: &str) -> String {
+        format!("<div class=\"card\">{inside}</div>")
+    }
+
+    fn prose(inside: &str) -> String {
+        format!("<div class=\"card prose\">{inside}</div>")
     }
 
     #[test]
     fn begins_with_a_sentence_and_topics() {
         let story = read("# 喜歡動手做，也喜歡**寫程式**。\n\n#Rust #Linux\n#fcitx5\n\n你好\n\n## 關於我\n\n嗨 #1\n");
         assert_eq!(story.statement, "喜歡動手做，也喜歡寫程式。");
-        assert_eq!(story.topics, ["Rust", "Linux", "fcitx5"]);
         assert_eq!(
-            story.opening(),
+            story.html(),
             "<p class=\"statement\"><span>喜歡動手做，</span><span>也喜歡寫程式。</span></p>\
-             <p class=\"words\"><span>#Rust</span><span>#Linux</span><span>#fcitx5</span></p><p>你好</p>"
+             <p class=\"words\"><span>#Rust</span><span>#Linux</span><span>#fcitx5</span></p>"
+                .to_owned()
+                + &prose("<p>你好</p>")
+                + "<h2 id=\"關於我\">關於我</h2>"
+                + &prose("<p>嗨 #1</p>")
         );
-        assert_eq!(story.parts(), "<section><h2 id=\"關於我\">關於我</h2><div class=\"prose\"><p>嗨 #1</p></div></section>");
         assert_eq!(story.titles(), ["關於我", "喜歡動手做，也喜歡寫程式。"]);
         assert_eq!(html("# 一<br>二"), "<p class=\"statement\"><span>一</span><span>二</span></p>");
         assert!(html(&format!("# {}", "長".repeat(LONG + 1))).starts_with("<p class=\"statement\" data-long><span>長"));
+        assert_eq!(statement(" 一 \n\n二"), html("# 一<br>二"));
+        assert_eq!((statement(" \n"), topics(&[])), (String::new(), String::new()));
+    }
+
+    #[test]
+    fn text_goes_together_until_something_else_begins() {
+        assert_eq!(html("一\n\n二\n\n### 三\n\n四"), prose("<p>一</p><p>二</p><h2 id=\"三\">三</h2><p>四</p>"));
+        assert_eq!(
+            html("一\n\n---\n\n二\n\n#a\n\n三"),
+            prose("<p>一</p>") + &prose("<p>二</p><p class=\"words\"><span>#a</span></p><p>三</p>")
+        );
+        assert_eq!(html("一\n\n| a | b |\n\n二").matches("class=\"card").count(), 3);
+        assert_eq!(html("---\n\n<!-- 空的 -->\n\n---"), "", "no frame around nothing");
     }
 
     #[test]
     fn rows_need_no_heading() {
         let row = |name: &str, what: &str| format!("<div><dt>{name}</dt><dd>{what}</dd></div>");
-        let rows = format!("<dl class=\"rows\">{}{}</dl>", row("平台", "Arch <strong>Linux</strong>"), row("語言", "a | b"));
+        let rows = card(&format!("<dl class=\"rows\">{}{}</dl>", row("平台", "Arch <strong>Linux</strong>"), row("語言", "a | b")));
         assert_eq!(html("| 平台 | Arch **Linux** |\n| 語言 | a \\| b |"), rows);
         assert_eq!(html("| | |\n|---|---|\n| 平台 | Arch **Linux** |\n| 語言 | a \\| b |"), rows, "as GitHub wants it");
         assert_eq!(html("| 平台 | Arch **Linux**\n| 語言 | a \\| b"), rows);
         assert_eq!(
             html("| 語言 | `Rust` `C++` |"),
-            format!("<dl class=\"rows\">{}</dl>", row("語言", "<ul class=\"kit\"><li>Rust</li><li>C++</li></ul>"))
+            card(&format!("<dl class=\"rows\">{}</dl>", row("語言", "<ul class=\"kit\"><li>Rust</li><li>C++</li></ul>")))
         );
-        assert!(html("| New-Year-countdown | 倒數 |").starts_with("<dl class=\"rows wide\">"));
+        assert!(html("| New-Year-countdown | 倒數 |").contains("<dl class=\"rows wide\">"));
         assert!(html("| a | b |\n|---|---|\n| c | d |").contains("<th>a</th>"));
         assert!(!html("| a | b | c |").contains("<th>"), "three columns are a table");
-        assert_eq!(html("|"), "<p>|</p>");
+        assert_eq!(html("|"), prose("<p>|</p>"));
         assert!(html("```text\n| a | b |\n```").contains("<code>| a | b |</code>"));
     }
 
     #[test]
     fn projects() {
         let project = |name: &str, kit: &str| {
-            format!("<article><h3 id=\"{0}\"><a href=\"/{0}\">{0}</a></h3><p>說明</p><ul class=\"kit\">{kit}</ul></article>", name)
+            format!(
+                "<article class=\"card\"><h3 id=\"{0}\"><a href=\"/{0}\">{0}</a></h3><p>說明</p><ul class=\"kit\">{kit}</ul></article>",
+                name
+            )
         };
         let source = "## 專案\n\n### [a](/a)\n\n說明\n\n`Rust` `Qt 6`\n\n### [b](/b)\n說明\n\n`C`\n\n[全部](/)\n\n### 別的\n\n字";
         let expected = format!(
-            "<section><h2 id=\"專案\">專案</h2><div class=\"prose\"><div class=\"projects\">{}{}</div>\
-             <p><a href=\"/\">全部</a></p><h3 id=\"別的\">別的</h3><p>字</p></div></section>",
+            "<h2 id=\"專案\">專案</h2><div class=\"projects\">{}{}</div>{}",
             project("a", "<li>Rust</li><li>Qt 6</li>"),
-            project("b", "<li>C</li>")
+            project("b", "<li>C</li>"),
+            prose("<p><a href=\"/\">全部</a></p><h3 id=\"別的\">別的</h3><p>字</p>")
         );
         assert_eq!(html(source), expected);
+        let alone = html("# 我\n\n### [a](/a)\n\n| 名字 | 說明 |\n\n```github\noctocat\n```");
+        assert!(alone.contains("<article class=\"card\"><h2 id=\"a\"><a href=\"/a\">a</a></h2><dl class=\"rows\">"), "{alone}");
+        assert!(alone.ends_with("</dl></article></div><p>8 個專案</p>"), "{alone}");
     }
 
     #[test]
     fn a_terminal_knows_when_its_lines_come() {
         assert_eq!(
             html("```console\n$ whoami\nbaihu\na  <b>\n$\n```"),
-            "<pre class=\"shell\"><span style=\"--at:0.35s;--keys:6\"><i>$</i> <b>whoami</b>\n</span>\
-             <span style=\"--at:0.87s\">baihu\n</span><span style=\"--at:0.94s\">a  &lt;b&gt;\n</span>\
-             <button class=\"terminal\" type=\"button\" style=\"--at:1.36s\" aria-label=\"開啟終端機\"><i>$</i> <b></b></button></pre>"
+            card(
+                "<pre class=\"shell\"><span style=\"--at:0.35s;--keys:6\"><i>$</i> <b>whoami</b>\n</span>\
+                 <span style=\"--at:0.87s\">baihu\n</span><span style=\"--at:0.94s\">a  &lt;b&gt;\n</span>\
+                 <button class=\"terminal\" type=\"button\" style=\"--at:1.36s\" aria-label=\"開啟終端機\"><i>$</i> <b></b></button></pre>"
+            )
         );
     }
 
@@ -465,23 +533,23 @@ mod tests {
     fn asks_about_accounts() {
         let story = read("## GitHub\n\n```github\n@octocat\n```\n\n```github\nnobody\n<b>\n```");
         assert_eq!(story.accounts, ["octocat", "nobody"]);
-        assert!(story.parts().ends_with("<div class=\"prose\"><p>8 個專案</p></div></section>"));
+        assert_eq!(story.html(), "<h2 id=\"github\">GitHub</h2><p>8 個專案</p>");
     }
 
     #[test]
     fn html_goes_through_and_stays_in_its_place() {
         assert_eq!(
             html("<div align=\"center\">\n\n**粗**\n\n</div>\n\n字"),
-            "<div align=\"center\">\n<p><strong>粗</strong></p></div>\n<p>字</p>"
+            prose("<div align=\"center\">\n<p><strong>粗</strong></p></div>\n<p>字</p>")
         );
-        assert_eq!(html("a <kbd>Ctrl</kbd> b</p></div>"), "<p>a <kbd>Ctrl</kbd> b</p>");
-        assert_eq!(html("<b>沒關"), "<p><b>沒關</b></p>");
-        assert_eq!(html("字 <!-- 看不到 -->"), "<p>字 </p>");
+        assert_eq!(html("a <kbd>Ctrl</kbd> b</p></div>"), prose("<p>a <kbd>Ctrl</kbd> b</p>"));
+        assert_eq!(html("<b>沒關"), prose("<p><b>沒關</b></p>"));
+        assert_eq!(html("字 <!-- 看不到 -->"), prose("<p>字 </p>"));
         assert_eq!(html("<!--\n## 舊的\n\n字\n-->"), "");
-        assert_eq!(html("<script>alert(1)</script>\n\n<a href=\"javascript:alert(1)\" onclick=\"x\">字</a>"), "<p><a>字</a></p>");
-        let open = html("## 一\n\n<details><summary>更多</summary>\n\n## 二\n\n字");
-        assert_eq!(open.matches("<section>").count(), 1, "a heading in there is no part: {open}");
-        assert!(open.ends_with("<p>字</p></details></div></section>"), "{open}");
+        assert_eq!(html("<script>alert(1)</script>\n\n<a href=\"javascript:alert(1)\" onclick=\"x\">字</a>"), prose("\n<p><a>字</a></p>"));
+        let open = html("## 一\n\n<details><summary>更多</summary>\n\n## 二\n\n### [a](/a)\n\n字");
+        assert_eq!(open.matches("class=\"card").count(), 1, "nothing in there leaves it: {open}");
+        assert!(open.ends_with("<p>字</p></details></div>"), "{open}");
         assert!(!html("字\n\n</section></main>").contains("</main>"));
     }
 
@@ -489,8 +557,7 @@ mod tests {
     fn every_piece_knows_its_line() {
         let story = read("# 一\n\n| a | b |\n\n字\n\n## 二\n\n| c | d |\n| e | f |\n\n## 三\n字[^1]\n\n[^1]: 註");
         let lines: Vec<usize> = story.blocks.iter().map(|block| block.line).collect();
-        assert_eq!(lines, [0, 2, 4, 6, 11, 14]);
-        assert_eq!(story.opening, 3);
+        assert_eq!(lines, [0, 2, 4, 6, 8, 11, 12, 14]);
         assert_eq!(read("").blocks, []);
     }
 }

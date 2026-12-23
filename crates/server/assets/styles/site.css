@@ -1,7 +1,8 @@
 /* The screen is the sky, from the horizon on the left to high up on the right, in flat planes
-   of colour that reach every edge. The planes are the layout; nothing sits in a card. Behind
-   them is a picture that stays where it is. Every page has a place where it can be seen well and
-   lets as little of it through elsewhere as the text needs; `wallpaper.rs` works out how much. */
+   of colour that reach every edge. The planes are the layout, and thin frames hold together what
+   belongs together. Behind them is a picture that stays where it is. Every page has a place where
+   it can be seen well and lets as little of it through elsewhere as the text needs; `wallpaper.rs`
+   works out how much. */
 
 :root{
   --text:-apple-system,"Segoe UI",Roboto,"PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif;
@@ -10,6 +11,7 @@
   --wash:color-mix(in srgb,var(--ink) 8%,transparent);
   --line:color-mix(in srgb,var(--ink) 22%,transparent);
   --rim:color-mix(in srgb,var(--ink) 24%,var(--pale));
+  --frame:color-mix(in srgb,var(--ink) 30%,transparent);
   --left:clamp(256px,21vw,380px);
   --right:clamp(292px,24vw,432px);
   --edge:clamp(24px,2.7vw,52px);
@@ -235,55 +237,61 @@ html:not([data-wall]) .introduction::after{display:none}
 .statement[data-long]{max-width:30em;font-size:clamp(25px,2.6vw,44px);line-height:1.7}
 .statement span{display:block}
 
-/* What somebody says about themselves. All of it begins at one line, and where there is room what
-   a part is about hangs to the left of that. */
+/* The second page begins at the left like the text of the others. */
+.introduction .story{width:100%}
+.introduction .story>:not(.statement){font-size:clamp(17px,1.05vw,21px)}
+.introduction .words{margin-top:clamp(14px,2.4vh,26px)}
+.introduction section{margin-top:clamp(30px,5.4vh,60px)}
+.introduction h2{margin-bottom:.4em;font:400 clamp(20px,1.5vw,26px)/1.6 var(--title);letter-spacing:.045em}
+.introduction .story>p:last-child{margin-top:clamp(14px,2.4vh,26px)}
+
+/* What somebody says about themselves: a sentence, and then cards with the frame of the posts. */
 main>.story,.more.story{container:story/inline-size}
 :is(main,form)>.story>.statement{font-size:clamp(24px,8.4cqi,37px)}
 :is(main,form)>.story>.statement[data-long]{font-size:clamp(21px,3.2cqi,30px)}
-.story>*{--name:0px;--gap:0px;margin-left:calc(var(--name) + var(--gap))}
-.story>*+*{margin-top:clamp(16px,2.6vh,28px)}
-.story>.shell{margin-top:clamp(24px,4.2vh,44px)}
 .story>.words{justify-content:flex-start;color:var(--soft)}
-.story>section{margin:clamp(44px,8vh,84px) 0 0}
-.story .prose{max-width:none}
-.story section>h2{margin-bottom:14px;font:400 clamp(18px,1.3vw,22px)/1.6 var(--title);letter-spacing:.045em}
-.story h2 a{text-decoration-color:transparent}
-.story h2 a:hover{text-decoration-color:currentColor}
+:is(main,form)>.story>*{--gap:clamp(12px,2.1cqi,20px)}
+:is(main,form)>.story>*+*{margin-top:var(--gap)}
+:is(main,form)>.story>:is(.statement,.words)+:is(.card,.projects){margin-top:clamp(26px,4.4vh,44px)}
+.story>h2{font:400 clamp(20px,1.5vw,25px)/1.6 var(--title);letter-spacing:.045em}
+:is(main,form)>.story>*+h2{margin-top:clamp(34px,6vh,58px)}
+.story>h2 a:not(:hover){text-decoration-color:transparent}
+.card{position:relative;min-width:0;padding:clamp(17px,2.9cqi,28px) clamp(18px,3.4cqi,34px);border:1px solid var(--frame);border-radius:3px}
+.card.prose{max-width:none}
 @container story (min-width:42em){
   :is(main,form)>.story>.statement:not([data-long]){font-size:clamp(34px,5.1cqi,50px)}
-  .story>*{--name:clamp(82px,11cqi,104px);--gap:clamp(20px,5cqi,44px)}
-  .story>section{display:grid;grid-template-columns:var(--name) minmax(0,1fr);column-gap:var(--gap);align-items:baseline}
-  .story section>h2{margin:0;color:var(--soft)}
-}
-/* On the front page the terminal stands beside the sentence. */
-@media (min-width:1080px){
-  .introduction .story:has(>.shell){display:grid;grid-template:repeat(9,auto) 1fr/minmax(0,1fr) auto;column-gap:clamp(48px,7vw,140px);width:100%}
-  .introduction .story:has(>.shell)>*{grid-column:1;justify-self:start}
-  .introduction .story>.shell{grid-area:1/2/-1/3;align-self:center;margin:0;font-size:clamp(15px,1.15vw,20px)}
-  .introduction .story>:not(.statement,.shell){font-size:clamp(17px,1.05vw,21px)}
 }
 
-.rows{display:grid;grid-template-columns:minmax(5.6em,max-content) minmax(0,1fr);gap:2px 1.9em;margin:0}
+.rows{display:grid;grid-template-columns:minmax(5.6em,max-content) minmax(0,1fr);margin:0}
 .rows>div{display:contents}
-.rows dt{color:var(--soft)}
+.rows :is(dt,dd){padding-block:8px}
+.rows dt{padding-right:1.9em;color:var(--soft)}
 .rows dd{margin:0;text-wrap:pretty}
+.rows>div+div>*{border-top:1px solid color-mix(in srgb,var(--ink) 14%,transparent)}
+.rows>:first-child>*{padding-top:0}
+.rows>:last-child>*{padding-bottom:0}
 .rows.wide{font-size:16px}
 .rows.wide dt{color:inherit}
 .rows.wide dd{color:var(--soft)}
-.story .kit{margin-right:-1.3em;padding:0;list-style:none;text-wrap:balance;text-autospace:no-autospace}
+.story .kit{margin:0 -1.3em 0 0;padding:0;list-style:none;text-wrap:balance;text-autospace:no-autospace}
 .story .kit li{display:inline-block;margin:0 1.3em 0 0}
 
-.projects{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(228px,24%)),1fr));gap:clamp(28px,4.6vh,46px) clamp(28px,7cqi,56px)}
-.projects article{position:relative}
-.story .projects h3{margin:0;font-size:clamp(20px,1.6vw,25px)}
-.projects h3 a{text-decoration:none}
-.projects h3 a::after{content:"";position:absolute;inset:0}
-.projects article:hover h3 a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
-.projects p{margin-top:6px;font-size:16px;line-height:1.85;text-wrap:pretty}
-.projects .kit{margin-top:6px;font-size:15px;color:var(--soft)}
+.projects{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(236px,30%)),1fr));gap:var(--gap)}
+.projects>article{display:flex;flex-direction:column}
+.projects>:has(.rows){grid-column:1/-1}
+.projects>:has(.rows)>:first-child{margin-bottom:12px}
+.projects :is(h2,h3){margin:0;font:400 clamp(20px,1.6vw,25px)/1.5 var(--title)}
+.projects :is(h2,h3) a{text-decoration:none}
+.projects :is(h2,h3) a::after{content:"";position:absolute;inset:0}
+.projects>:hover :is(h2,h3) a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
+.projects>:has(:focus-visible){border-color:var(--soft)}
+@media (hover:hover){.projects>:has(a):hover{border-color:var(--soft)}}
+.projects p{margin:6px 0 0;font-size:16px;line-height:1.85;text-wrap:pretty}
+.projects p a{position:relative;z-index:1}
+.projects .kit{margin-top:auto;padding-top:12px;font-size:15px;color:var(--soft)}
 
-/* A terminal without its window: what was typed, and what came back. */
-.story .shell{margin-bottom:0;padding:0;overflow:visible;background:none;color:var(--soft);font:15px/1.9 var(--code);letter-spacing:0;white-space:pre-wrap;overflow-wrap:anywhere}
+/* A terminal: what was typed, and what came back. */
+.shell{margin:0;padding:0;overflow:visible;background:none;color:var(--soft);font:15px/1.9 var(--code);letter-spacing:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .shell>*{display:block}
 .shell :is(i,b){font-style:normal;font-weight:400}
 .shell b{color:var(--ink)}
@@ -321,6 +329,7 @@ main>.story,.more.story{container:story/inline-size}
 .year [data-busy="4"]{stroke-width:8.4px}
 .year p{position:relative;height:1.8em;margin-top:10px;font-size:14px;color:var(--soft)}
 .year span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.figures+.year{margin-top:clamp(22px,3.6cqi,34px)}
 .shares{display:grid;grid-template-columns:minmax(5.6em,max-content) minmax(0,1fr);gap:2px 1.9em;margin:0}
 .shares>div{display:contents}
 .shares dt{color:var(--soft)}
@@ -331,9 +340,10 @@ main>.story,.more.story{container:story/inline-size}
   .figures dd{font-size:26px}
 }
 @container story (max-width:28em){
-  .rows.wide{display:block}
-  .rows.wide>div{display:block}
-  .rows.wide>div+div{margin-top:12px}
+  .rows.wide,.rows.wide>div{display:block}
+  .rows.wide dt{padding-bottom:0}
+  .rows.wide dd{padding-top:0}
+  .rows.wide>div+div>dd{border:0}
   .year span:nth-child(even){display:none}
 }
 
@@ -418,7 +428,7 @@ main>.story,.more.story{container:story/inline-size}
 .cover.night img{position:absolute;top:-38%;right:7%;width:auto;height:176%;max-width:none}
 
 .posts.index{grid-template-columns:repeat(auto-fill,minmax(min(100%,540px),1fr))}
-.posts.index>.post{width:100%;max-width:900px;padding-bottom:clamp(16px,2vw,26px);border:1px solid var(--rim);border-radius:3px}
+.posts.index>.post{width:100%;max-width:900px;padding-bottom:clamp(16px,2vw,26px);border:1px solid var(--frame);border-radius:3px}
 .posts.index>.post:has(:focus-visible){border-color:var(--soft)}
 @media (hover:hover){.posts.index>.post:hover{border-color:var(--soft)}}
 .posts.index>.post>.cover{border-radius:2px 2px 0 0;border-bottom:1px solid var(--rim)}
@@ -803,7 +813,6 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   .introduction{grid-template-rows:auto minmax(110px,1fr);justify-items:stretch;padding:clamp(34px,8.5svh,80px) var(--edge) 0}
   html:not([data-wall]) .introduction{padding-bottom:96px}
   .introduction::after{margin:0 calc(-1*var(--edge))}
-  .story section>h2{font-size:21px}
   main:has(>.story){--from:10px;--to:calc(min(8svh,72px) + 200px);--into:var(--sky-veil)}
   main:has(>.story)>.side{padding:min(8svh,72px) var(--edge) 30px;background:none}
   .side>.portrait{width:min(34vw,132px)}
