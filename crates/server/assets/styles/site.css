@@ -466,6 +466,8 @@ pre .c{color:var(--soft);font-style:italic}
 .guest-who p{margin:0}
 .guest-who a{color:inherit}
 .guest-who b{color:var(--ink)}
+.passage{display:grid;place-items:center;min-height:100vh;min-height:100svh}
+.passage a{color:var(--soft);text-decoration:none}
 .guest-out{padding:0;border:0;background:none;color:var(--soft);font:inherit;text-decoration:underline;cursor:pointer}
 .messages{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:clamp(28px,3vw,42px) var(--edge);align-items:start}
 .message>p:not(.meta){white-space:pre-line}

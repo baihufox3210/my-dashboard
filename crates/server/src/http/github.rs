@@ -1,13 +1,14 @@
 //! Signing in with GitHub on the guestbook, so a message carries the name of whoever wrote it.
 //! Visitors who do not sign in can still write, and their messages are anonymous.
 
+use super::site::view;
 use super::visitor::{GUEST_COOKIE, Visitor, cookie, hash_token};
 use crate::app::App;
 use crate::config::GitHub;
 use crate::db::guestbook::{self, Guest};
 use crate::db::random_token;
 use crate::error::{Error, Result};
-use crate::pages::public::encode;
+use crate::pages::public::{self, encode};
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, header};
 use axum::response::{AppendHeaders, IntoResponse, Redirect, Response};
@@ -23,6 +24,10 @@ const LASTS: i64 = 30 * DAY;
 /// Proves that the visitor coming back from GitHub is the one who left from here.
 const STATE_COOKIE: &str = "github_state";
 const STATE_PATH: &str = "/guestbook/github";
+/// Seconds. Some have to look for their password first, or for the second factor.
+const STATE_LASTS: i64 = 3_600;
+/// In front of the state of those who had to start again, so that nobody goes round in circles.
+const AGAIN: &str = "again-";
 
 fn set_cookie(visitor: &Visitor, name: &str, value: &str, path: &str, seconds: i64) -> (header::HeaderName, String) {
     let secure = if visitor.secure() { "; Secure" } else { "" };
@@ -46,15 +51,20 @@ pub async fn guest(app: &App, visitor: &Visitor) -> Result<Option<Guest>> {
     app.db.read(move |c| guestbook::guest(c, &token, crate::now())).await
 }
 
-pub async fn start(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Response> {
+#[derive(Deserialize)]
+pub struct Start {
+    again: Option<String>,
+}
+
+pub async fn start(State(app): State<Arc<App>>, visitor: Visitor, Query(start): Query<Start>) -> Result<Response> {
     let github = configured(&app)?;
-    let state = random_token();
+    let state = format!("{}{}", start.again.map_or("", |_| AGAIN), random_token());
     let to = format!(
         "https://github.com/login/oauth/authorize?client_id={}&redirect_uri={}&state={state}",
         encode(&github.client_id),
         encode(&back_address(&visitor)),
     );
-    Ok((AppendHeaders([set_cookie(&visitor, STATE_COOKIE, &state, STATE_PATH, 600)]), Redirect::to(&to)).into_response())
+    Ok((AppendHeaders([set_cookie(&visitor, STATE_COOKIE, &state, STATE_PATH, STATE_LASTS)]), Redirect::to(&to)).into_response())
 }
 
 #[derive(Deserialize)]
@@ -63,16 +73,30 @@ pub struct Back {
     state: Option<String>,
 }
 
-pub async fn back(State(app): State<Arc<App>>, visitor: Visitor, headers: HeaderMap, Query(back): Query<Back>) -> Result<Response> {
-    let github = configured(&app)?;
-    let forget_state = set_cookie(&visitor, STATE_COOKIE, "", STATE_PATH, 0);
+/// GitHub sends the visitor here. Not every browser sends the cookies of this site on a way that
+/// began on another one, so nothing is checked yet: a page of this site leads on to `sign_in`.
+pub async fn back(State(app): State<Arc<App>>, visitor: Visitor, Query(back): Query<Back>) -> Result<Response> {
+    configured(&app)?;
     // Turned down on GitHub, or came here some other way.
     let Some(code) = back.code.filter(|code| !code.is_empty()) else {
+        let forget_state = set_cookie(&visitor, STATE_COOKIE, "", STATE_PATH, 0);
         return Ok((AppendHeaders([forget_state]), Redirect::to("/guestbook")).into_response());
     };
+    let to = format!("/guestbook/github/in?code={}&state={}", encode(&code), encode(&back.state.unwrap_or_default()));
+    Ok(([(header::CACHE_CONTROL, "no-store")], public::passage(&view(app, visitor).await?, &to)).into_response())
+}
+
+pub async fn sign_in(State(app): State<Arc<App>>, visitor: Visitor, headers: HeaderMap, Query(back): Query<Back>) -> Result<Response> {
+    let github = configured(&app)?;
+    let (code, state) = (back.code.unwrap_or_default(), back.state.unwrap_or_default());
     let expected = cookie(&headers, STATE_COOKIE).unwrap_or_default();
-    if expected.is_empty() || back.state.as_deref() != Some(expected) {
-        return Err(Error::invalid("登入的連結過期了，請再按一次「用 GitHub 登入」。"));
+    if expected.is_empty() || state != expected {
+        tracing::warn!(missing = expected.is_empty(), agent = visitor.agent, "somebody came back from GitHub without the right state");
+        // They may have left from a page without https, where the cookie cannot be kept. This time it can.
+        if !state.starts_with(AGAIN) {
+            return Ok(Redirect::to("/guestbook/github?again").into_response());
+        }
+        return Err(Error::invalid("瀏覽器沒有留住登入用的 Cookie。請允許這個網站使用 Cookie，再按一次「用 GitHub 登入」。"));
     }
     let address = back_address(&visitor);
     let (id, guest) =
@@ -84,6 +108,7 @@ pub async fn back(State(app): State<Arc<App>>, visitor: Visitor, headers: Header
     let (hashed, now, login) = (hash_token(&token), crate::now(), guest.login.clone());
     app.db.write(move |c| guestbook::add_guest(c, &hashed, id, &guest, now, now + LASTS)).await?;
     tracing::info!(login, ip = %visitor.ip, "guest signed in with GitHub");
+    let forget_state = set_cookie(&visitor, STATE_COOKIE, "", STATE_PATH, 0);
     let session = set_cookie(&visitor, GUEST_COOKIE, &token, "/", LASTS / 1000);
     Ok((AppendHeaders([forget_state, session]), Redirect::to("/guestbook")).into_response())
 }

@@ -13,7 +13,7 @@ use baihu_core::limits::{GUEST_MESSAGE, MOODS, REACTIONS, mood_emoji};
 use baihu_core::sky::{moon_day, tonight};
 use baihu_core::text::{shorten, squeeze, thousands};
 use baihu_core::time::{DAY, date_label, duration, full_date, relative, taipei, to_iso};
-use maud::{Html, html};
+use maud::{DOCTYPE, Html, html};
 use serde_json::json;
 
 /// How wide a cover is on the screen, and the moon on a cover without a picture. The moon is a
@@ -526,6 +526,24 @@ pub fn guestbook(
             }
         },
     )
+}
+
+/// What people see for a moment while the server asks GitHub who they are.
+pub fn passage(view: &View, to: &str) -> Html {
+    html! {
+        (DOCTYPE)
+        html lang="zh-Hant-TW" data-sky=(view.sky().key()) {
+            head {
+                meta charset="utf-8";
+                meta name="viewport" content="width=device-width, initial-scale=1";
+                meta name="robots" content="noindex";
+                meta http-equiv="refresh" content=(format!("0;url={to}"));
+                title { "登入中" }
+                link rel="stylesheet" href=(format!("/style/{}.css", view.library.styles.0));
+            }
+            body.passage { a href=(to) { "登入中" } }
+        }
+    }
 }
 
 fn github_profile(login: &str) -> String {

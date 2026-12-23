@@ -61,6 +61,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/guestbook", get(site::guestbook).post(site::send_message))
         .route("/guestbook/github", get(github::start))
         .route("/guestbook/github/back", get(github::back))
+        .route("/guestbook/github/in", get(github::sign_in))
         .route("/guestbook/github/out", post(github::sign_out))
         .route("/search", get(site::search))
         .route("/colophon", get(site::colophon))
