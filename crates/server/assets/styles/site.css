@@ -70,14 +70,15 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline-offset:0
 .skip:focus{left:20px}
 .quiet{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-/* The picture. Nobody gets to see it load: it comes in when all of it is there. */
+/* The picture. Nobody gets to see it load: it comes in when all of it is there, together with the
+   light of the hour, which would be a grey sheet without it. */
 .wall{position:fixed;z-index:-1;inset:var(--bar) 0 auto;height:calc(100vh - var(--bar));height:calc(100lvh - var(--bar));overflow:hidden;pointer-events:none}
 .wall img{display:block;width:100%;height:100%;max-width:none;object-fit:cover;object-position:var(--at);transform-origin:var(--at);scale:var(--zoom);filter:saturate(var(--vivid))}
 .wall::after{content:"";position:absolute;inset:0;background:var(--light);mix-blend-mode:multiply}
 @media (scripting:enabled){
-  .wall img{opacity:0;animation:late .8s 4s forwards}
-  .wall.there img{opacity:1;animation:appear .9s ease-out}
-  .wall.there.unseen img{animation:none}
+  .wall:not(.own),.own img{opacity:0;animation:late .8s 4s forwards}
+  .there:not(.own),.there.own img{opacity:1;animation:appear .9s ease-out}
+  .unseen:not(.own),.unseen.own img{animation:none}
 }
 @keyframes late{to{opacity:1}}
 @keyframes appear{from{opacity:0}}

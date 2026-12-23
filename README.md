@@ -35,7 +35,7 @@ cargo run
 | --- | --- |
 | `crates/core` | 兩邊共用、不碰任何外部東西的部分：Markdown、天色、從圖片取色、月相與日出日落、農曆、封面裁切、成就 |
 | `crates/server` | 網站本身。axum 處理請求，maud 產生網頁，SQLite 存資料 |
-| `crates/site` | 公開頁面的互動：換頁不中斷音樂、播放器、一次翻一頁的首頁、搜尋、按表情、留言 |
+| `crates/site` | 公開頁面的互動：黑底的開場、換頁不中斷音樂、播放器、一次翻一頁的首頁、搜尋、按表情、留言 |
 | `crates/studio` | 後台和編輯器：`/` 選單、選字格式列、行號、即時預覽、上傳與裁切 |
 | `crates/eggs` | 彩蛋，網頁打開之後才載入。清單在 [EASTER_EGGS.md](EASTER_EGGS.md) |
 | `crates/dom` | 上面三個共用的瀏覽器小工具 |
