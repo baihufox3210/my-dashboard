@@ -1,11 +1,12 @@
 //! The pages everyone can see.
 
-use super::layout::{Head, Preview, Raw, Section, View, controls, footer, framed, moon_glyph, page};
+use super::layout::{Head, Preview, Raw, Section, View, controls, face, footer, framed, moon_glyph, page};
 use crate::assets::WHOLE_FONT;
 use crate::db::content::Friend;
 use crate::db::guestbook;
 use crate::db::posts::Kind;
 use crate::db::visits::Reactions;
+use crate::faces::Faces;
 use crate::http::visitor::describe_agent;
 use crate::library::{Entry, Hit};
 use baihu_core::astro::{illumination, moon_phase, moon_picture, moon_pictures};
@@ -488,8 +489,9 @@ pub fn guestbook(
         html! {
             aside.side {
                 h1 { "留言" }
-                div.guest-who {
+                div.guest-who.signed[guest.is_some()] {
                     @if let Some(guest) = guest {
+                        (face(&view.app.faces, &guest.login, &guest.name))
                         p { "以 " a href=(github_profile(&guest.login)) rel="noopener" { b { (guest.name) } } " 的身分留言" }
                         form method="post" action="/guestbook/github/out" { button.guest-out { "登出" } }
                     } @else {
@@ -514,7 +516,7 @@ pub fn guestbook(
             div.stage.guestbook-thread tabindex="0" role="region" aria-label="留言串" {
                 div.messages data-entries data-first-page[page_number == 1] {
                     @if entries.is_empty() { p.empty { "還沒有人留言，來當第一個吧。" } }
-                    @for entry in entries { (message(entry, view.now)) }
+                    @for entry in entries { (message(entry, &view.app.faces, view.now)) }
                     @if pages > 1 {
                         nav.pages aria-label="分頁" {
                             @if page_number > 1 { a rel="prev" href=(format!("/guestbook?page={}", page_number - 1)) { "比較新的" } }
@@ -550,11 +552,14 @@ fn github_profile(login: &str) -> String {
     format!("https://github.com/{}", encode(login))
 }
 
-pub fn message(entry: &guestbook::Entry, now: i64) -> Html {
+pub fn message(entry: &guestbook::Entry, faces: &Faces, now: i64) -> Html {
+    let signed = !entry.github.is_empty();
     html! {
-        article.message id=(format!("m-{}", entry.id)) {
+        article.message.signed[signed] id=(format!("m-{}", entry.id)) {
             p.meta {
-                @if entry.github.is_empty() { b { (entry.name) } } @else { a href=(github_profile(&entry.github)) rel="nofollow ugc noopener" { b { (entry.name) } } }
+                @if signed {
+                    a href=(github_profile(&entry.github)) rel="nofollow ugc noopener" { (face(faces, &entry.github, &entry.name)) b { (entry.name) } }
+                } @else { b { (entry.name) } }
                 " " span.message-mood { (mood_emoji(&entry.mood)) } " " time datetime=(to_iso(entry.created_at)) title=(full_date(entry.created_at)) { (relative(entry.created_at, now)) } }
             p { (entry.message) }
             @if !entry.reply.is_empty() { blockquote { p { (entry.reply) } } }
@@ -639,7 +644,11 @@ pub fn colophon(view: &View) -> Html {
                     h2.label { "會記錄什麼" }
                     div.prose {
                         p { "瀏覽頁面時會記下時間、頁面、IP 位址、瀏覽器種類、大概的地區和從哪個網站來，用來看有多少人來、從哪裡來。單筆紀錄保留 " (days) " 天，之後只留下每日總數。不會交給別人，也沒有廣告或第三方追蹤。" }
-                        p { "留言會存下你填的名字、內容和 IP 位址，IP 只有站長看得到。你選的天色存在一個 Cookie 裡，只有這個用途。想刪除留言，寫信或私訊我就好。" }
+                        p {
+                            "留言會存下內容和 IP 位址，IP 只有站長看得到。"
+                            @if view.app.config.github.is_some() { "用 GitHub 登入的話，還會存下你公開的帳號、名字和頭像。頭像由這個網站提供，看留言的人不會因此連到 GitHub。" }
+                            "想刪除留言，寫信或私訊我就好。你選的天色存在一個 Cookie 裡，只有這個用途。"
+                        }
                     }
                 }
                 section {

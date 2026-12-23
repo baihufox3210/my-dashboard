@@ -198,7 +198,7 @@ async fn save_message(app: &App, visitor: &Visitor, form: &MessageForm) -> Resul
 
 pub async fn send_message(State(app): State<Arc<App>>, visitor: Visitor, Form(form): Form<MessageForm>) -> Result<Response> {
     match save_message(&app, &visitor, &form).await {
-        Ok(entry) if !visitor.wants_page => Ok(public::message(&entry, crate::now()).into_response()),
+        Ok(entry) if !visitor.wants_page => Ok(public::message(&entry, &app.faces, crate::now()).into_response()),
         Ok(_) => Ok(Redirect::to("/guestbook?sent=1").into_response()),
         Err(error) if error.status.is_client_error() && visitor.wants_page => {
             let typed = Typed { message: form.message, mood: form.mood, problem: error.message, sent: false };

@@ -223,6 +223,19 @@ async fn guests_sign_in_with_github() {
     let page = site.get("/guestbook").await.text();
     assert!(page.contains("href=\"https://github.com/octocat\"") && page.contains("&lt;b&gt;Octo&lt;/b&gt;"));
     assert!(!page.contains("someone") && !page.contains("<b>匿名</b>"), "the name comes from GitHub");
+    assert!(page.contains("<span class=\"avatar letter face\" aria-hidden=\"true\">&lt;</span>") && !page.contains("/face/"));
+
+    site.app.faces.keep("octocat", &crate::testing::drawing(300, 300, 1), crate::now()).unwrap();
+    let address = site.app.faces.address("octocat").unwrap();
+    let shown = format!("<img src=\"{address}\" alt=\"\"");
+    assert_eq!(site.get("/guestbook").await.text().matches(&shown).count(), 1, "their picture stands by the message");
+    assert_eq!(site.get_as("/guestbook", &cookie).await.text().matches(&shown).count(), 2, "and by the form while they are signed in");
+    let picture = site.get(&address).await;
+    assert_eq!((picture.status, picture.header("content-type")), (200, "image/jpeg"));
+    assert!(picture.header("cache-control").contains("immutable"));
+    for wrong in ["/face/octocat", "/face/octocat.0000", "/face/..%2F..%2Fbaihu.db"] {
+        assert_eq!(site.get(wrong).await.status, 404, "{wrong}");
+    }
 
     let out = site.post_as("/guestbook/github/out", "", &cookie).await;
     assert!(out.header("set-cookie").starts_with("guest_session=; Path=/;"));

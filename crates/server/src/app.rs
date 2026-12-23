@@ -3,6 +3,7 @@
 use crate::config::Config;
 use crate::db::{self, Db, content, guestbook, visits};
 use crate::error::{Error, Result};
+use crate::faces::Faces;
 use crate::geo::Geo;
 use crate::http::limits::Limits;
 use crate::library::{Library, Signer};
@@ -18,6 +19,7 @@ pub struct App {
     pub config: Config,
     pub db: Db,
     pub geo: Geo,
+    pub faces: Faces,
     pub limits: Limits,
     pub signer: Signer,
     /// Mixed into the visitor's address before it is stored next to a reaction.
@@ -45,6 +47,7 @@ impl App {
         })?;
         Ok(Self {
             geo: Geo::new(config.geoip.clone()),
+            faces: Faces::open(config.cache().join("face")),
             library: RwLock::new(Arc::new(library)),
             limits: Limits::default(),
             presence: Presence::default(),
@@ -63,10 +66,10 @@ impl App {
     }
 
     /// GitHub Apps, whose ids start with `Iv`, can be private. Then only their owner can sign in, and
-    /// everybody else gets a 404 from GitHub. Messages from two accounts show that this one is public.
+    /// everybody else gets a 404 from GitHub. Guests with two accounts show that this one is public.
     pub fn github_may_be_private(&self) -> bool {
         self.config.github.as_ref().is_some_and(|github| github.client_id.starts_with("Iv"))
-            && self.db.read_now(guestbook::accounts).is_ok_and(|accounts| accounts < 2)
+            && self.db.read_now(|c| guestbook::accounts(c, crate::now())).is_ok_and(|accounts| accounts.len() < 2)
     }
 
     /// Has to be called after anything public was written.
