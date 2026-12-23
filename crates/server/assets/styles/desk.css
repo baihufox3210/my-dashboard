@@ -4,9 +4,13 @@ body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Son
 
 .side .filters{gap:3px}
 .heading .filters{flex-flow:row wrap;gap:2px 22px;margin-top:10px}
-.leave{margin-top:18px}
-.leave button{color:var(--soft)}
-.leave button:hover{color:var(--ink)}
+/* The list of pages can be folded, but only phones do that. */
+@media (min-width:760px){
+  .side.tabs{inset:var(--bar) auto auto;width:auto;margin:0 0 calc(-1*var(--foot));border:0;background:none;color:inherit}
+}
+.leave{display:grid;justify-items:start;gap:3px;margin-top:18px}
+.leave :is(a,button){color:var(--soft);text-decoration:none}
+.leave :is(a,button):hover{color:var(--ink)}
 .bench h1{font-size:clamp(30px,3.2vw,46px)}
 .bench h2{font-size:26px;margin-bottom:12px}
 .bench>section{margin-top:clamp(38px,4.2vw,58px)}
@@ -102,7 +106,7 @@ body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Son
 .computer{width:min(640px,100%);aspect-ratio:16/9}
 .phone{width:min(191px,100%);aspect-ratio:9/17}
 :is(.computer,.phone) img{display:block;width:100%;height:100%;object-fit:cover}
-.write .check{display:flex;align-items:center;gap:12px;width:fit-content;color:inherit;font-size:inherit;cursor:pointer}
+.check,.write .check{display:flex;align-items:center;gap:12px;width:fit-content;color:inherit;font-size:inherit;cursor:pointer}
 .check input{appearance:none;flex:none;width:15px;height:15px;margin:0;padding:0;border:1px solid currentColor;border-radius:50%;background:none}
 .check input:checked{background:currentColor;box-shadow:inset 0 0 0 3px var(--sky)}
 .samples{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;max-width:900px}
@@ -281,10 +285,22 @@ body:has(.editor) .bottom{display:none}
 }
 
 @media (max-width:759px){
-  .side .filters{gap:2px 18px}
-  .side:has(>.leave){flex-flow:row wrap;gap:2px 18px}
-  .side:has(>.leave) .filters{display:contents}
-  .leave{margin:0}
+  html:has(#tabs:popover-open) .menu-open{display:none}
+  html:has(#tabs:popover-open) .menu-close{display:block}
+  html:has(#tabs:popover-open){overflow:hidden;scrollbar-gutter:stable}
+  #tabs{position:fixed;inset:var(--bar) 0 0;width:auto;height:auto;max-width:none;margin:0;padding:10px var(--edge) 22px;border:0;display:none;flex-direction:column;overflow:hidden auto;overscroll-behavior:contain;background:var(--pale);color:var(--ink);opacity:0;transition:opacity .2s,display .2s,overlay .2s;transition-behavior:allow-discrete}
+  #tabs:popover-open{display:flex;opacity:1}
+  .tabs .filters{flex-flow:column;align-items:flex-start;gap:0;font:400 min(24px,3.6svh)/1.4 var(--title);transform:translateY(-10px);transition:transform .32s var(--ease)}
+  .tabs:popover-open .filters{transform:none}
+  @starting-style{
+    #tabs:popover-open{opacity:0}
+    .tabs:popover-open .filters{transform:translateY(-10px)}
+  }
+  .tabs .filters a{padding:min(8px,1.1svh) 0 min(5px,.7svh);border-bottom:2px solid transparent;color:var(--ink);text-decoration:none!important}
+  /* The same line as in the menu of the site. */
+  .tabs a[aria-current]{border-image:var(--rainbow) 1}
+  .leave{display:flex;align-self:stretch;justify-content:space-between;margin-top:auto;padding-top:16px;border-top:1px solid var(--rim)}
+  .leave a{color:var(--ink)}
   .bars li{grid-template-columns:minmax(0,1fr) 28% 3em}
   .plot,.ticks{margin-left:34px}
   .rule{left:-34px;grid-template-columns:28px 1fr;gap:6px}

@@ -85,7 +85,7 @@ fn frame(sky: Sky) {
     body().add(&probe);
     let colour = computed(&probe, "--pale");
     probe.remove();
-    for meta in find_all("meta[name=theme-color]") {
+    for meta in find_all("meta[name=theme-color]:not([data-opening])") {
         meta.set("content", &colour);
     }
 }

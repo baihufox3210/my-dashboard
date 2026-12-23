@@ -32,6 +32,8 @@ pub struct Visitor {
     /// Path and query, to come back to after signing in.
     pub address: String,
     pub wants_page: bool,
+    /// Whether they come from somewhere else or load the page again, as far as the browser says.
+    pub arrives: bool,
     pub accepts_brotli: bool,
 }
 
@@ -78,6 +80,11 @@ fn address(peer: IpAddr, headers: &HeaderMap, config: &Config) -> IpAddr {
     found.unwrap_or(peer).to_canonical()
 }
 
+fn arrives(headers: &HeaderMap) -> bool {
+    let again = text(headers, "cache-control").is_some_and(|wish| wish.contains("max-age=0") || wish.contains("no-cache"));
+    text(headers, "sec-fetch-dest") == Some("document") && (again || text(headers, "sec-fetch-site") != Some("same-origin"))
+}
+
 pub fn hash_token(token: &str) -> String {
     Sha256::digest(token).iter().map(|byte| format!("{byte:02x}")).collect()
 }
@@ -115,6 +122,7 @@ impl Visitor {
             hints,
             address: request.uri().path_and_query().map_or_else(|| "/".into(), ToString::to_string),
             wants_page: text(headers, "accept").is_some_and(|accept| accept.contains("text/html")),
+            arrives: arrives(headers),
             accepts_brotli: text(headers, "accept-encoding")
                 .is_some_and(|accept| accept.split(',').any(|part| part.trim().starts_with("br"))),
         }
@@ -192,6 +200,20 @@ mod tests {
         assert_eq!(found("172.17.0.2", &[]), "172.17.0.2");
         assert_eq!(found("172.17.0.9", &[real, cloudflare]), "172.17.0.9", "others cannot claim an address");
         assert_eq!(found("::ffff:172.17.0.2", &[("x-real-ip", "::ffff:203.0.113.7")]), "203.0.113.7");
+    }
+
+    #[test]
+    fn arrivals() {
+        let arrives = |headers: &[(&'static str, &str)]| {
+            super::arrives(&headers.iter().map(|(name, value)| (header::HeaderName::from_static(name), value.parse().unwrap())).collect())
+        };
+        let (page, here) = (("sec-fetch-dest", "document"), ("sec-fetch-site", "same-origin"));
+        assert!(arrives(&[page, ("sec-fetch-site", "none")]), "a typed address");
+        assert!(arrives(&[page, ("sec-fetch-site", "cross-site")]), "a link from another site");
+        assert!(arrives(&[page, here, ("cache-control", "max-age=0")]), "loaded again");
+        assert!(!arrives(&[page, here]), "a link from another page of the site");
+        assert!(!arrives(&[("sec-fetch-dest", "empty"), here]), "opened in place");
+        assert!(!arrives(&[]), "programs that do not say");
     }
 
     #[test]

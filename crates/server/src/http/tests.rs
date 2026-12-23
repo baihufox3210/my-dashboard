@@ -35,6 +35,7 @@ async fn titles_have_their_font() {
         r#"(?s)<h[1-6][^>]*>(.*?)</h[1-6]>"#,
         r#"|<[a-z]+ class="label"[^>]*>(.*?)</(?:p|h2|h3|div)>"#,
         r#"|<nav id="menu"[^>]*>(.*?)</nav>"#,
+        r#"|<nav class="filters" aria-label="管理">(.*?)</nav>"#,
         r#"|<p class="(?:quote|statement)"[^>]*>(.*?)</p>"#,
         r#"|<details class="fold[^>]*><summary[^>]*>(.*?)</summary>"#,
         r#"|<figure class="bars"><figcaption[^>]*>(.*?)</figcaption>"#,
@@ -323,6 +324,23 @@ async fn problems_are_explained() {
 }
 
 #[tokio::test]
+async fn arrivals_see_the_opening() {
+    let site = site();
+    let cookie = site.sign_in().await;
+    let opens = async |path: &str, from: &str, again: &str| {
+        let request = Request::get(path).header("accept", "text/html").header("sec-fetch-dest", "document").header("sec-fetch-site", from);
+        let page = site.send(request.header("cache-control", again).header("cookie", &cookie).body(Body::empty()).unwrap()).await.text();
+        let (black, bars) = (page.contains("<div class=\"opening\""), page.contains("content=\"#000\" data-opening"));
+        assert_eq!(black, bars, "{path}");
+        black
+    };
+    assert!(opens("/", "none", "").await && opens("/blog", "cross-site", "").await && opens("/about", "same-origin", "max-age=0").await);
+    assert!(!opens("/blog", "same-origin", "").await, "not between the pages of the site");
+    assert!(!opens("/admin", "none", "").await && !opens("/panel", "none", "").await);
+    assert!(!site.get("/").await.text().contains("class=\"opening\""), "programs that read the site do not wait");
+}
+
+#[tokio::test]
 async fn the_sky_is_remembered() {
     let site = site();
     let chosen = site.post("/sky", "sky=night").await;
@@ -422,6 +440,11 @@ async fn admin_pages_are_only_for_the_owner() {
         let page = owner.text();
         assert_eq!(page.matches("<h1").count(), 1, "{path}");
         assert!(page.contains("name=\"robots\" content=\"noindex\"") && page.contains("/style/desk-"), "{path}");
+        let tabs = &page[page.find(" id=\"tabs\" popover").unwrap()..];
+        let tabs = &tabs[..tabs.find("</aside>").unwrap()];
+        assert!(page.contains("popovertarget=\"tabs\"") && !page.contains("popovertarget=\"menu\""), "{path}: the button in the bar");
+        assert_eq!(tabs.matches("aria-current=\"page\"").count(), 1, "{path}");
+        assert!(tabs.contains("<a href=\"/\">回到首頁</a>"), "{path}");
     }
     for path in [
         "/admin/edit/7d9f0c3e-9a3c-4a53-8f0e-0d6b8a1c2e3f",
@@ -626,6 +649,8 @@ async fn songs() {
     assert_eq!(added.header("location"), "/admin/music?done=added");
     let titles = || site.app.library().tracks.iter().map(|track| track.title.clone()).collect::<Vec<_>>();
     assert_eq!(titles(), ["春日影", "影色舞"]);
+    let keys = |page: Answer| page.text().matches("data-do=\"toggle\"").count();
+    assert_eq!((keys(site.get("/").await), keys(site.get("/about").await)), (2, 1), "in the corner, and on the front page as well");
     let id = site.app.library().tracks[0].id.clone();
     site.post_as(&format!("/admin/music/{id}"), "do=rename&title=Haruhikage", &cookie).await;
     site.post_as(&format!("/admin/music/{id}"), "do=down", &cookie).await;

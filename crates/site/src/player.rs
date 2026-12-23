@@ -1,12 +1,12 @@
-//! Music. The controls belong to the frame, which stays while the pages change, so a song goes
-//! on. On the front page they stand at the foot of the plane on the right if there is room for
-//! them; everywhere else they fold into a note in the corner. Songs start only when someone asks
-//! for them, and repeat until told otherwise.
+//! Music. A note in the corner opens the controls. It belongs to the frame, which stays while the
+//! pages change, so a song goes on. The last part of the front page has controls of its own if
+//! there is room for them, and the note is gone there. Songs start only when someone asks for
+//! them, and repeat until told otherwise.
 
 use baihu_core::text::clock;
 use baihu_dom::wasm_bindgen::{JsCast, JsValue};
 use baihu_dom::web_sys::{CustomEvent, Element, Event, HtmlAudioElement, KeyboardEvent, MouseEvent, PointerEvent};
-use baihu_dom::{Ext, announce, document, find, member, on, parse, spawn, window, within};
+use baihu_dom::{Ext, announce, document, find, find_all, member, on, parse, spawn, window, within};
 use std::cell::RefCell;
 
 struct Track {
@@ -31,7 +31,7 @@ const PAUSE: &str = "M3 2h3.6v12H3zM9.4 2H13v12H9.4z";
 
 pub fn start() {
     on(&document(), "click", |event: MouseEvent| {
-        if let Some(button) = within(&event, ".player [data-do]") {
+        if let Some(button) = within(&event, ".controls [data-do]") {
             control(&button.attr("data-do").unwrap_or_default());
         } else if within(&event, ".player .note").is_some() {
             unfold(!unfolded());
@@ -39,7 +39,7 @@ pub fn start() {
     })
     .forever();
     on(&document(), "pointerdown", |event: PointerEvent| {
-        if within(&event, ".player").is_none() {
+        if unfolded() && within(&event, ".player").is_none() {
             unfold(false);
         }
     })
@@ -55,7 +55,7 @@ pub fn start() {
     .forever();
     for (kind, dragging) in [("input", true), ("change", false)] {
         on(&document(), kind, move |event: Event| {
-            if let Some(slider) = within(&event, ".player input") {
+            if let Some(slider) = within(&event, ".controls input") {
                 drag(&slider, dragging);
             }
         })
@@ -63,6 +63,11 @@ pub fn start() {
     }
     // The terminal can do this too.
     on(&document(), "baihu-music", |event: CustomEvent| control(&event.detail().as_string().unwrap_or_default())).forever();
+}
+
+/// The controls of a new page do not know yet what is playing.
+pub fn opened() {
+    show();
 }
 
 fn unfolded() -> bool {
@@ -117,7 +122,7 @@ fn begin(at: f64) {
         on(&audio, kind, |_: Event| show()).forever();
     }
     on(&audio, "error", |_: Event| {
-        if let Some(name) = find(".player .name") {
+        for name in find_all(".controls .name") {
             name.say("這首歌現在放不出來。");
         }
     })
@@ -181,14 +186,20 @@ fn show() {
         (player.tracks[player.current].title.clone(), at, player.audio.duration(), !player.audio.paused())
     });
     let (Some((title, at, whole, on)), Some(player)) = (now, find(".player")) else { return };
-    player.set("data-state", if on { "playing" } else { "paused" });
-    if let Some(name) = player.one(".name") {
+    let state = if on { "playing" } else { "paused" };
+    if player.attr("data-state").as_deref() != Some(state) {
+        player.set("data-state", state);
+    }
+    for name in find_all(".controls .name") {
         name.say(&title);
     }
-    if let Some(button) = player.one("[data-do=toggle]") {
-        button.set("aria-label", if on { "暫停" } else { "播放" });
-        if let Some(path) = button.one("path") {
-            path.set("d", if on { PAUSE } else { PLAY });
+    for button in find_all(".controls [data-do=toggle]") {
+        let label = if on { "暫停" } else { "播放" };
+        if button.attr("aria-label").as_deref() != Some(label) {
+            button.set("aria-label", label);
+            if let Some(path) = button.one("path") {
+                path.set("d", if on { PAUSE } else { PLAY });
+            }
         }
     }
     if let Some(at) = at {
@@ -197,15 +208,19 @@ fn show() {
 }
 
 fn show_time(at: f64, whole: f64) {
-    let Some(player) = find(".player").filter(|_| whole.is_finite()) else { return };
+    if !whole.is_finite() {
+        return;
+    }
     let text = format!("{}／{}", clock(at), clock(whole));
-    player.css("--played", &format!("{:.2}%", if whole > 0.0 { at / whole * 100.0 } else { 0.0 }));
-    if let Some(slider) = player.one("input") {
+    for place in find_all(".player,.dock") {
+        place.css("--played", &format!("{:.2}%", if whole > 0.0 { at / whole * 100.0 } else { 0.0 }));
+    }
+    for slider in find_all(".controls input") {
         slider.set("max", &format!("{:.1}", whole.max(1.0)));
         slider.set_value(&at.to_string());
         slider.set("aria-valuetext", &text);
     }
-    if let Some(time) = player.one(".time") {
+    for time in find_all(".controls .time") {
         time.say(&text);
     }
 }

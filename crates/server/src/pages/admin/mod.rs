@@ -72,16 +72,27 @@ fn notice(address: &str) -> Option<&'static str> {
     NOTICES.iter().find(|(key, _)| *key == done).map(|(_, text)| *text)
 }
 
+/// Where to go, one below the other, and the way back to the site at the foot. It is the plane on
+/// the left; on phones it is folded into the button in the bar.
+fn tabs(current: Tab, plane: bool) -> Html {
+    html! {
+        aside.tabs.side[plane] #tabs popover="auto" {
+            nav.filters aria-label="管理" { @for (tab, path, label) in TABS { a href=(path) aria-current=[(tab == current).then_some("page")] { (label) } } }
+            div.leave {
+                a href="/" { "回到首頁" }
+                form method="post" action="/logout" { button { "登出" } }
+            }
+        }
+    }
+}
+
 /// The frame of an admin page: where to go on the left plane, the work on the wide one.
 pub fn desk(view: &View, tab: Tab, title: &str, main: Html) -> Html {
     page(
         view,
         &Head::hidden(view, title, Section::Admin),
         html! {
-            aside.side {
-                nav.filters aria-label="管理" { @for (other, path, label) in TABS { a href=(path) aria-current=[(other == tab).then_some("page")] { (label) } } }
-                form.leave method="post" action="/logout" { button { "登出" } }
-            }
+            (tabs(tab, true))
             div.stage.bench {
                 @if let Some(text) = notice(&view.visitor.address) { p.notice role="status" { (text) } }
                 (main)

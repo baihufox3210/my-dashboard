@@ -1,13 +1,14 @@
 //! Timers, animation and waiting.
 
-use crate::window;
-use js_sys::{Function, Promise};
+use crate::{member, window};
+use js_sys::{Array, Function, Object, Promise, Reflect};
 use std::cell::RefCell;
 use std::future::Future;
 use std::rc::Rc;
-use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
+use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
+use web_sys::{Animation, Element};
 
 pub fn spawn(work: impl Future<Output = ()> + 'static) {
     wasm_bindgen_futures::spawn_local(work);
@@ -67,6 +68,33 @@ pub fn every(milliseconds: i32, work: impl FnMut() + 'static) -> Timer {
 
 fn function<T: ?Sized>(closure: &Closure<T>) -> &Function {
     closure.as_ref().unchecked_ref()
+}
+
+/// Takes an element, or a pseudo-element of it if `part` names one, through some values of its
+/// styles. It stays at the last ones until the animation is cancelled. As long as those styles are
+/// `transform` and `opacity`, the browser does this apart from the page, whatever the page is busy
+/// with, and as often as the screen allows.
+pub fn animate(element: &Element, part: &str, styles: &[(&str, Vec<String>)], milliseconds: f64, easing: &str) -> Option<Animation> {
+    let (places, how) = (Object::new(), Object::new());
+    let set = |object: &Object, name: &str, value: &JsValue| drop(Reflect::set(object, &name.into(), value));
+    for (name, values) in styles {
+        set(&places, name, &values.iter().map(JsValue::from).collect::<Array>());
+    }
+    set(&how, "duration", &milliseconds.into());
+    set(&how, "easing", &easing.into());
+    set(&how, "fill", &"forwards".into());
+    if !part.is_empty() {
+        set(&how, "pseudoElement", &part.into());
+    }
+    let animate: Function = member(element, "animate").dyn_into().ok()?;
+    animate.call2(element, &places, &how).ok()?.dyn_into().ok()
+}
+
+/// Waits until an animation has come to its end or was cancelled.
+pub async fn finished(animation: &Animation) {
+    if let Ok(end) = animation.finished() {
+        let _ = JsFuture::from(end).await;
+    }
 }
 
 type Frame = Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>;

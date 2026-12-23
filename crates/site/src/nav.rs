@@ -6,11 +6,12 @@ use baihu_dom::js_sys::{Object, Promise, Reflect};
 use baihu_dom::wasm_bindgen::{JsCast, JsValue};
 use baihu_dom::wasm_bindgen_futures::{JsFuture, future_to_promise};
 use baihu_dom::web_sys::{
-    Document, DomParser, Element, Event, HtmlAnchorElement, HtmlFormElement, KeyboardEvent, MouseEvent, PointerEvent, PopStateEvent,
-    ScrollRestoration, SubmitEvent, SupportedType, Url, UrlSearchParams,
+    Document, DomParser, Element, Event, HtmlAnchorElement, HtmlFormElement, HtmlImageElement, KeyboardEvent, MouseEvent, PointerEvent,
+    PopStateEvent, ScrollRestoration, SubmitEvent, SupportedType, Url, UrlSearchParams,
 };
 use baihu_dom::{Ext, Reply, Timer, after, calm, document, find, find_all, get, make, media, member, now, on, root, spawn, window, within};
 use std::cell::{Cell, RefCell};
+use std::cmp::Ordering;
 use std::collections::HashMap;
 
 /// A page fetched because the pointer rested on its link is used for this long.
@@ -40,11 +41,11 @@ struct Place {
 
 impl Place {
     fn now() -> Self {
-        Self { window: window().scroll_y().unwrap_or_default(), stage: find("#main>.stage").map_or(0, |stage| stage.scroll_top()) }
+        Self { window: crate::pages::place(), stage: find("#main>.stage").map_or(0, |stage| stage.scroll_top()) }
     }
 
     fn show(self) {
-        window().scroll_to_with_x_and_y(0.0, self.window);
+        crate::pages::stand(self.window);
         if let Some(stage) = find("#main>.stage") {
             stage.set_scroll_top(self.stage);
         }
@@ -321,6 +322,8 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
     let path = path_of(&landed);
     let behind_menu = menu::covers();
     let phone = media("(max-width: 759px)");
+    let still = calm() || matches!(how, Move::Back { shown: true, .. });
+    let cover = (how != Move::Refresh).then(|| shared_cover(&path)).flatten();
     if how != Move::Refresh {
         name_cover(&path);
     }
@@ -328,15 +331,22 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
         // Read before the content changes, because a shorter page moves it.
         let left = Place::now();
         if how == Move::Refresh {
-            swap(&page, "[data-results]");
+            swap_results(&page);
             swap(&page, "[data-found]");
         } else {
+            let before = part();
             swap(&page, "#frame");
             if !behind_menu || !menu::follow(&page) {
                 swap(&page, "header.top");
             }
+            if !phone && !still {
+                glide(before.cmp(&part()));
+            }
             // Now, because the browser looks where things have moved to right after this.
             crate::reveal();
+            if let Some((address, in_list)) = &cover {
+                stand_in(address, if *in_list { find(".reading>.cover") } else { cover_in_list(&leaving) });
+            }
         }
         document().set_title(&page.title());
         let target = if hash.is_empty() { landed.clone() } else { format!("{landed}#{hash}") };
@@ -363,7 +373,6 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
             }
         }
     };
-    let still = calm() || matches!(how, Move::Back { shown: true, .. });
     let from_plane = phone && !behind_menu && on_plane();
     if behind_menu {
         swap();
@@ -376,15 +385,14 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
     if how == Move::Refresh {
         return;
     }
-    if phone
-        && !still
-        && let Some(frame) = find("#frame")
-    {
-        let to_plane = on_plane();
+    // Behind the menu the page comes in as the menu closes.
+    let fades = phone && !still && !behind_menu;
+    let to_plane = fades && on_plane();
+    if let Some(frame) = find("#frame").filter(|_| fades) {
         frame.class("page-arriving", true);
         frame.class("on-plane", from_plane && to_plane);
-        root().class("off-plane", from_plane && !to_plane);
     }
+    root().class("off-plane", fades && from_plane && !to_plane);
     if let Some(main) = find("#main") {
         // People who listen to the page start reading at the new content.
         main.focus();
@@ -397,6 +405,32 @@ fn swap(page: &Document, selector: &str) {
         && let Ok(new) = document().import_node_with_deep(&new, true)
     {
         let _ = old.replace_with_with_node_1(&new);
+    }
+}
+
+/// Which link in the bar the page belongs to. The front page comes before all of them.
+fn part() -> Option<usize> {
+    find_all(".top nav a").iter().position(|link| link.has_attribute("aria-current"))
+}
+
+/// The words of another part of the site come from the side the line in the bar goes to.
+fn glide(from: Ordering) {
+    let Some(frame) = find("#frame").filter(|_| from != Ordering::Equal) else { return };
+    frame.css("--way", if from == Ordering::Less { "1" } else { "-1" });
+    frame.class("gliding", true);
+    // What comes to the page later on is not part of this.
+    after(600, move || frame.class("gliding", false)).forever();
+}
+
+/// Another letter often finds the same, and then nothing moves.
+fn swap_results(page: &Document) {
+    const PLACE: &str = "[data-results]";
+    if let (Some(old), Ok(Some(new))) = (find(PLACE), page.query_selector(PLACE)) {
+        new.class("fresh", old.has_class("fresh"));
+        if !old.is_equal_node(Some(&new)) {
+            new.class("fresh", true);
+            swap(page, PLACE);
+        }
     }
 }
 
@@ -433,13 +467,29 @@ fn on_plane() -> bool {
 /// The cover in a list and the cover above the article are the same picture, so one becomes
 /// the other.
 fn name_cover(path: &str) {
-    if path.contains(['"', '\\']) {
-        return;
-    }
-    let cover: Option<Element> = find(&format!("article.post:has(h3 a[href=\"{path}\"]) .cover"));
-    if let Some(cover) = cover {
+    if let Some(cover) = cover_in_list(path) {
         cover.css("view-transition-name", "cover");
         after(900, move || cover.css("view-transition-name", "")).forever();
+    }
+}
+
+fn cover_in_list(path: &str) -> Option<Element> {
+    if path.contains(['"', '\\']) { None } else { find(&format!("article.post:has(h3 a[href=\"{path}\"]) .cover")) }
+}
+
+/// The address of the picture that this page and the next one have in common, and whether it is in
+/// a list here.
+fn shared_cover(path: &str) -> Option<(String, bool)> {
+    let listed = cover_in_list(path);
+    let in_list = listed.is_some();
+    let picture: HtmlImageElement = listed.or_else(|| find(".reading>.cover"))?.one("img:not([style])")?.dyn_into().ok()?;
+    (picture.complete() && picture.natural_width() > 0).then(|| (picture.current_src(), in_list))
+}
+
+/// Shows the picture in the size that is here already until the other one has come.
+fn stand_in(address: &str, cover: Option<Element>) {
+    if let Some(cover) = cover.filter(|cover| cover.one("img.coming").is_some() && !cover.has_class("night")) {
+        cover.css("background", &format!("url(\"{address}\") center/100% 100%"));
     }
 }
 

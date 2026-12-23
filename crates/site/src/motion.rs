@@ -5,7 +5,7 @@ use baihu_dom::wasm_bindgen::closure::Closure;
 use baihu_dom::wasm_bindgen::{JsCast, JsValue};
 use baihu_dom::wasm_bindgen_futures::JsFuture;
 use baihu_dom::web_sys::{Animation, MouseEvent};
-use baihu_dom::{Ext, calm, document, member, on, root, spawn};
+use baihu_dom::{Ext, animate, calm, document, member, on, root, spawn};
 use std::cell::RefCell;
 
 /// How many times faster a movement goes once somebody clicks.
@@ -38,10 +38,13 @@ pub async fn transition(change: impl FnOnce() + 'static) -> Option<Promise> {
     let running = start.call1(&document, &Closure::once_into_js(change)).ok()?;
     LATEST.set(Some(running.clone()));
     // They fail when another change starts before this one is over, which is fine.
-    for moment in ["ready", "finished"] {
-        let running = running.clone();
-        spawn(async move { reached(&running, moment).await });
-    }
+    let moving = running.clone();
+    spawn(async move {
+        if reached(&moving, "ready").await {
+            lighten();
+        }
+        reached(&moving, "finished").await;
+    });
     reached(&running, "updateCallbackDone").await;
     promise(&running, "finished")
 }
@@ -75,8 +78,36 @@ fn promise(running: &JsValue, moment: &str) -> Option<Promise> {
     member(running, moment).dyn_into().ok()
 }
 
-async fn reached(running: &JsValue, moment: &str) {
-    if let Some(promise) = promise(running, moment) {
-        let _ = JsFuture::from(promise).await;
+async fn reached(running: &JsValue, moment: &str) -> bool {
+    match promise(running, moment) {
+        Some(promise) => JsFuture::from(promise).await.is_ok(),
+        None => false,
+    }
+}
+
+/// Browsers give a part that goes to another place a new size for every picture, and the page has
+/// to work that out. Scaled from the size it had, it moves apart from the page.
+fn lighten() {
+    for animation in document().get_animations() {
+        let effect = member(&animation, "effect");
+        let part = member(&effect, "pseudoElement").as_string().unwrap_or_default();
+        if !part.starts_with("::view-transition-group") {
+            continue;
+        }
+        let ask = |name: &str| member(&effect, name).dyn_into::<Function>().and_then(|ask| ask.call0(&effect)).unwrap_or_default();
+        let (places, timing) = (ask("getKeyframes"), ask("getTiming"));
+        let last = member(&places, "length").as_f64().unwrap_or(1.0) - 1.0;
+        let (from, to) = (member(&places, "0"), member(&places, &last.to_string()));
+        let text = |place: &JsValue, name: &str| member(place, name).as_string().unwrap_or_default();
+        let size = |place: &JsValue, name: &str| text(place, name).trim_end_matches("px").parse::<f64>().ok();
+        let grown = |name: &str| Some(size(&from, name)? / size(&to, name).filter(|size| *size > 0.0)?);
+        let (Some(wide), Some(high)) = (grown("width"), grown("height")) else { continue };
+        let (before, after) = (text(&from, "transform"), text(&to, "transform"));
+        let still = before == after && wide == 1.0 && high == 1.0;
+        let way = [("transform", vec![format!("{before} scale({wide},{high})"), after])];
+        let long = member(&timing, "duration").as_f64().unwrap_or(250.0);
+        if still || animate(&root(), &part, &way, long, &text(&from, "easing")).is_some() {
+            animation.unchecked_ref::<Animation>().cancel();
+        }
     }
 }

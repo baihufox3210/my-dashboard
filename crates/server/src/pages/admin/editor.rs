@@ -2,7 +2,7 @@
 //! and how it will look on the right. Without scripts it is a long form; `studio` adds line
 //! numbers, the menus, the live preview and saving while writing.
 
-use super::{Tab, confirm, moment, picture_field};
+use super::{Tab, confirm, moment, picture_field, tabs};
 use crate::db::posts::{Fields, Kind};
 use crate::pages::layout::{Head, Raw, Section, View, page};
 use baihu_core::limits;
@@ -52,6 +52,8 @@ pub fn editor(view: &View, editing: &Editing) -> Html {
         view,
         &head,
         html! {
+            // The plane on the left is for the settings of the text here.
+            (tabs(Tab::Posts, false))
             form.editor method="post" action=(format!("/admin/edit/{}", editing.id)) enctype="multipart/form-data" data-editor=(editing.id) data-published[editing.published] autocomplete="off" {
                 aside.side {
                     input type="hidden" name="kind" value=(editing.kind.key());

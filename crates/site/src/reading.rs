@@ -12,7 +12,11 @@ use std::cell::Cell;
 thread_local! {
     static WAITING: Cell<bool> = const { Cell::new(false) };
     static FINISHED: Cell<bool> = const { Cell::new(false) };
+    /// How full the moon is, in steps that can just be seen.
+    static SHOWN: Cell<f64> = const { Cell::new(0.0) };
 }
+
+const STEPS: f64 = 200.0;
 
 pub fn start() {
     for kind in ["scroll", "resize"] {
@@ -48,6 +52,7 @@ pub fn start() {
 
 pub fn opened() {
     FINISHED.set(false);
+    SHOWN.set(-1.0);
     follow();
 }
 
@@ -68,8 +73,11 @@ fn follow() {
     let place = text.get_bounding_client_rect();
     // Full when the end of the text comes into view, not when it leaves the top.
     let read = ((height * 0.3 - place.top()) / (place.height() - height * 0.6).max(1.0)).clamp(0.0, 1.0);
-    if let Some(moon) = find(".progress path") {
-        moon.set("d", &lit_path(read / 2.0, 7.0));
+    let step = (read * STEPS).round();
+    if SHOWN.replace(step) != step
+        && let Some(moon) = find(".progress path")
+    {
+        moon.set("d", &lit_path(step / STEPS / 2.0, 7.0));
     }
     if read >= 1.0 && !FINISHED.replace(true) {
         announce("read");
@@ -82,7 +90,10 @@ fn follow() {
         current = Some(format!("#{}", heading.id()));
     }
     for link in find_all(".toc a") {
-        if link.attr("href") == current { link.set("aria-current", "true") } else { link.unset("aria-current") }
+        let here = link.attr("href") == current;
+        if here != link.has_attribute("aria-current") {
+            if here { link.set("aria-current", "true") } else { link.unset("aria-current") }
+        }
     }
 }
 

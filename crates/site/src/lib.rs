@@ -2,24 +2,26 @@
 //! in place, so music keeps playing and the moon travels from page to page.
 
 mod forms;
+mod fps;
 mod here;
 mod menu;
 mod motion;
 mod nav;
+mod opening;
 mod pages;
+mod pictures;
 mod player;
 mod reading;
 mod sky;
-mod wall;
 
 use baihu_dom::wasm_bindgen::{self, prelude::wasm_bindgen};
 use baihu_dom::web_sys::{Event, MouseEvent};
-use baihu_dom::{Ext, after, announce, body, document, explain_panics, find, find_all, make, on, root, window, within};
+use baihu_dom::{Ext, after, announce, body, document, explain_panics, find, find_all, make, on, root, spawn, window, within};
 
 #[wasm_bindgen(start)]
 fn start() {
     explain_panics();
-    wall::start();
+    let wall = pictures::start();
     sky::start();
     forms::start();
     reading::start();
@@ -29,26 +31,31 @@ fn start() {
     pages::start();
     player::start();
     here::start();
+    fps::start();
     // The letters of the titles may arrive after this program.
     for kind in ["resize", "load"] {
         on(&window(), kind, |_: Event| fit()).forever();
     }
     opened();
-    later();
+    spawn(async {
+        opening::play(wall).await;
+        later();
+    });
 }
 
-/// Shows what is hidden from people without this program.
+/// Shows what is hidden from people without this program, and hides what is not there yet.
 pub fn reveal() {
-    for hidden in find_all("[data-share][hidden], .player[hidden], .progress[hidden], .terminal[hidden]") {
+    for hidden in find_all("[data-share][hidden], .player[hidden], .dock[hidden], .progress[hidden], .terminal[hidden]") {
         hidden.show(true);
     }
+    pictures::wait();
     fit();
 }
 
 /// Finds out which of the pages that should fill the screen have too much on them for that.
 fn fit() {
-    // The menu belongs to phones. One that is turned on its side can be too wide for it.
-    if let Some(menu) = find("#menu:popover-open").filter(|_| find(".menu").is_none_or(|button| button.client_height() == 0)) {
+    // The menus belong to phones. One that is turned on its side can be too wide for them.
+    if let Some(menu) = find(":is(#menu,#tabs):popover-open").filter(|_| find(".menu").is_none_or(|button| button.client_height() == 0)) {
         let _ = menu.html().hide_popover();
     }
     let room = root().client_height() - find(".top").map_or(0, |bar| bar.client_height());
@@ -62,6 +69,7 @@ pub fn opened() {
     reveal();
     reading::opened();
     pages::opened();
+    player::opened();
     here::opened();
     announce("opened");
     if find("[data-unlock], [data-panel], [data-certificate]").is_some() {

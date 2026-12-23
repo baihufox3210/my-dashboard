@@ -46,6 +46,9 @@ pub fn start() {
     on(&window(), "pagehide", |_: Event| {
         root().class("away", false);
         end();
+        if let Some(tabs) = find("#tabs:popover-open") {
+            let _ = tabs.html().hide_popover();
+        }
     })
     .forever();
 }

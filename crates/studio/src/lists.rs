@@ -163,13 +163,19 @@ impl Order {
         held.row.css("translate", &format!("0 {:.1}px", at - held.from));
     }
 
+    /// The nearer to the edge, the faster, however often the screen is drawn.
     fn scroll_at_edges(self: Rc<Self>) {
-        frames(move |_| {
+        let (mut before, mut rest) = (None, 0.0);
+        frames(move |at| {
             let Some(y) = self.held.borrow().as_ref().map(|held| held.y) else { return false };
+            let passed = (at - before.replace(at).unwrap_or(at)).min(50.0);
             let height = window().inner_height().ok().and_then(|height| height.as_f64()).unwrap_or(800.0);
-            let speed = if y < 70.0 { (y - 70.0) / 6.0 } else { ((y - height + 70.0) / 6.0).max(0.0) };
-            if speed != 0.0 {
-                window().scroll_by_with_x_and_y(0.0, speed);
+            rest += passed * if y < 70.0 { y - 70.0 } else { (y - height + 70.0).max(0.0) } / 100.0;
+            // Browsers forget parts of a pixel.
+            let way = rest.trunc();
+            if way != 0.0 {
+                rest -= way;
+                window().scroll_by_with_x_and_y(0.0, way);
                 self.follow();
             }
             true

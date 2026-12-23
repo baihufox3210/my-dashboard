@@ -2,6 +2,7 @@
 
 use crate::app::App;
 use crate::assets;
+use crate::db::content::Track;
 use crate::http::visitor::Visitor;
 use crate::library::{Framed, Library};
 use crate::wallpaper::{self, Device, PHONES, Shown, Wall};
@@ -22,6 +23,14 @@ const SOURCE_NOTE: &str = "<!--
   這個網站從伺服器到你瀏覽器裡的程式都是 Rust。
   按 ` 打開終端機，試試 prompt。
 -->";
+
+/// Where the opening can be seen, as in the style sheet.
+const OPENS: &str = "(scripting:enabled) and (prefers-reduced-motion:no-preference)";
+
+/// Black, and a moon with the shadow of the earth on it.
+const OPENING: Raw = Raw(
+    r#"<div class="opening" aria-hidden="true"><div class="night"></div><div class="light"><div class="orb"><i></i></div></div></div>"#,
+);
 
 const GOOGLE_VERIFICATION: &str = "ZCBtzIBzAsp4Pu8SL9WZRWZNyfEYpKwzIXrLYDBNNT0";
 
@@ -137,6 +146,7 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
     let (admin, bare) = (head.section == Section::Admin, head.section == Section::Bare);
     let fools = april_fools(view.now) && !admin;
     let public = !admin && !bare;
+    let opening = public && view.visitor.arrives;
     let wall = view.library.wall.as_ref().filter(|_| public);
     let [computer, phone] = Device::ALL.map(|device| {
         let wallpaper = view.library.wallpaper.as_ref();
@@ -151,6 +161,11 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
                 meta name="viewport" content="width=device-width, initial-scale=1";
                 title { (head.title) }
                 @if !head.description.is_empty() { meta name="description" content=(head.description); }
+                @if opening {
+                    // Black from the first moment on, also in the bars of the browser.
+                    meta name="color-scheme" content="dark";
+                    meta name="theme-color" media=(OPENS) content="#000" data-opening;
+                }
                 @if phone != computer { meta name="theme-color" media=(PHONES) content=(phone); }
                 meta name="theme-color" content=(computer);
                 meta name="google-site-verification" content=(GOOGLE_VERIFICATION);
@@ -179,6 +194,7 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
                 }
             }
             body.april[fools] data-plain[admin || bare] data-eggs=[assets::app("eggs").filter(|_| !admin).map(assets::App::script)] {
+                @if opening { (OPENING) }
                 @if public { (backdrop(view, wall, matches!(head.section, Section::Home | Section::About))) }
                 @if !bare { a.skip href="#main" { "跳到內容" } (header(view, head.section)) }
                 div #frame {
@@ -222,23 +238,24 @@ fn name(site: &str) -> Html {
 }
 
 /// On phones the links are a menu: they stand along the edge of the moon of tonight, each at its
-/// own angle.
+/// own angle. The owner's pages have a plain list there instead, see `admin::tabs`.
 fn header(view: &View, current: Section) -> Html {
+    let admin = current == Section::Admin;
     let places: Vec<_> = NAVIGATION.into_iter().filter(|(section, ..)| view.admin || *section != Section::Admin).collect();
     let moon = moon_picture(moon_phase(view.now));
     html! {
         header.top {
             a.mark href="/" { (name(&view.library.site.site_name)) }
-            button.menu type="button" popovertarget="menu" {
+            button.menu type="button" popovertarget=(if admin { "tabs" } else { "menu" }) {
                 span.menu-open {
                     span.quiet { "開啟選單" }
                     svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" {
                         path d="M3 6h18M3 12h18M3 18h18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round";
                     }
                 }
-                span.menu-close lang="ja" { "閉じる" }
+                @if admin { span.menu-close { "關閉" } } @else { span.menu-close lang="ja" { "閉じる" } }
             }
-            nav #menu popover="auto" lang="ja" aria-label="メニュー" style=(format!("--last:{}", places.len() - 1)) {
+            nav #menu popover=[(!admin).then_some("auto")] lang="ja" aria-label="メニュー" style=(format!("--last:{}", places.len() - 1)) {
                 span.disc { img.moon src=(moon) style=(format!("--picture:url({moon})")) width="960" height="960" alt="" loading="lazy"; }
                 @for (index, (section, path, name, meaning)) in places.into_iter().enumerate() {
                     a href=(path) title=[(name != meaning).then_some(meaning)] style=(format!("--nth:{index}")) aria-current=[(section == current).then_some("page")] { (name) }
@@ -304,26 +321,36 @@ fn sky_form(view: &View) -> Html {
     }
 }
 
-/// Stays while the pages above it change, so that a song goes on.
-fn player(view: &View) -> Html {
-    let tracks: Vec<_> =
-        view.library.tracks.iter().map(|track| json!({ "title": track.title, "file": track.file, "seconds": track.seconds })).collect();
+/// What the music is controlled with: the window in the corner has it, and the last part of the
+/// front page. The site program keeps both up to date.
+pub(super) fn controls(tracks: &[Track]) -> Html {
     let key = |what: &str, label: &str, shape: &str| {
         html! { button type="button" data-do=(what) aria-label=(label) { svg viewBox="0 0 16 16" aria-hidden="true" { path d=(shape) {} } } }
     };
     html! {
-        @if let Some(track) = view.library.tracks.first() {
-            div.player hidden role="group" aria-label="音樂" data-tracks=(json!(tracks)) {
-                div.controls #music {
-                    p.name { (track.title) }
-                    p.time { "0:00／" (clock(track.seconds as f64)) }
-                    input type="range" min="0" max=(track.seconds.max(1)) step="any" value="0" aria-label="播放位置";
-                    div.keys {
-                        @if tracks.len() > 1 { (key("previous", "上一首", "M13 2v12L5 8zM3 2h1.6v12H3z")) }
-                        (key("toggle", "播放", "M3 1.5v13l11-6.5z"))
-                        @if tracks.len() > 1 { (key("next", "下一首", "M3 2v12l8-6zM11.4 2H13v12h-1.6z")) }
-                    }
+        @if let Some(track) = tracks.first() {
+            div.controls {
+                p.name { (track.title) }
+                p.time { "0:00／" (clock(track.seconds as f64)) }
+                input type="range" min="0" max=(track.seconds.max(1)) step="any" value="0" aria-label="播放位置";
+                div.keys {
+                    @if tracks.len() > 1 { (key("previous", "上一首", "M13 2v12L5 8zM3 2h1.6v12H3z")) }
+                    (key("toggle", "播放", "M3 1.5v13l11-6.5z"))
+                    @if tracks.len() > 1 { (key("next", "下一首", "M3 2v12l8-6zM11.4 2H13v12h-1.6z")) }
                 }
+            }
+        }
+    }
+}
+
+/// Stays while the pages above it change, so that a song goes on.
+fn player(view: &View) -> Html {
+    let tracks = &view.library.tracks;
+    let list: Vec<_> = tracks.iter().map(|track| json!({ "title": track.title, "file": track.file, "seconds": track.seconds })).collect();
+    html! {
+        @if !tracks.is_empty() {
+            div.player hidden role="group" aria-label="音樂" data-tracks=(json!(list)) {
+                div.sheet #music { (controls(tracks)) }
                 button.note type="button" aria-label="音樂" aria-controls="music" aria-expanded="false" {
                     svg viewBox="0 0 24 24" aria-hidden="true" { path d="M19.6 3.2v12.5a3 2.5 0 1 1-1.7-2.2V8.3l-8 1.8v7.7a3 2.5 0 1 1-1.7-2.2V5.8Z" {} }
                 }
