@@ -2,7 +2,7 @@
 
 use super::{Tab, ago, confirm, desk, log_link};
 use crate::db::guestbook::Entry;
-use crate::pages::layout::View;
+use crate::pages::layout::{View, face};
 use baihu_core::limits::{GUEST_REPLY, mood_emoji};
 use baihu_core::text::thousands;
 use maud::{Html, html};
@@ -20,7 +20,7 @@ pub fn guestbook(view: &View, entries: &[Entry], total: i64, unanswered: i64, pa
             section {
                 @for entry in entries {
                     article.item.answerable id=(format!("m-{}", entry.id)) {
-                        p.meta { b { (entry.name) } @if !entry.github.is_empty() { "（GitHub：" (entry.github) "）" } " " (mood_emoji(&entry.mood)) " " (ago(entry.created_at, view.now)) @if !entry.ip.is_empty() { "，" (log_link(&entry.ip)) } }
+                        p.meta { @if !entry.github.is_empty() { (face(&view.app.faces, &entry.github, &entry.name)) } b { (entry.name) } @if !entry.github.is_empty() { "（GitHub：" (entry.github) "）" } " " (mood_emoji(&entry.mood)) " " (ago(entry.created_at, view.now)) @if !entry.ip.is_empty() { "，" (log_link(&entry.ip)) } }
                         p.said-text { (entry.message) }
                         form method="post" action=(format!("/admin/guestbook/{}?page={page}", entry.id)) {
                             label.quiet for=(format!("r-{}", entry.id)) { "回覆" (entry.name) }

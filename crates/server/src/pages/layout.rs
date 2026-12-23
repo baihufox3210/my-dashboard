@@ -3,6 +3,7 @@
 use crate::app::App;
 use crate::assets;
 use crate::db::content::Track;
+use crate::faces::Faces;
 use crate::http::visitor::Visitor;
 use crate::library::{Framed, Library};
 use crate::wallpaper::{self, Device, PHONES, Shown, Wall};
@@ -372,6 +373,14 @@ pub fn moon_glyph(at: i64) -> Html {
             circle r="7" {}
             path d=(lit_path(moon_phase(at), 7.0)) {}
         }
+    }
+}
+
+/// The round picture of a guest who signed in with GitHub, or the first letter of their name.
+pub fn face(faces: &Faces, login: &str, name: &str) -> Html {
+    html! {
+        @if let Some(address) = faces.address(login) { span.avatar.face { img src=(address) alt="" decoding="async"; } }
+        @else { span.avatar.letter.face aria-hidden="true" { (name.chars().next().unwrap_or('?')) } }
     }
 }
 

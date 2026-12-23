@@ -83,6 +83,14 @@ pub async fn moon_picture(State(app): State<Arc<App>>, Path((width, name)): Path
     Ok(file(bytes, "image/webp", FOREVER))
 }
 
+/// The picture of a guest who signed in with GitHub.
+pub async fn face(State(app): State<Arc<App>>, Path(name): Path<String>) -> Result<Response> {
+    let path = app.faces.path(&name).ok_or_else(Error::not_found)?;
+    let bytes = tokio::fs::read(path).await.map_err(|_| Error::not_found())?;
+    let mime = pictures::sniff(&bytes).ok_or_else(|| Error::internal("the picture of a guest is broken"))?;
+    Ok(file(bytes, mime, FOREVER))
+}
+
 /// The preview picture of a post. Old addresses keep working and show the current picture.
 pub async fn post_card(State(app): State<Arc<App>>, Path((id, _version)): Path<(String, String)>) -> Result<Response> {
     let library = app.library();

@@ -1,9 +1,11 @@
-//! Work done once a day, and shortly after the start: backups and cleaning up.
+//! Work done once a day, and shortly after the start: backups and cleaning up. The pictures of
+//! guests are looked after every hour.
 
 use crate::app::App;
 use crate::config::Config;
-use crate::db::{content, meta, posts, set_meta, visits};
+use crate::db::{content, guestbook, meta, posts, set_meta, visits};
 use crate::error::Result;
+use crate::http::github;
 use crate::media::pictures::Variant;
 use baihu_core::time::{DAY, HOUR, day_key, local_day, parse_day_key, taipei};
 use std::path::{Path, PathBuf};
@@ -18,13 +20,19 @@ pub async fn run(app: Arc<App>) {
     // Give the first visitors after a restart the whole machine.
     tokio::time::sleep(Duration::from_secs(20)).await;
     loop {
-        let shared = app.clone();
-        match tokio::task::spawn_blocking(move || daily(&shared, crate::now())).await {
-            Ok(Ok(())) => {}
-            Ok(Err(error)) => tracing::error!("daily job: {error}"),
-            Err(error) => tracing::error!("daily job stopped: {error}"),
-        }
+        work(&app, "daily job", daily).await;
+        work(&app, "pictures of guests", faces).await;
         tokio::time::sleep(Duration::from_millis(HOUR as u64)).await;
+    }
+}
+
+/// One that fails does not keep the others from their work.
+async fn work(app: &Arc<App>, name: &str, job: fn(&App, i64) -> Result<()>) {
+    let shared = app.clone();
+    match tokio::task::spawn_blocking(move || job(&shared, crate::now())).await {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => tracing::error!("{name}: {error}"),
+        Err(error) => tracing::error!("{name} stopped: {error}"),
     }
 }
 
@@ -42,6 +50,19 @@ pub fn is_backup(name: &str) -> bool {
             && day.and_then(parse_day_key).is_some()
             && time.is_some_and(|time| time.starts_with('-') && time[1..].bytes().all(|byte| byte.is_ascii_digit()))
     })
+}
+
+/// Messages from before there were pictures get theirs here, too.
+fn faces(app: &App, now: i64) -> Result<()> {
+    if app.config.github.is_none() {
+        return Ok(());
+    }
+    let accounts = app.db.read_now(|c| guestbook::accounts(c, now))?;
+    let fetched = app.faces.renew(&accounts, now, github::picture);
+    if fetched > 0 {
+        tracing::info!(fetched, "pictures of guests fetched");
+    }
+    Ok(())
 }
 
 fn daily(app: &App, now: i64) -> Result<()> {

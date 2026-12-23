@@ -4,6 +4,7 @@ mod config;
 mod db;
 mod eggs;
 mod error;
+mod faces;
 mod geo;
 mod http;
 mod import;
@@ -133,6 +134,9 @@ fn rehearse(config: &Config, directory: &std::path::Path) -> Outcome {
     let library = app.library();
     println!("可以公開的內容：文章 {} 篇、作品 {} 件。", library.articles.len(), library.projects.len());
     println!("訪客位置資料庫：{}", if app.geo.available() { "有" } else { "沒有，只會用 Cloudflare 提供的地區" });
+    if app.github_may_be_private() {
+        println!("GitHub 登入：用的是 GitHub App。還沒公開的話只有你自己能登入，要到它的 Advanced 按 Make public。");
+    }
     Ok(())
 }
 

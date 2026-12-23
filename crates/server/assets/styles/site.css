@@ -468,10 +468,15 @@ pre .c{color:var(--soft);font-style:italic}
 .guest-who b{color:var(--ink)}
 .passage{display:grid;place-items:center;min-height:100vh;min-height:100svh}
 .passage a{color:var(--soft);text-decoration:none}
+.guest-who.signed{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px}
+.guest-who.signed p{word-break:keep-all;overflow-wrap:anywhere}
+.guest-who .face{grid-row:span 2;align-self:start;width:44px;margin-top:3.5px}
 .guest-out{padding:0;border:0;background:none;color:var(--soft);font:inherit;text-decoration:underline;cursor:pointer}
 .messages{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:clamp(28px,3vw,42px) var(--edge);align-items:start}
 .message>p:not(.meta){white-space:pre-line}
 .message .meta b{font-size:17px}
+.face.letter{font:600 17px/1 var(--text)}
+:is(.meta,.waiting-message) .face{display:inline-grid;width:30px;margin-right:9px;vertical-align:middle}
 .message blockquote{margin:10px 0 0;padding-left:20px;border-left:2px solid var(--line);color:var(--soft);white-space:pre-line}
 .pages{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 24px;color:var(--soft);font-size:15px;margin-top:10px}
 
@@ -504,7 +509,9 @@ pre .c{color:var(--soft);font-style:italic}
   .guestbook-thread .message:first-of-type{border-bottom:0}
   .guestbook-thread .message .meta b{color:var(--ink)}
   .guestbook-thread .message .meta time{margin-inline-start:8px;font-size:13px}
-  .guestbook-thread .message-mood{
+  /* What stands on the left is the guest who signed in, or else the mood. */
+  .guestbook-thread .message .face{position:absolute;inset:15px auto auto 0;width:38px;margin:0}
+  .guestbook-thread .message:not(.signed) .message-mood{
     position:absolute;
     inset:15px auto auto 0;
     display:grid;

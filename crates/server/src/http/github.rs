@@ -8,6 +8,7 @@ use crate::config::GitHub;
 use crate::db::guestbook::{self, Guest};
 use crate::db::random_token;
 use crate::error::{Error, Result};
+use crate::faces;
 use crate::pages::public::{self, encode};
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, header};
@@ -17,7 +18,7 @@ use baihu_core::text;
 use baihu_core::time::DAY;
 use serde::Deserialize;
 use serde_json::Value;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 const LASTS: i64 = 30 * DAY;
@@ -28,6 +29,10 @@ const STATE_PATH: &str = "/guestbook/github";
 const STATE_LASTS: i64 = 3_600;
 /// In front of the state of those who had to start again, so that nobody goes round in circles.
 const AGAIN: &str = "again-";
+/// The pictures of people are a few thousand bytes.
+const PICTURE_BYTES: u64 = 1024 * 1024;
+/// How long somebody who signs in waits for their picture. After that it comes with a later page.
+const PATIENCE: Duration = Duration::from_secs(1);
 
 fn set_cookie(visitor: &Visitor, name: &str, value: &str, path: &str, seconds: i64) -> (header::HeaderName, String) {
     let secure = if visitor.secure() { "; Secure" } else { "" };
@@ -104,10 +109,13 @@ pub async fn sign_in(State(app): State<Arc<App>>, visitor: Visitor, headers: Hea
             tracing::warn!(problem, "GitHub sign-in failed");
             Error::new(axum::http::StatusCode::BAD_GATEWAY, "GitHub 沒有回應，請稍後再試一次。")
         })?;
+    let (shared, login) = (app.clone(), guest.login.clone());
+    let face = tokio::task::spawn_blocking(move || fetch_face(&shared, id, &login));
     let token = random_token();
     let (hashed, now, login) = (hash_token(&token), crate::now(), guest.login.clone());
     app.db.write(move |c| guestbook::add_guest(c, &hashed, id, &guest, now, now + LASTS)).await?;
     tracing::info!(login, ip = %visitor.ip, "guest signed in with GitHub");
+    let _ = tokio::time::timeout(PATIENCE, face).await;
     let forget_state = set_cookie(&visitor, STATE_COOKIE, "", STATE_PATH, 0);
     let session = set_cookie(&visitor, GUEST_COOKIE, &token, "/", LASTS / 1000);
     Ok((AppendHeaders([forget_state, session]), Redirect::to("/guestbook")).into_response())
@@ -120,17 +128,49 @@ pub async fn sign_out(State(app): State<Arc<App>>, visitor: Visitor) -> Result<R
     Ok((AppendHeaders([set_cookie(&visitor, GUEST_COOKIE, "", "/", 0)]), Redirect::to("/guestbook")).into_response())
 }
 
-/// Trades the code GitHub gave the visitor for their account. Only public details are asked for.
 // ring is deprecated only for lacking post-quantum key exchange. aws-lc-rs, which has it, needs a C
-// toolchain for the musl build, which is too much for one short call to GitHub.
+// toolchain for the musl build, which is too much for a few short calls to GitHub.
 #[allow(deprecated)]
+fn agent() -> &'static ureq::Agent {
+    static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
+    AGENT.get_or_init(|| {
+        let tls = ureq::tls::TlsConfig::builder()
+            .provider(ureq::tls::TlsProvider::Rustls)
+            .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
+            .build();
+        ureq::Agent::config_builder()
+            .tls_config(tls)
+            .https_only(!cfg!(test))
+            .timeout_global(Some(Duration::from_secs(10)))
+            .build()
+            .new_agent()
+    })
+}
+
+/// The picture behind an address of GitHub, or nothing when the account has none that can be used.
+pub fn picture(address: &str) -> std::result::Result<Option<Vec<u8>>, String> {
+    let request = agent().get(address).config().timeout_global(Some(Duration::from_secs(4))).build();
+    match request.call().and_then(|mut response| response.body_mut().with_config().limit(PICTURE_BYTES).read_to_vec()) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(ureq::Error::StatusCode(404 | 410) | ureq::Error::BodyExceedsLimit(_)) => Ok(None),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+/// Without a picture they are signed in all the same, and the hourly job tries again.
+fn fetch_face(app: &App, id: i64, login: &str) {
+    let found = picture(&format!("https://avatars.githubusercontent.com/u/{id}?s={}", faces::WIDTH));
+    let kept = found.map(|found| found.map(|bytes| app.faces.keep(login, &bytes, crate::now())));
+    match kept {
+        Ok(None | Some(Ok(()))) => {}
+        Ok(Some(Err(error))) => tracing::warn!(login, "no use for the picture of a guest: {error}"),
+        Err(problem) => tracing::warn!(login, problem, "could not fetch the picture of a guest"),
+    }
+}
+
+/// Trades the code GitHub gave the visitor for their account. Only public details are asked for.
 fn ask_github(github: &GitHub, code: &str, back: &str) -> std::result::Result<(i64, Guest), String> {
-    let tls = ureq::tls::TlsConfig::builder()
-        .provider(ureq::tls::TlsProvider::Rustls)
-        .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
-        .build();
-    let agent = ureq::Agent::config_builder().tls_config(tls).timeout_global(Some(Duration::from_secs(10))).build().new_agent();
-    let answer: Value = agent
+    let answer: Value = agent()
         .post("https://github.com/login/oauth/access_token")
         .header("Accept", "application/json")
         .send_form([
@@ -142,7 +182,7 @@ fn ask_github(github: &GitHub, code: &str, back: &str) -> std::result::Result<(i
         .and_then(|mut response| response.body_mut().read_json())
         .map_err(|error| error.to_string())?;
     let access = answer["access_token"].as_str().ok_or_else(|| format!("no access token: {}", answer["error"]))?;
-    let user: Value = agent
+    let user: Value = agent()
         .get("https://api.github.com/user")
         .header("Accept", "application/vnd.github+json")
         .header("Authorization", &format!("Bearer {access}"))
@@ -175,5 +215,34 @@ mod tests {
         assert_eq!(account(&json!({ "id": 3, "login": "x", "name": "字".repeat(40) })).unwrap().1.name.chars().count(), GUEST_NAME);
         assert!(account(&json!({ "id": 4, "login": "../evil" })).is_none());
         assert!(account(&json!({ "login": "octocat" })).is_none());
+    }
+
+    /// Asks a stand-in for GitHub, where the address of an account leads on to its picture.
+    #[test]
+    fn fetches_pictures() {
+        use std::io::{BufRead, BufReader, Write};
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", server.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let large = "x".repeat(PICTURE_BYTES as usize + 1);
+            for mut stream in server.incoming().flatten() {
+                let mut lines = BufReader::new(stream.try_clone().unwrap()).lines().map_while(std::result::Result::ok);
+                let asked = lines.next().unwrap_or_default();
+                lines.take_while(|line| !line.is_empty()).for_each(drop);
+                let (status, place, body) = match asked.split(' ').nth(1) {
+                    Some("/octocat.png?size=132") => ("302 Found", "/u/1", ""),
+                    Some("/u/1") => ("200 OK", "", "a picture"),
+                    Some("/large.png") => ("200 OK", "", large.as_str()),
+                    Some("/gone.png") => ("404 Not Found", "", "nobody"),
+                    _ => ("503 Service Unavailable", "", ""),
+                };
+                let head = format!("HTTP/1.1 {status}\r\nlocation: {place}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len());
+                let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(body.as_bytes()));
+            }
+        });
+        let ask = |path: &str| picture(&format!("{base}{path}"));
+        assert_eq!(ask("/octocat.png?size=132"), Ok(Some(b"a picture".to_vec())));
+        assert_eq!((ask("/gone.png"), ask("/large.png")), (Ok(None), Ok(None)));
+        assert!(ask("/busy.png").is_err());
     }
 }

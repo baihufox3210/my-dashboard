@@ -23,7 +23,7 @@ pub struct Config {
     pub visit_days: i64,
 }
 
-/// An OAuth app on GitHub: https://github.com/settings/developers
+/// An OAuth App or a GitHub App: https://github.com/settings/developers
 #[derive(Clone, Debug)]
 pub struct GitHub {
     pub client_id: String,

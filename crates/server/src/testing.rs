@@ -35,6 +35,15 @@ pub fn directory() -> Directory {
     Directory(path)
 }
 
+/// A small picture as a file. Another number is another picture.
+pub fn drawing(width: u32, height: u32, number: u8) -> Vec<u8> {
+    let picture =
+        image::RgbImage::from_fn(width, height, |x, y| image::Rgb([(x * 255 / width) as u8, (y * 255 / height) as u8, number * 40]));
+    let mut file = std::io::Cursor::new(Vec::new());
+    picture.write_to(&mut file, image::ImageFormat::Png).unwrap();
+    file.into_inner()
+}
+
 pub struct TestDb {
     db: Db,
     _directory: Directory,

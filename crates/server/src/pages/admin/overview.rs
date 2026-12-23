@@ -7,7 +7,7 @@ use crate::db::Activity;
 use crate::db::guestbook;
 use crate::db::posts::{Draft, Kind};
 use crate::db::visits::Report;
-use crate::pages::layout::View;
+use crate::pages::layout::{View, face};
 use baihu_core::limits::mood_emoji;
 use baihu_core::text::thousands;
 use baihu_core::time::{DAY, civil_from_days, local_day, parse_day_key, taipei};
@@ -124,7 +124,7 @@ pub fn overview(view: &View, facts: &Facts) -> Html {
                 section {
                     h2 { "還沒回的留言" }
                     @for entry in &facts.waiting {
-                        p.waiting-message { b { (entry.name) } " " (mood_emoji(&entry.mood)) " " (entry.message) " " small.meta { (ago(entry.created_at, view.now)) } }
+                        p.waiting-message { @if !entry.github.is_empty() { (face(&view.app.faces, &entry.github, &entry.name)) } b { (entry.name) } " " (mood_emoji(&entry.mood)) " " (entry.message) " " small.meta { (ago(entry.created_at, view.now)) } }
                     }
                     p { a href="/admin/guestbook" { "去回覆" @if facts.unanswered > facts.waiting.len() as i64 { "（一共 " (facts.unanswered) " 則）" } } }
                 }

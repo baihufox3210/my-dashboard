@@ -5,7 +5,7 @@ use crate::error::{Error, Result};
 use baihu_core::{greeting, limits, text};
 use rusqlite::{Connection, OptionalExtension, Row};
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Entry {
     pub id: String,
     pub name: String,
@@ -151,6 +151,16 @@ pub fn guest(connection: &Connection, token: &str, now: i64) -> rusqlite::Result
         .optional()
 }
 
+/// The GitHub accounts that wrote something or are signed in.
+pub fn accounts(connection: &Connection, now: i64) -> rusqlite::Result<Vec<String>> {
+    connection
+        .prepare(
+            "SELECT lower(github) FROM guestbook WHERE github != '' UNION SELECT lower(login) FROM guest_sessions WHERE expires_at > ?1",
+        )?
+        .query_map([now], |row| row.get(0))?
+        .collect()
+}
+
 pub fn end_guest(connection: &Connection, token: &str) -> rusqlite::Result<()> {
     connection.execute("DELETE FROM guest_sessions WHERE token = ?1", [token]).map(drop)
 }
@@ -173,6 +183,22 @@ mod tests {
         ] {
             assert!(Message::check(name, message, "wave").is_err(), "{name} {message}");
         }
+    }
+
+    #[test]
+    fn knows_the_accounts_that_need_a_picture() {
+        let db = crate::testing::database();
+        let written = |id: &str, github: &str| Entry { id: id.into(), github: github.into(), ..Entry::default() };
+        let guest = |login: &str| Guest { login: login.into(), name: "a".into() };
+        db.write_now(|c| {
+            for entry in [written("1", ""), written("2", "Octocat"), written("3", "octocat")] {
+                insert(c, &entry)?;
+            }
+            add_guest(c, "x", 1, &guest("reader"), 0, 9)?;
+            add_guest(c, "y", 2, &guest("long-gone"), 0, 5)
+        })
+        .unwrap();
+        assert_eq!(db.read_now(|c| accounts(c, 7)).unwrap(), ["octocat", "reader"]);
     }
 
     #[test]

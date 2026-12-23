@@ -4,7 +4,7 @@ mod admin;
 mod feeds;
 mod files;
 mod form;
-mod github;
+pub mod github;
 mod leftover;
 pub mod limits;
 mod session;
@@ -75,6 +75,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/uploads/{name}", get(files::upload))
         .route("/img/{name}/{variant}", get(files::picture))
         .route("/moon/{width}/{name}", get(files::moon_picture))
+        .route("/face/{name}", get(files::face))
         .route("/card/site.jpg", get(files::site_card))
         .route("/card/{id}/{version}", get(files::post_card))
         .route("/font/{name}", get(files::font))
