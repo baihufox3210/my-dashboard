@@ -122,7 +122,7 @@ pub fn start() {
     on(&document(), "keydown", |event: KeyboardEvent| {
         if matches!(event.key().as_str(), " " | "PageDown" | "PageUp" | "ArrowDown" | "ArrowUp" | "Home" | "End")
             && document().active_element().is_none_or(|at| matches!(at.tag_name().as_str(), "BODY" | "MAIN"))
-            && let Some(stage) = find("#main>.stage[tabindex]")
+            && let Some(stage) = find("#main>.stage[tabindex]").filter(|stage| computed(stage, "overflow-y") == "auto")
         {
             stage.focus();
         }
@@ -208,6 +208,7 @@ fn link(event: &Event) -> Option<String> {
 }
 
 fn prefetch(url: &str) {
+    let url = url.split('#').next().unwrap_or_default();
     let known = FETCHED.with_borrow(|fetched| fetched.as_ref().is_some_and(|fetched| fetched.url == url && now() - fetched.at < FRESH));
     if known {
         return;

@@ -10,6 +10,7 @@ use crate::db::guestbook as messages;
 use crate::db::posts::{split_tags, too_long};
 use crate::db::record;
 use crate::error::{Error, Result};
+use crate::jobs;
 use crate::media::audio;
 use crate::pages::admin::lists::{self, Refused};
 use crate::pages::admin::{guestbook as message_page, profile as profile_page, wallpaper as wallpaper_page};
@@ -25,6 +26,7 @@ use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
+use std::time::Duration;
 
 const MESSAGES_PER_PAGE: i64 = 20;
 
@@ -275,6 +277,9 @@ pub async fn profile(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Ht
     Ok(profile_page::profile(&view(app, visitor).await?, &library.site, ""))
 }
 
+/// How long saving may wait for GitHub.
+const PATIENCE: Duration = Duration::from_secs(8);
+
 pub async fn save_profile(State(app): State<Arc<App>>, visitor: Visitor, mut sent: Sent) -> Result<Response> {
     let mut site = Site {
         site_name: sent.text("site_name"),
@@ -287,7 +292,8 @@ pub async fn save_profile(State(app): State<Arc<App>>, visitor: Visitor, mut sen
         avatar_messages: sent.text("avatar_messages").lines().map(|line| line.trim().to_owned()).collect(),
         update_title: sent.text("update_title"),
         update_text: sent.text("update_text"),
-        biography: sent.text("biography"),
+        story: Some(sent.text("story")),
+        ..app.library().site.clone()
     };
     let checked = match picture(&app, &mut sent, "avatar").await {
         Ok(avatar) => {
@@ -300,7 +306,17 @@ pub async fn save_profile(State(app): State<Arc<App>>, visitor: Visitor, mut sen
         Ok(site) => {
             app.db.write(move |c| content::save_site(c, &site, crate::now()).and_then(|()| record(c, "updated", "site", ""))).await?;
             app.refresh().await?;
-            Ok(done(&visitor, "/admin/profile", "saved"))
+            // Somebody who wrote about another account would like to see it.
+            let new = app.library().story.accounts.iter().any(|login| !app.library().accounts.contains_key(&login.to_ascii_lowercase()));
+            let shared = app.clone();
+            let numbers = tokio::spawn(async move { jobs::numbers(&shared).await });
+            if new {
+                let _ = tokio::time::timeout(PATIENCE, numbers).await;
+            }
+            if visitor.wants_page {
+                return Ok(done(&visitor, "/admin/profile", "saved"));
+            }
+            Ok(Json(json!({ "done": "saved", "github": app.library().accounts })).into_response())
         }
         Err(error) if visitor.wants_page && error.status.is_client_error() => {
             Ok((error.status, profile_page::profile(&view(app, visitor).await?, &site, &error.message)).into_response())

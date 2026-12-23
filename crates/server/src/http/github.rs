@@ -149,6 +149,9 @@ fn agent() -> &'static ureq::Agent {
 
 /// The picture behind an address of GitHub, or nothing when the account has none that can be used.
 pub fn picture(address: &str) -> std::result::Result<Option<Vec<u8>>, String> {
+    if cfg!(test) && !address.starts_with("http://127.0.0.1") {
+        return Err("tests ask nobody outside".into());
+    }
     let request = agent().get(address).config().timeout_global(Some(Duration::from_secs(4))).build();
     match request.call().and_then(|mut response| response.body_mut().with_config().limit(PICTURE_BYTES).read_to_vec()) {
         Ok(bytes) => Ok(Some(bytes)),

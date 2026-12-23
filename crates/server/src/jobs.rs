@@ -1,10 +1,11 @@
 //! Work done once a day, and shortly after the start: backups and cleaning up. The pictures of
-//! guests are looked after every hour.
+//! guests, and the numbers that GitHub has about the owner, are looked after every hour.
 
 use crate::app::App;
 use crate::config::Config;
 use crate::db::{content, guestbook, meta, posts, set_meta, visits};
 use crate::error::Result;
+use crate::figures;
 use crate::http::github;
 use crate::media::pictures::Variant;
 use baihu_core::time::{DAY, HOUR, day_key, local_day, parse_day_key, taipei};
@@ -22,8 +23,20 @@ pub async fn run(app: Arc<App>) {
     loop {
         work(&app, "daily job", daily).await;
         work(&app, "pictures of guests", faces).await;
+        numbers(&app).await;
         tokio::time::sleep(Duration::from_millis(HOUR as u64)).await;
     }
+}
+
+/// Also done when the introduction was saved, which may mention an account that is new here.
+pub async fn numbers(app: &Arc<App>) {
+    work(app, "numbers from GitHub", |app, now| {
+        if figures::renew(&app.db, &app.library().story.accounts, now, github::picture)? {
+            app.refresh_now()?;
+        }
+        Ok(())
+    })
+    .await;
 }
 
 /// One that fails does not keep the others from their work.

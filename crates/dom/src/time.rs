@@ -97,6 +97,20 @@ pub async fn finished(animation: &Animation) {
     }
 }
 
+/// Waits until everything that moves within an element by now has come to its end.
+pub async fn rest(element: &Element) {
+    let (how, ends) = (Object::new(), Array::new());
+    let _ = Reflect::set(&how, &"subtree".into(), &true.into());
+    if let Ok(ask) = member(element, "getAnimations").dyn_into::<Function>()
+        && let Ok(moving) = ask.call1(element, &how).and_then(|moving| moving.dyn_into::<Array>())
+    {
+        for animation in moving.iter() {
+            ends.push(&member(&animation, "finished"));
+        }
+    }
+    let _ = JsFuture::from(Promise::all_settled(&ends)).await;
+}
+
 type Frame = Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>;
 
 /// Calls `draw` before every repaint, with the time in milliseconds, for as long as it returns

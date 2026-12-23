@@ -12,7 +12,8 @@ use crate::library::{Entry, Hit};
 use baihu_core::astro::{illumination, moon_phase, moon_picture, moon_pictures};
 use baihu_core::limits::{GUEST_MESSAGE, MOODS, REACTIONS, mood_emoji};
 use baihu_core::sky::{moon_day, tonight};
-use baihu_core::text::{shorten, squeeze, thousands, verses};
+use baihu_core::story::{statement, topics};
+use baihu_core::text::{shorten, squeeze, thousands};
 use baihu_core::time::{DAY, date_label, duration, full_date, relative, taipei, to_iso};
 use maud::{DOCTYPE, Html, html};
 use serde_json::json;
@@ -58,19 +59,6 @@ const PLACES: [(&str, &str); 3] = [
 /// The way from a page that fills the screen to the next one.
 fn onward(to: &str) -> Html {
     html! { a.down href=(to) aria-label="往下看" { svg viewBox="0 0 30 16" aria-hidden="true" { path d="M2 2l13 11L28 2" {} } } }
-}
-
-/// What people say about themselves, in large letters.
-fn statement(text: &str) -> Html {
-    let long = text.chars().count() > 48;
-    html! {
-        @if long { p.statement.lines data-long { (text) } }
-        @else if !text.is_empty() { p.statement { @for verse in verses(text) { span { (verse) } } } }
-    }
-}
-
-fn words(tags: &[String]) -> Html {
-    html! { @if !tags.is_empty() { p.words { @for tag in tags { span { "#" (tag) } } } } }
 }
 
 /// Whose site this is: the first page of the front page, and what the page about them begins with.
@@ -129,15 +117,10 @@ pub fn home(view: &View) -> Html {
             @if introduced {
                 section.introduction.page #introduction data-page tabindex="-1" aria-label="介紹" {
                     div.story {
-                        (statement(&library.statement))
-                        section {
-                            @if !site.update_text.is_empty() { h2 { (site.update_title) } }
-                            div.prose {
-                                (Raw(&library.update))
-                                (words(&site.tags))
-                                p { a href="/about" { "更多關於我" } }
-                            }
-                        }
+                        (Raw(&statement(&library.statement)))
+                        (Raw(&topics(&site.tags)))
+                        @if !site.update_text.is_empty() { section { h2 { (site.update_title) } div.prose { (Raw(&library.update)) } } }
+                        p { a href="/about#story" { "更多關於我" } }
                     }
                     (onward("#latest"))
                 }
@@ -450,20 +433,18 @@ fn friend_card(view: &View, friend: &Friend) -> Html {
 pub fn about(view: &View) -> Html {
     let library = &view.library;
     let site = &library.site;
-    let description =
-        if site.introduction.is_empty() { format!("關於 {}。", site.name) } else { shorten(&squeeze(&site.introduction), 120) };
+    let story = &library.story;
+    let description = if story.statement.is_empty() { format!("關於 {}。", site.name) } else { shorten(&story.statement, 120) };
     let mut head = Head::new(view, "個人介紹 About", &description, "/about", Section::About);
     head.preview.title = format!("關於 {}", site.name);
     page(
         view,
         &head,
         html! {
-            aside.side.person { (person(view)) }
-            div.stage.story #story tabindex="0" role="region" aria-label="關於我" {
-                (statement(&site.introduction))
-                (words(&site.tags))
-                @if site.introduction.is_empty() && library.biography.is_empty() { p.empty { "還沒寫。" } }
-                @if !library.biography.is_empty() { div.prose { (Raw(&library.biography)) } }
+            aside.side.person data-page { (person(view)) (onward("#story")) }
+            div.stage.story #story data-page tabindex="0" role="region" aria-label="關於我" {
+                @if story.blocks.is_empty() { p.empty { "還沒寫。" } }
+                (Raw(&story.html()))
             }
         },
     )

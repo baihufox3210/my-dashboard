@@ -13,6 +13,7 @@ mod pictures;
 mod player;
 mod reading;
 mod sky;
+mod typing;
 
 use baihu_dom::wasm_bindgen::{self, prelude::wasm_bindgen};
 use baihu_dom::web_sys::{Event, MouseEvent};
@@ -41,6 +42,7 @@ fn start() {
     opened();
     spawn(async {
         opening::play(wall).await;
+        typing::opened();
         later();
     });
 }
@@ -51,6 +53,7 @@ pub fn reveal() {
         hidden.show(true);
     }
     pictures::wait();
+    typing::wait();
     fit();
 }
 
@@ -64,6 +67,7 @@ fn fit() {
     for page in find_all("#main>[data-page]") {
         page.class("crowded", page.client_height() > room + 1);
     }
+    pages::attend();
 }
 
 /// Runs for every page, whether it was loaded or opened in place.
@@ -73,6 +77,7 @@ pub fn opened() {
     pages::opened();
     player::opened();
     here::opened();
+    typing::opened();
     announce("opened");
     if find("[data-unlock], [data-panel], [data-certificate]").is_some() {
         fetch_eggs();

@@ -37,7 +37,7 @@ impl App {
         let secret = db.write_now(|c| db::secret(c))?;
         let signer = Signer::new(&secret);
         wallpaper::adopt(&config, &db)?;
-        db.write_now(|c| content::follow_titles(c, crate::now()))?;
+        db.write_now(|c| content::follow_titles(c, crate::now()).and_then(|()| content::begin_story(c, crate::now())))?;
         let library = Library::load(&db, &signer, &config)?;
         let views = Views::default();
         db.read_now(|c| {
@@ -75,13 +75,14 @@ impl App {
     /// Has to be called after anything public was written.
     pub async fn refresh(self: &Arc<Self>) -> Result<Arc<Library>> {
         let app = self.clone();
-        tokio::task::spawn_blocking(move || {
-            let library = Arc::new(Library::load(&app.db, &app.signer, &app.config)?);
-            *app.library.write().unwrap_or_else(PoisonError::into_inner) = library.clone();
-            Ok(library)
-        })
-        .await
-        .map_err(Error::internal)?
+        tokio::task::spawn_blocking(move || app.refresh_now()).await.map_err(Error::internal)?
+    }
+
+    /// The same, for work that is not done while somebody waits.
+    pub fn refresh_now(&self) -> Result<Arc<Library>> {
+        let library = Arc::new(Library::load(&self.db, &self.signer, &self.config)?);
+        *self.library.write().unwrap_or_else(PoisonError::into_inner) = library.clone();
+        Ok(library)
     }
 
     /// A smaller version of an uploaded picture.

@@ -80,10 +80,16 @@ pub enum Command {
     Table,
     Spoiler,
     Link,
+    Terminal,
+    Project,
+    Rows,
+    Names,
+    GitHub,
 }
 
 /// What the `/` menu offers: the name, the Markdown it stands for, and other words that find it.
-pub const COMMANDS: [(Command, &str, &str, &str); 14] = [
+/// The last ones only mean something in the introduction.
+pub const COMMANDS: [(Command, &str, &str, &str); 19] = [
     (Command::Picture, "圖片", "", "image img picture photo tupian 照片"),
     (Command::Block(Block::Text), "內文", "", "text paragraph 文字 段落"),
     (Command::Block(Block::Heading(1)), "大標題", "#", "h1 heading title 標題 1"),
@@ -98,15 +104,22 @@ pub const COMMANDS: [(Command, &str, &str, &str); 14] = [
     (Command::Spoiler, "暴雷", "||", "spoiler hide 爆雷 隱藏"),
     (Command::Link, "連結", "[ ]( )", "link url 網址"),
     (Command::Divider, "分隔線", "---", "divider hr line 分割"),
+    (Command::Terminal, "終端機", "$", "terminal console shell 指令 命令"),
+    (Command::Project, "專案", "###", "project repo 作品"),
+    (Command::Rows, "一列資料", "| |", "row data 資料 條目 列表"),
+    (Command::Names, "技術", "` `", "tech stack skill tag 名稱 標籤"),
+    (Command::GitHub, "GitHub 數據", "github", "github stats 貢獻 星圖"),
 ];
+const FOR_ALL: usize = 14;
 
 /// The commands that a word finds, in the order of the menu.
-pub fn matching(word: &str) -> Vec<usize> {
+pub fn matching(word: &str, introduction: bool) -> Vec<usize> {
     let word = word.to_lowercase();
     let found = |(_, name, sign, others): &(Command, &str, &str, &str)| {
         name.contains(&word) || others.split(' ').any(|other| other.starts_with(&word)) || (!sign.is_empty() && *sign == word)
     };
-    COMMANDS.iter().enumerate().filter(|(_, command)| word.is_empty() || found(command)).map(|(index, _)| index).collect()
+    let own = if introduction { FOR_ALL..COMMANDS.len() } else { 0..0 };
+    own.chain(0..FOR_ALL).filter(|index| word.is_empty() || found(&COMMANDS[*index])).collect()
 }
 
 fn line_start(text: &str, at: usize) -> usize {
@@ -351,7 +364,21 @@ pub fn run(text: &str, selected: Range<usize>, command: Command) -> Edit {
             Edit { text: format!("{on_own_line}| 欄位 | 內容 |\n| --- | --- |\n|  |  |\n"), select: n + 2..n + 8, range: selected }
         }
         Command::Picture => Edit { text: String::new(), select: 0..0, range: selected },
+        Command::Terminal => example(on_own_line, "```console\n$ ⟦whoami⟧\n\n$\n```\n", selected),
+        Command::Project => example(on_own_line, "### [⟦名稱⟧](https://github.com/)\n\n介紹\n\n`Rust` `SQLite`\n", selected),
+        Command::Rows => example(on_own_line, "| ⟦名稱⟧ | 內容 |\n", selected),
+        Command::Names => example(on_own_line, "`⟦Rust⟧` `SQLite`\n", selected),
+        Command::GitHub => example(on_own_line, "```github\n⟦帳號⟧\n```\n", selected),
     }
+}
+
+/// Something to write over, which is between the brackets.
+fn example(before: &str, text: &str, range: Range<usize>) -> Edit {
+    let text = format!("{before}{text}");
+    let from = text.find('⟦').unwrap_or_default();
+    let text = text.replacen('⟦', "", 1);
+    let to = text.find('⟧').unwrap_or(from);
+    Edit { range, text: text.replacen('⟧', "", 1), select: from..to }
 }
 
 /// The word behind a `/` at the caret, when it asks for the menu.
@@ -431,8 +458,8 @@ fn leave(text: &str, start: usize, end: usize) -> Edit {
 }
 
 /// Enter at the end of a list item, quote or table row starts the next one; on an empty one it
-/// ends the list.
-pub fn enter(text: &str, caret: usize) -> Option<Edit> {
+/// ends the list. The first row becomes the heading of a table, unless rows need none.
+pub fn enter(text: &str, caret: usize, headless: bool) -> Option<Edit> {
     let (start, end) = (line_start(text, caret), line_end(text, caret));
     if in_code(text, start) {
         return None;
@@ -444,7 +471,8 @@ pub fn enter(text: &str, caret: usize) -> Option<Edit> {
         if cells.iter().all(|cell| text[cell.clone()].trim().is_empty()) && is_row(above) {
             return Some(leave(text, start, end));
         }
-        let ruler = if is_row(above) || is_ruler(line) { String::new() } else { format!("\n|{}", " --- |".repeat(cells.len())) };
+        let ruler =
+            if headless || is_row(above) || is_ruler(line) { String::new() } else { format!("\n|{}", " --- |".repeat(cells.len())) };
         let new = format!("{ruler}\n{}", empty_row(cells.len()));
         let at = ruler.len() + 3;
         return Some(Edit { range: caret..caret, text: new, select: at..at });
@@ -578,10 +606,42 @@ pub fn shifted(at: usize, edit: &Edit) -> usize {
     }
 }
 
+/// What a line is part of.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Around {
+    #[default]
+    Text,
+    Code,
+    /// Nobody will see this on the page.
+    Comment,
+}
+
+impl Around {
+    /// What the next line is part of.
+    pub fn after(self, line: &str) -> Self {
+        match self {
+            Self::Comment if !line.contains("-->") => Self::Comment,
+            Self::Comment => Self::Text,
+            _ if line.trim_start().starts_with("```") => {
+                if self == Self::Code {
+                    Self::Text
+                } else {
+                    Self::Code
+                }
+            }
+            Self::Text if line.rfind("<!--").is_some_and(|start| !line[start..].contains("-->")) => Self::Comment,
+            _ => self,
+        }
+    }
+}
+
 /// The signs of Markdown in a line, which are drawn softer than the words.
-pub fn signs(line: &str, code: bool) -> Vec<Range<usize>> {
+pub fn signs(line: &str, around: Around) -> Vec<Range<usize>> {
+    if around == Around::Comment {
+        return std::iter::once(0..line.len()).filter(|all| !all.is_empty()).collect();
+    }
     let fence = line.trim_start().starts_with("```");
-    if code && !fence {
+    if around == Around::Code && !fence {
         return Vec::new();
     }
     let ruler = line.trim().len() > 2 && ["-", "*", "_"].iter().any(|sign| line.trim().trim_matches(|c| sign.contains(c)).is_empty());
@@ -615,6 +675,11 @@ pub fn signs(line: &str, code: bool) -> Vec<Range<usize>> {
                 add(at..at + same);
                 same
             }
+            '<' if tag(rest).is_some() => {
+                let length = tag(rest).unwrap_or(1);
+                add(at..at + length);
+                length
+            }
             '~' | '|' if same >= 2 || (c == '|' && row) => {
                 add(at..at + same);
                 same
@@ -641,6 +706,17 @@ pub fn signs(line: &str, code: bool) -> Vec<Range<usize>> {
         at += length;
     }
     signs
+}
+
+/// How long the HTML at the start of a text is.
+fn tag(text: &str) -> Option<usize> {
+    if text.starts_with("<!--") {
+        return Some(text.find("-->").map_or(text.len(), |end| end + 3));
+    }
+    let name = text[1..].trim_start_matches('/');
+    let after = name.trim_start_matches(|c: char| c.is_ascii_alphanumeric());
+    let named = name.starts_with(|c: char| c.is_ascii_alphabetic()) && after.starts_with(['>', '/', ' ']);
+    named.then(|| text.find('>')).flatten().map(|end| end + 1)
 }
 
 #[cfg(test)]
@@ -721,13 +797,14 @@ mod tests {
         for text in ["https://", "a/b", "/圖 片", "1/2", "字/", "```\n/"] {
             assert_eq!(slash(text, text.len()), None, "{text}");
         }
-        assert_eq!(matching("").len(), COMMANDS.len());
-        let names = |word: &str| matching(word).into_iter().map(|index| COMMANDS[index].1).collect::<Vec<_>>();
+        assert_eq!((matching("", false).len(), matching("", true).len()), (FOR_ALL, COMMANDS.len()));
+        let names = |word: &str| matching(word, false).into_iter().map(|index| COMMANDS[index].1).collect::<Vec<_>>();
         assert_eq!(names("h2"), ["中標題"]);
         assert_eq!(names("標題"), ["大標題", "中標題", "小標題"]);
         assert_eq!(names("圖"), ["圖片"]);
         assert_eq!(names("##"), ["中標題"]);
-        assert!(names("沒有").is_empty());
+        assert!(names("沒有").is_empty() && names("終端機").is_empty());
+        assert_eq!(matching("###", true).into_iter().map(|index| COMMANDS[index].1).collect::<Vec<_>>(), ["專案", "小標題"]);
     }
 
     #[test]
@@ -744,13 +821,16 @@ mod tests {
         assert_eq!(run("/‸", Command::Spoiler), "||⟦暴雷內容⟧||");
         assert_eq!(run("/‸", Command::Divider), "\n---\n\n‸");
         assert_eq!(run("a /圖‸b", Command::Picture), "a ‸b");
+        assert_eq!(run("/‸", Command::Terminal), "```console\n$ ⟦whoami⟧\n\n$\n```\n");
+        assert_eq!(run("a /‸", Command::GitHub), "a \n```github\n⟦帳號⟧\n```\n");
+        assert_eq!(run("/‸", Command::Rows), "| ⟦名稱⟧ | 內容 |\n");
     }
 
     #[test]
     fn enter_goes_on_with_lists_and_tables() {
         let press = |before: &str| {
             let (text, caret) = read(before);
-            enter(&text, caret.start).map(|edit| show(&text, &edit))
+            enter(&text, caret.start, false).map(|edit| show(&text, &edit))
         };
         assert_eq!(press("- a‸").as_deref(), Some("- a\n- ‸"));
         assert_eq!(press("  9. a‸b").as_deref(), Some("  9. a\n  10. ‸b"));
@@ -766,6 +846,8 @@ mod tests {
         for text in ["‸- a", "文字‸", "# 標題‸", "```\n- a‸"] {
             assert_eq!(press(text), None, "{text}");
         }
+        let (text, caret) = read("| a | b |‸");
+        assert_eq!(enter(&text, caret.start, true).map(|edit| show(&text, &edit)).as_deref(), Some("| a | b |\n| ‸ |  |"));
     }
 
     #[test]
@@ -799,7 +881,13 @@ mod tests {
 
     #[test]
     fn signs_are_softer_than_words() {
-        let soft = |line: &str, code: bool| signs(line, code).into_iter().map(|range| line[range].to_owned()).collect::<Vec<_>>().join("·");
+        let soft = |line: &str, code: bool| {
+            signs(line, if code { Around::Code } else { Around::Text })
+                .into_iter()
+                .map(|range| line[range].to_owned())
+                .collect::<Vec<_>>()
+                .join("·")
+        };
         assert_eq!(soft("## 標題", false), "## ");
         assert_eq!(soft("- [x] **粗**和`a*b`", false), "- [x] **·**·`·`");
         assert_eq!(soft("![圖](/uploads/a.webp)後 [連](https://a)", false), "![·](/uploads/a.webp)·[·](https://a)");
@@ -809,5 +897,16 @@ mod tests {
         assert_eq!(soft("let x = **p;", true), "");
         assert_eq!(soft("```rust", false), "```rust");
         assert_eq!(soft("---", false), "---");
+        assert_eq!(soft("<p align=\"center\">中</p> 1 < 2 <https://a.tw>", false), "<p align=\"center\">·</p>");
+        assert_eq!(soft("前 <!-- 註", false), "<!-- 註");
+        let mut around = Around::default();
+        let mut seen = Vec::new();
+        for line in ["字 <!-- 註", "", "```", "--> 字", "字 <!-- 註 -->", "```", "<!--", "```", "字"] {
+            seen.push(around);
+            around = around.after(line);
+        }
+        let (text, code, comment) = (Around::Text, Around::Code, Around::Comment);
+        assert_eq!(seen, [text, comment, comment, comment, text, text, code, code, text]);
+        assert!(signs("# 註", comment).iter().eq([&(0.."# 註".len())]) && signs("", comment).is_empty());
     }
 }

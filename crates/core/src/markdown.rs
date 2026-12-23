@@ -2,6 +2,7 @@
 //! single line breaks kept, bare links made clickable and raw HTML left out.
 
 use crate::highlight::highlight;
+use crate::html::{Piece, pieces};
 use crate::text::{escape, escape_into, is_cjk_punctuation, shorten, squeeze};
 use pulldown_cmark::{Alignment, BlockQuoteKind, CodeBlockKind, Event, Options as Extensions, Parser, Tag};
 use std::borrow::Cow;
@@ -49,9 +50,11 @@ pub struct Block {
 }
 
 #[derive(Debug)]
-enum Node<'a> {
+pub(crate) enum Node<'a> {
     Text(String),
     Code(String),
+    /// HTML between the Markdown, which only `story` asks for.
+    Raw(String),
     Break,
     Rule,
     Check(bool),
@@ -78,7 +81,7 @@ pub fn render(source: &str, options: &Options) -> Page {
 /// line belongs to which piece.
 pub fn blocks(source: &str, options: &Options) -> Vec<Block> {
     let eased = ease_emphasis(source);
-    let (nodes, starts) = parse_with_starts(&eased);
+    let (nodes, starts) = parse_with_starts(&eased, false);
     let mut writer = Writer::new(options, &nodes);
     let mut blocks = Vec::new();
     let (mut line, mut counted) = (0, 0);
@@ -133,7 +136,7 @@ pub fn uploads(source: &str) -> Vec<&str> {
 
 /// CommonMark does not close `**重點：**內容`, because punctuation comes before the stars and a
 /// letter after them. Chinese has no space there, so an invisible one is put in for the parser.
-fn ease_emphasis(source: &str) -> Cow<'_, str> {
+pub(crate) fn ease_emphasis(source: &str) -> Cow<'_, str> {
     if !source.contains("**") && !source.contains("~~") {
         return Cow::Borrowed(source);
     }
@@ -209,11 +212,11 @@ fn ease_emphasis(source: &str) -> Cow<'_, str> {
 }
 
 fn parse(source: &str) -> Vec<Node<'_>> {
-    parse_with_starts(source).0
+    parse_with_starts(source, false).0
 }
 
-/// Also says where each of the top-level nodes starts.
-fn parse_with_starts(source: &str) -> (Vec<Node<'_>>, Vec<usize>) {
+/// Also says where each of the top-level nodes starts. HTML is left out unless it is `wanted`.
+pub(crate) fn parse_with_starts(source: &str, wanted: bool) -> (Vec<Node<'_>>, Vec<usize>) {
     let extensions = Extensions::ENABLE_TABLES
         | Extensions::ENABLE_STRIKETHROUGH
         | Extensions::ENABLE_TASKLISTS
@@ -229,10 +232,14 @@ fn parse_with_starts(source: &str) -> (Vec<Node<'_>>, Vec<usize>) {
             }
             Event::End(_) => {
                 let Some((Some(tag), children)) = stack.pop() else { continue };
-                if matches!(tag, Tag::HtmlBlock) {
+                if !matches!(tag, Tag::HtmlBlock) {
+                    Node::Element(tag, pair_spoilers(children))
+                } else if wanted {
+                    let lines = children.iter().filter_map(|node| if let Node::Raw(line) = node { Some(line.as_str()) } else { None });
+                    Node::Raw(lines.collect())
+                } else {
                     continue;
                 }
-                Node::Element(tag, pair_spoilers(children))
             }
             Event::Text(text) => {
                 let text = text.replace(SENTINEL, "");
@@ -249,6 +256,7 @@ fn parse_with_starts(source: &str) -> (Vec<Node<'_>>, Vec<usize>) {
             Event::Rule => Node::Rule,
             Event::TaskListMarker(done) => Node::Check(done),
             Event::FootnoteReference(label) => Node::Note(label.into_string()),
+            Event::Html(html) | Event::InlineHtml(html) if wanted => Node::Raw(html.replace(SENTINEL, "")),
             Event::Html(_) | Event::InlineHtml(_) | Event::InlineMath(_) | Event::DisplayMath(_) => continue,
         };
         if stack.len() == 1 {
@@ -305,13 +313,13 @@ fn pair_spoilers(children: Vec<Node>) -> Vec<Node> {
     done
 }
 
-fn plain_into(out: &mut String, nodes: &[Node]) {
+pub(crate) fn plain_into(out: &mut String, nodes: &[Node]) {
     for node in nodes {
         match node {
             Node::Text(text) | Node::Code(text) => out.push_str(text),
             Node::Break | Node::Rule => out.push('\n'),
             Node::Spoiler(_) => out.push_str(MASK),
-            Node::Check(_) | Node::Note(_) => {}
+            Node::Check(_) | Node::Note(_) | Node::Raw(_) => {}
             Node::Element(tag, children) => match tag {
                 Tag::CodeBlock(_) | Tag::Image { .. } => {}
                 Tag::Emphasis | Tag::Strong | Tag::Strikethrough | Tag::Link { .. } => plain_into(out, children),
@@ -330,7 +338,7 @@ fn plain_into(out: &mut String, nodes: &[Node]) {
 }
 
 /// Only addresses that cannot run scripts.
-fn safe_url(url: &str) -> bool {
+pub(crate) fn safe_url(url: &str) -> bool {
     let scheme = url.split(['/', '?', '#']).next().unwrap_or("");
     match scheme.split_once(':') {
         None => true,
@@ -364,23 +372,64 @@ fn next_link(text: &str) -> Option<(usize, usize, bool)> {
     }
 }
 
-struct Writer<'a> {
+pub(crate) struct Writer<'a> {
     options: &'a Options<'a>,
-    page: Page,
+    pub page: Page,
     /// Labels of footnotes, in the order they are first mentioned.
     notes: Vec<String>,
     in_link: bool,
     /// The highest heading level in this text.
     top: u8,
+    /// Elements of hand-written HTML that have not been closed yet, and how many of them belong to
+    /// what is around the present place, which cannot be closed from here.
+    open: Vec<String>,
+    around: usize,
 }
 
 impl<'a> Writer<'a> {
     fn new(options: &'a Options<'a>, nodes: &[Node]) -> Self {
-        Self { options, page: Page::default(), notes: Vec::new(), in_link: false, top: top_heading(nodes).unwrap_or(1) }
+        Self::below(options, top_heading(nodes).unwrap_or(1))
     }
 
-    fn push(&mut self, html: &str) {
+    /// For a text whose highest heading is of this level.
+    pub fn below(options: &'a Options<'a>, top: u8) -> Self {
+        Self { options, page: Page::default(), notes: Vec::new(), in_link: false, top, open: Vec::new(), around: 0 }
+    }
+
+    pub fn push(&mut self, html: &str) {
         self.page.html.push_str(html);
+    }
+
+    /// Whether the present place is inside of hand-written HTML.
+    pub fn inside(&self) -> bool {
+        !self.open.is_empty()
+    }
+
+    /// Ends the hand-written elements that are still open, except for the first few.
+    pub fn close(&mut self, except: usize) {
+        while self.open.len() > except {
+            let name = self.open.pop().unwrap_or_default();
+            self.push(&format!("</{name}>"));
+        }
+    }
+
+    fn raw(&mut self, source: &str) {
+        for piece in pieces(source) {
+            match piece {
+                Piece::Text(words) => self.push(&words),
+                Piece::Open { name, html, whole } => {
+                    self.push(&html);
+                    if !whole {
+                        self.open.push(name);
+                    }
+                }
+                Piece::Close(name) => {
+                    if let Some(at) = self.open[self.around..].iter().rposition(|other| *other == name) {
+                        self.close(self.around + at);
+                    }
+                }
+            }
+        }
     }
 
     fn text(&mut self, text: &str) {
@@ -438,10 +487,13 @@ impl<'a> Writer<'a> {
         self.push(&tag);
     }
 
-    fn blocks(&mut self, nodes: &[Node]) {
+    pub fn blocks(&mut self, nodes: &[Node]) {
+        let around = std::mem::replace(&mut self.around, self.open.len());
         for node in nodes {
             self.node(node);
         }
+        self.close(self.around);
+        self.around = around;
     }
 
     fn wrapped(&mut self, tag: &str, children: &[Node]) {
@@ -450,9 +502,10 @@ impl<'a> Writer<'a> {
         self.push(&format!("</{tag}>"));
     }
 
-    fn node(&mut self, node: &Node) {
+    pub fn node(&mut self, node: &Node) {
         match node {
             Node::Text(text) => self.text(text),
+            Node::Raw(html) => self.raw(html),
             Node::Code(code) => {
                 self.push("<code>");
                 escape_into(&mut self.page.html, code);
@@ -573,7 +626,7 @@ impl<'a> Writer<'a> {
 
     /// The page title is the only `h1`, so the highest heading of a text becomes `h2`, whether
     /// it was written with one `#` or with three.
-    fn heading(&mut self, level: u8, children: &[Node]) {
+    pub fn heading(&mut self, level: u8, children: &[Node]) {
         let mut text = String::new();
         plain_into(&mut text, children);
         let text = squeeze(&text);
@@ -594,7 +647,7 @@ impl<'a> Writer<'a> {
             let number = (2..).find(|number| !taken(&format!("{id}-{number}"))).unwrap_or(0);
             id = format!("{id}-{number}");
         }
-        let shown = (level - self.top + 2).min(6);
+        let shown = (level.max(self.top) - self.top + 2).min(6);
         self.push(&format!("<h{shown} id=\"{}\">", escape(&id)));
         self.blocks(children);
         self.push(&format!("</h{shown}>"));
@@ -606,6 +659,10 @@ impl<'a> Writer<'a> {
         for (index, row) in rows.iter().enumerate() {
             let Node::Element(tag, cells) = row else { continue };
             let head = matches!(tag, Tag::TableHead);
+            if head && cells.iter().all(|cell| matches!(cell, Node::Element(_, inside) if inside.is_empty())) {
+                self.push("<tbody>");
+                continue;
+            }
             self.push(if head { "<thead><tr>" } else { "<tr>" });
             for (column, cell) in cells.iter().enumerate() {
                 let Node::Element(_, inside) = cell else { continue };
@@ -630,7 +687,7 @@ impl<'a> Writer<'a> {
         self.push("</table></div>");
     }
 
-    fn footnotes(&mut self, nodes: &[Node]) {
+    pub fn footnotes(&mut self, nodes: &[Node]) {
         if self.notes.is_empty() {
             return;
         }

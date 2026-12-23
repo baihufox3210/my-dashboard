@@ -4,6 +4,7 @@
 mod edit;
 mod editor;
 mod forms;
+mod introduction;
 mod lists;
 mod pictures;
 mod preview;
@@ -18,5 +19,6 @@ fn start() {
     pictures::start();
     forms::start();
     editor::start();
+    introduction::start();
     lists::start();
 }
