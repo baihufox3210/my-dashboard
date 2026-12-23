@@ -1,8 +1,7 @@
-//! The front page consists of pages as large as the screen, and on phones the introduction
-//! begins with one. A swipe, a turn of the wheel, a key or the arrow at the foot of a page brings
-//! the next one. The last page, or the first that does not fit the screen, is as long as it needs
-//! to be, and from there on everything scrolls as usual. A finger moves the page directly, and
-//! when it lets go the page comes to rest by itself.
+//! The front page consists of pages as large as the screen. A swipe, a turn of the wheel, a key or
+//! the arrow at the foot of a page brings the next one. The last page, or the first that does not
+//! fit the screen, is as long as it needs to be, and from there on everything scrolls as usual. A
+//! finger moves the page directly, and when it lets go the page comes to rest by itself.
 //!
 //! Between two pages the window is scrolled to the lower of them, and everything is pushed down
 //! from there. The browser can do that apart from the page and as often as the screen allows,

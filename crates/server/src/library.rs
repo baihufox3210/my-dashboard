@@ -122,8 +122,7 @@ impl Library {
         }
         let picture = |url: &str| inline(&uploads, signer, url);
         let options = Options { site: &config.site_url, picture: &picture };
-        let render = |source: &str| markdown::render(source, &options).html;
-        let (biography, experience, update) = (render(&site.biography), render(&site.experience), render(&site.update_text));
+        let own = [&site.biography, &site.experience, &site.update_text].map(|text| markdown::render(text, &options));
         let (mut articles, mut projects) = (Vec::new(), Vec::new());
         for post in posts {
             let page = markdown::render(&post.fields.body, &options);
@@ -149,8 +148,9 @@ impl Library {
             titles.extend(entry.headings.iter().map(|heading| heading.text.as_str()));
         }
         titles.extend(friends.iter().map(|friend| friend.name.as_str()));
-        let texts = markdown_headings(&[&site.biography, &site.experience, &site.update_text], &options);
-        let font = Subset::new(titles.into_iter().map(str::to_owned).chain(texts))?;
+        titles.extend(own.iter().flat_map(|text| &text.headings).map(|heading| heading.text.as_str()));
+        let font = Subset::new(titles.into_iter().map(str::to_owned))?;
+        let [biography, experience, update] = own.map(|text| text.html);
         let css = stylesheet(&font.hash, wallpaper.as_ref());
         let styles = (font::hash(css.as_bytes()), crate::assets::pack(css.as_bytes(), 9));
         let wall = wallpaper.as_ref().map(|wallpaper| wallpaper::wall(wallpaper, &uploads, signer));
@@ -286,10 +286,6 @@ fn count<'a>(names: impl Iterator<Item = &'a str>) -> Vec<(&'a str, usize)> {
     }
     counts.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
     counts
-}
-
-fn markdown_headings(sources: &[&str], options: &Options) -> Vec<String> {
-    sources.iter().flat_map(|source| markdown::render(source, options).headings).map(|heading| heading.text).collect()
 }
 
 fn inline(uploads: &HashMap<String, Upload>, signer: &Signer, url: &str) -> Option<Picture> {

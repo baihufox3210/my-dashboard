@@ -9,10 +9,16 @@ use baihu_dom::web_sys::{
     Document, DomParser, Element, Event, HtmlAnchorElement, HtmlFormElement, HtmlImageElement, KeyboardEvent, MouseEvent, PointerEvent,
     PopStateEvent, ScrollRestoration, SubmitEvent, SupportedType, Url, UrlSearchParams,
 };
-use baihu_dom::{Ext, Reply, Timer, after, calm, document, find, find_all, get, make, media, member, now, on, root, spawn, window, within};
+use baihu_dom::{
+    Ext, Reply, Timer, after, calm, computed, document, find, find_all, get, make, media, member, now, on, root, spawn, window, within,
+};
 use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 use std::collections::HashMap;
+
+/// What the front page and the page about its owner have in common, and the class that gives it a
+/// name. It goes to its new place if it can be seen on both.
+const SHARED: [(&str, &str); 2] = [(".portrait", "same-owner"), (".statement", "same-words")];
 
 /// A page fetched because the pointer rested on its link is used for this long.
 const FRESH: i64 = 10_000;
@@ -327,6 +333,11 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
     if how != Move::Refresh {
         name_cover(&path);
     }
+    let shared = SHARED.map(|(part, name)| {
+        let shared = how != Move::Refresh && !phone && in_view(part) && matches!(page.query_selector(part), Ok(Some(_)));
+        root().class(name, shared);
+        shared
+    });
     let swap = move || {
         // Read before the content changes, because a shorter page moves it.
         let left = Place::now();
@@ -367,6 +378,9 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
                 Move::Back { entry, .. } => restore(entry),
                 _ if hash.is_empty() => Place::default().show(),
                 _ => scroll_to_hash(),
+            }
+            for ((part, name), shared) in SHARED.into_iter().zip(shared) {
+                root().class(name, shared && in_view(part));
             }
             if !phone && !still {
                 glide(before.cmp(&part()));
@@ -413,22 +427,32 @@ fn part() -> Option<usize> {
     find_all(".top nav a").iter().position(|link| link.has_attribute("aria-current"))
 }
 
+fn in_view(part: &str) -> bool {
+    let place = find(part).map(|part| part.get_bounding_client_rect());
+    place.is_some_and(|place| place.bottom() > 0.0 && place.top() < f64::from(root().client_height()))
+}
+
 /// The words of another part of the site come from the side the line in the bar goes to. What has a
 /// name finds its own way.
 fn glide(from: Ordering) {
     let Some(frame) = find("#frame").filter(|_| from != Ordering::Equal) else { return };
-    frame.css("--way", if from == Ordering::Less { "1" } else { "-1" });
-    let high = root().client_height();
+    frame.css("--side", if from == Ordering::Less { "1" } else { "-1" });
+    let (bar, high) = (find(".top").map_or(0.0, |bar| bar.get_bounding_client_rect().bottom()), root().client_height());
     let mut parts = Vec::new();
-    for part in find_all(":is(main,.shelf)>*>:not(.shelf,.cover,.progress,.moonlight,.bottom)") {
-        // Firefox draws the page anew for every step of something much larger than the window, and
-        // of something that cannot be seen. Of a long list, what can be seen moves.
-        if part.client_height() > high { parts.extend(part.all(":scope>*")) } else { parts.push(part) }
+    for plane in find_all(":is(main,.shelf)>*") {
+        let around = plane.get_bounding_client_rect();
+        let (top, bottom) = (around.top().max(bar), around.bottom().min(f64::from(high)));
+        for part in plane.all(":scope>:not(.shelf,.cover,.progress,.moonlight,.bottom)") {
+            // Firefox draws the page anew for every step of something much larger than the window,
+            // and of something that cannot be seen. Of a long list, what can be seen moves.
+            let pieces = if part.client_height() > high { part.all(":scope>*") } else { vec![part] };
+            parts.extend(pieces.into_iter().filter(|piece| {
+                let place = piece.get_bounding_client_rect();
+                place.height() > 0.0 && place.bottom() > top && place.top() < bottom
+            }));
+        }
     }
-    parts.retain(|part| {
-        let place = part.get_bounding_client_rect();
-        place.height() > 0.0 && place.top() < f64::from(high) && place.bottom() > 0.0
-    });
+    parts.retain(|part| matches!(computed(part, "view-transition-name").as_str(), "" | "none"));
     for part in &parts {
         part.class("gliding", true);
     }
@@ -473,10 +497,11 @@ async fn follow_style(page: &Document) {
     let _ = JsFuture::from(loaded).await;
 }
 
-/// Whether the middle of the screen is on a plane, and not on the sky itself.
+/// Whether the middle of the screen is on a plane, and not on the sky itself. The owner stands on
+/// neither.
 fn on_plane() -> bool {
     let middle = f64::from(root().client_height()) / 2.0;
-    let planes = find_all("#main .side, #main .stage, #main .more");
+    let planes = find_all("#main :is(.side:not(.person),.stage:not(.story),.more)");
     planes.iter().map(Element::get_bounding_client_rect).any(|place| place.top() < middle && middle < place.bottom())
 }
 

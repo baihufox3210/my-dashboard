@@ -2,7 +2,7 @@
 
 use super::{Tab, confirm, desk, megabytes, picture_field};
 use crate::db::content::{Friend, Track, upload_name};
-use crate::pages::layout::{View, framed};
+use crate::pages::layout::{Fetched, View, framed};
 use baihu_core::limits;
 use baihu_core::text::clock;
 use maud::{Html, html};
@@ -51,7 +51,7 @@ pub fn friends(view: &View, refused: Option<&Refused>) -> Html {
                     details.item.row-item data-id=(friend.id) open[refused.is_some()] {
                         summary {
                             @match view.library.avatar(&saved.avatar, saved.crop, 48) {
-                                Some(picture) => (framed(&picture, "avatar", "48px", "", true)),
+                                Some(picture) => (framed(&picture, "avatar", "48px", "", Fetched::Near)),
                                 None => span.avatar.letter aria-hidden="true" { (saved.name.chars().next().unwrap_or('?')) }
                             }
                             span.row-name { (saved.name) }

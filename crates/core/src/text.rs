@@ -73,6 +73,34 @@ pub fn shorten(text: &str, limit: usize) -> String {
     }
 }
 
+/// The lines of a text in large letters. They end where it pauses, and take in the next part as
+/// long as that makes them no longer than the longest part.
+pub fn verses(text: &str) -> Vec<&str> {
+    let pause = |c: char| matches!(c, '，' | '。' | '！' | '？' | '；' | '：');
+    let closes = |c: char| pause(c) || matches!(c, '」' | '』' | '）' | '》' | '〉' | '】' | '”' | '’' | '…' | '～');
+    let mut ends = Vec::new();
+    let mut paused = false;
+    for (at, c) in text.char_indices() {
+        if paused && !closes(c) {
+            ends.push(at);
+            paused = false;
+        }
+        paused |= pause(c);
+    }
+    ends.push(text.len());
+    let long = |from: usize, to: usize| text[from..to].chars().count();
+    let starts = [0].into_iter().chain(ends.iter().copied());
+    let longest = starts.zip(&ends).map(|(from, to)| long(from, *to)).max().unwrap_or_default();
+    let (mut verses, mut from) = (Vec::new(), 0);
+    for (index, end) in ends.iter().enumerate() {
+        if ends.get(index + 1).is_none_or(|next| long(from, *next) > longest) {
+            verses.push(&text[from..*end]);
+            from = *end;
+        }
+    }
+    verses
+}
+
 /// `1234567` becomes `1,234,567`.
 pub fn thousands(value: i64) -> String {
     let digits = value.unsigned_abs().to_string();
@@ -133,6 +161,15 @@ mod tests {
         assert_eq!(shorten("短的", 10), "短的");
         assert_eq!(shorten("一二三四五六七。九十一二", 10), "一二三四五六七。");
         assert_eq!(shorten("一二三四五六七八九，十一", 10), "一二三四五六七八九…");
+    }
+
+    #[test]
+    fn large_letters() {
+        assert_eq!(verses("喜歡動手做，也喜歡把想法變成作品。"), ["喜歡動手做，", "也喜歡把想法變成作品。"]);
+        assert_eq!(verses("嗨，我是 baihu，喜歡動手做。寫點東西"), ["嗨，", "我是 baihu，", "喜歡動手做。", "寫點東西"]);
+        assert_eq!(verses("嗨，你好！我喜歡把想法變成作品。"), ["嗨，你好！", "我喜歡把想法變成作品。"]);
+        assert_eq!(verses("他說：「好！」真的？！嗯，是的"), ["他說：", "「好！」", "真的？！", "嗯，是的"]);
+        assert_eq!((verses("hello, world"), verses("")), (vec!["hello, world"], vec![""]));
     }
 
     #[test]
