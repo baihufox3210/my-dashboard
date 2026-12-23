@@ -90,6 +90,11 @@ pub fn unanswered(connection: &Connection) -> rusqlite::Result<i64> {
     connection.query_row("SELECT COUNT(*) FROM guestbook WHERE reply = ''", [], |row| row.get(0))
 }
 
+/// How many GitHub accounts have written something.
+pub fn accounts(connection: &Connection) -> rusqlite::Result<i64> {
+    connection.query_row("SELECT COUNT(DISTINCT github) FROM guestbook WHERE github <> ''", [], |row| row.get(0))
+}
+
 pub fn insert(connection: &Connection, entry: &Entry) -> rusqlite::Result<()> {
     connection
         .prepare_cached(&format!("INSERT INTO guestbook ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"))?

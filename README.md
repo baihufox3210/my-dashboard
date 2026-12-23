@@ -63,7 +63,7 @@ cargo run
 | `ANALYTICS_EVENT_RETENTION_DAYS` | `90` | 逐筆造訪（含 IP）留幾天，1 到 365 |
 | `DATA_DIR`、`UPLOADS_DIR`、`GEOIP_DIR` | `data`、`public/uploads`、`data/geoip` | 資料放哪裡 |
 | `GEOIP_DISABLED` | | 設成 `1` 就不查訪客的城市 |
-| `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET` | | 讓訪客用 GitHub 登入再留言，留言會顯示他的 GitHub 名字。到 GitHub 的 [Developer settings](https://github.com/settings/developers) 建一個 OAuth App，Authorization callback URL 填 `SITE_URL` 加上 `/guestbook/github/back`。沒設定的話所有留言都是匿名 |
+| `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET` | | 讓訪客用 GitHub 登入再留言，留言會顯示他的 GitHub 名字。到 GitHub 的 [Developer settings](https://github.com/settings/developers) 建一個 OAuth App，Authorization callback URL 填 `SITE_URL` 加上 `/guestbook/github/back`。用 GitHub App 也可以，但一定要公開（建立時選 Any account，之後是 Advanced 裡的 Make public）：私人的只有你自己能登入，別人會看到 GitHub 的 404。沒設定的話所有留言都是匿名 |
 | `BAIHU_LOG` | `info` | 記錄的詳細程度 |
 
 ## 資料

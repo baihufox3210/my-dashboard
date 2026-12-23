@@ -1,7 +1,7 @@
 //! What every request can reach: settings, database, and the content kept in memory.
 
 use crate::config::Config;
-use crate::db::{self, Db, content, visits};
+use crate::db::{self, Db, content, guestbook, visits};
 use crate::error::{Error, Result};
 use crate::geo::Geo;
 use crate::http::limits::Limits;
@@ -60,6 +60,13 @@ impl App {
 
     pub fn library(&self) -> Arc<Library> {
         self.library.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// GitHub Apps, whose ids start with `Iv`, can be private. Then only their owner can sign in, and
+    /// everybody else gets a 404 from GitHub. Messages from two accounts show that this one is public.
+    pub fn github_may_be_private(&self) -> bool {
+        self.config.github.as_ref().is_some_and(|github| github.client_id.starts_with("Iv"))
+            && self.db.read_now(guestbook::accounts).is_ok_and(|accounts| accounts < 2)
     }
 
     /// Has to be called after anything public was written.
@@ -155,6 +162,19 @@ impl Presence {
 mod tests {
     use super::*;
     use baihu_core::time::DAY;
+
+    #[test]
+    fn github_apps_may_be_private() {
+        let site = |id| crate::testing::site_with(&[("GITHUB_CLIENT_ID", id), ("GITHUB_CLIENT_SECRET", "the-secret")]);
+        assert!(!crate::testing::site().app.github_may_be_private(), "nobody signs in");
+        assert!(!site("Ov23li0").app.github_may_be_private(), "an OAuth App is open to everybody");
+        let site = site("Iv23li0");
+        for (id, github, private) in [("1", "", true), ("2", "owner", true), ("3", "owner", true), ("4", "octocat", false)] {
+            let write = "INSERT INTO guestbook (id, name, message, mood, created_at, github) VALUES (?1, 'a', 'b', 'wave', 0, ?2)";
+            site.app.db.write_now(|c| c.execute(write, [id, github])).unwrap();
+            assert_eq!(site.app.github_may_be_private(), private, "{id} {github}");
+        }
+    }
 
     #[test]
     fn tabs_fade_away() {
