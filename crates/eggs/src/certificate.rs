@@ -133,9 +133,7 @@ async fn draw(name: String) {
     pen.set_fill_style_str(&colours.sky);
     pen.fill_rect(0.0, 0.0, WIDTH, HEIGHT);
     if let Some(moon) = moon {
-        let _ = pen.set_global_composite_operation("screen");
         let _ = pen.draw_image_with_html_image_element_and_dw_and_dh(&moon, 850.0, -150.0, 760.0, 760.0);
-        let _ = pen.set_global_composite_operation("source-over");
     }
     let write = |text: &str, x: f64, y: f64, size: u32, colour: &str| {
         pen.set_font(&font(size));

@@ -74,10 +74,12 @@ pub async fn picture(State(app): State<Arc<App>>, Path((name, variant)): Path<(S
     Ok(file(bytes, mime, FOREVER))
 }
 
-pub async fn moon_picture(State(app): State<Arc<App>>, Path(name): Path<String>) -> Result<Response> {
-    let step: u32 =
-        name.strip_suffix(".webp").and_then(|step| step.parse().ok()).filter(|step| *step < moon::STEPS).ok_or_else(Error::not_found)?;
-    let bytes = app.cached(PathBuf::from("moon").join(format!("{step}.webp")), move || moon::webp(step)).await?;
+pub async fn moon_picture(State(app): State<Arc<App>>, Path((width, name)): Path<(String, String)>) -> Result<Response> {
+    let width = [moon::WIDTH / 2, moon::WIDTH].into_iter().find(|known| known.to_string() == width);
+    let step = name.strip_suffix(".webp").and_then(|step| step.parse().ok()).filter(|step: &u32| *step < moon::STEPS);
+    let (width, step) = width.zip(step).ok_or_else(Error::not_found)?;
+    let made = PathBuf::from("moon").join(width.to_string()).join(format!("{step}.webp"));
+    let bytes = app.cached(made, move || moon::webp(step, width)).await?;
     Ok(file(bytes, "image/webp", FOREVER))
 }
 

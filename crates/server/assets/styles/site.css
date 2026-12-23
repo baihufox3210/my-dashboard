@@ -85,7 +85,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline-offset:0
 /* Without a picture there is the sky itself, with the moon of tonight. */
 .own{background:linear-gradient(var(--deep),var(--sky) 50%,var(--pale))}
 .own::after{content:none}
-.wall.own img{position:absolute;inset:clamp(20px,7vh,80px) clamp(24px,8vw,170px) auto auto;width:auto;height:min(48vh,46vw);scale:none;filter:none;mix-blend-mode:screen}
+.wall.own img{position:absolute;inset:clamp(20px,7vh,80px) clamp(24px,8vw,170px) auto auto;width:auto;height:min(48vh,46vw);scale:none;filter:none}
 
 /* What people see first who come from somewhere else: black, and the moon on its way out of the
    shadow of the earth. The site program lifts it once all of the page is there. Where that does
@@ -261,11 +261,7 @@ html:not([data-wall]) .introduction::after{display:none}
 .places svg{display:block;width:25px;height:25px;fill:currentColor}
 .places a:hover svg{opacity:.7}
 
-.above .moon{display:block;width:min(100%,30vh);height:auto;aspect-ratio:1;margin:0 auto clamp(12px,2.2vh,24px);mix-blend-mode:screen}
-/* On a plane that lets the picture through, the light of the moon is its own mask. */
-@supports (mask-mode:luminance){
-  :is([data-wall] .above,#menu) .moon{mix-blend-mode:normal;filter:brightness(0) invert(1);mask:var(--picture) center/100% 100%;mask-mode:luminance}
-}
+.above .moon{display:block;width:min(100%,30vh);height:auto;aspect-ratio:1;margin:0 auto clamp(12px,2.2vh,24px)}
 .docked .above .moon{view-transition-name:moon}
 .above .meta{text-align:center}
 .more .prose{font-size:17px}
@@ -282,7 +278,7 @@ html:not([data-wall]) .introduction::after{display:none}
 html:not([data-wall]) main:has(>.more) .stage>section>.label{position:sticky;top:0;z-index:1;background:linear-gradient(var(--sky) 60%,transparent)}
 .moonlight{display:grid;place-items:center;align-self:stretch;overflow:hidden;padding-block:var(--air)}
 [data-wall] .moonlight{background:none}
-.moonlight .moon{display:block;width:min(100%,100vh - var(--bar) - var(--foot) - 2*var(--air) - 2px);height:auto;mix-blend-mode:screen;view-transition-name:moon}
+.moonlight .moon{display:block;width:min(100%,100vh - var(--bar) - var(--foot) - 2*var(--air) - 2px);height:auto;view-transition-name:moon}
 .posts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:clamp(34px,4vw,56px) var(--edge)}
 .post{position:relative;min-width:0}
 .post h3{font-size:clamp(23px,2.1vw,31px);line-height:1.45;margin-top:18px}
@@ -294,7 +290,7 @@ html:not([data-wall]) main:has(>.more) .stage>section>.label{position:sticky;top
 .cover{display:block;position:relative;aspect-ratio:4;overflow:hidden;border-radius:3px;background:var(--wash)}
 .cover img{display:block;width:100%;height:100%;object-fit:cover}
 .cover.night{background:#0e1630}
-.cover.night img{position:absolute;top:-38%;right:7%;width:auto;height:176%;max-width:none;mix-blend-mode:screen}
+.cover.night img{position:absolute;top:-38%;right:7%;width:auto;height:176%;max-width:none}
 
 .posts.index{grid-template-columns:repeat(auto-fill,minmax(min(100%,540px),1fr))}
 .posts.index>.post{width:100%;max-width:900px;padding-bottom:clamp(16px,2vw,26px);border:1px solid var(--rim);border-radius:3px}
@@ -744,7 +740,6 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
 ::view-transition-group(*){transform-origin:0 0}
 ::view-transition-group(moon),::view-transition-group(cover),::view-transition-group(here){animation-duration:.5s;animation-timing-function:var(--ease)}
 ::view-transition-old(here),::view-transition-new(here){height:100%}
-html:not([data-wall])::view-transition-group(moon){mix-blend-mode:screen}
 ::view-transition-group(player){z-index:1}
 /* From one sky to the next the page fades as one picture. Working out all of its colours for
    every step in between takes longer than there is time between two frames. */

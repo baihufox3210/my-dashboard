@@ -377,7 +377,8 @@ async fn files() {
     for (path, kind) in [
         (format!("/font/{}.ttf", library.font.hash), "font/ttf"),
         (format!("/style/{}.css", library.styles.0), "text/css"),
-        ("/moon/0.webp".into(), "image/webp"),
+        ("/moon/960/0.webp".into(), "image/webp"),
+        ("/moon/480/239.webp".into(), "image/webp"),
         ("/card/site.jpg".into(), "image/jpeg"),
         ("/icon.png".into(), "image/png"),
         ("/favicon.ico".into(), "image/png"),

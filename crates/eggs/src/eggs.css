@@ -107,7 +107,7 @@ html:has(main:is(.askew,.rolling,.flipped,.shaking)){background:var(--deep)}
 .space,.saver{background:var(--sky);color:var(--ink)}
 .space{display:grid;place-content:center;text-align:center;animation:pass 6s forwards}
 .space i{position:absolute;border-radius:50%;background:currentColor}
-.space img{position:absolute;width:min(34vw,260px);top:9vh;right:8vw;mix-blend-mode:screen}
+.space img{position:absolute;width:min(34vw,260px);top:9vh;right:8vw}
 .space span{position:absolute;top:26%;left:-12%;font-size:72px;line-height:1.2;animation:adrift 6s linear forwards}
 .space p{position:relative;font-size:clamp(20px,2.6vw,30px);animation:pass 6s forwards;animation-timing-function:steps(1)}
 .space small{display:block;color:var(--soft);font-size:17px}

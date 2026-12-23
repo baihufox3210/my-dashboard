@@ -73,7 +73,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/logout", post(session::sign_out))
         .route("/uploads/{name}", get(files::upload))
         .route("/img/{name}/{variant}", get(files::picture))
-        .route("/moon/{name}", get(files::moon_picture))
+        .route("/moon/{width}/{name}", get(files::moon_picture))
         .route("/card/site.jpg", get(files::site_card))
         .route("/card/{id}/{version}", get(files::post_card))
         .route("/font/{name}", get(files::font))
