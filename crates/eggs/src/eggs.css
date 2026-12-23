@@ -205,7 +205,9 @@ html:has(.panel){background:var(--sky)}
   .console .ask input{font-size:16px}
   .console .lines{padding-block:18px 22px}
   .console .leave{top:14px}
-  .finds-place{inset:calc(var(--bar) + 14px) 16px auto;display:block;width:auto;transition:opacity .28s}
+  .finds-place{inset:calc(var(--bar) + 14px) 16px auto;display:block;width:auto}
+  /* Firefox draws the page anew for every step of a fade in which there is nothing to see. */
+  .finds-place:has(.found,.complete){transition:opacity .28s}
   .found{--rise:-14px}
   .complete{position:fixed;margin:auto;max-width:calc(100vw - 40px)}
   .way{display:flex;align-items:center;gap:16px;margin-top:18px}

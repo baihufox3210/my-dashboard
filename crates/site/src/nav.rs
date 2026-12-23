@@ -330,17 +330,14 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
     let swap = move || {
         // Read before the content changes, because a shorter page moves it.
         let left = Place::now();
+        let before = part();
         if how == Move::Refresh {
             swap_results(&page);
             swap(&page, "[data-found]");
         } else {
-            let before = part();
             swap(&page, "#frame");
             if !behind_menu || !menu::follow(&page) {
                 swap(&page, "header.top");
-            }
-            if !phone && !still {
-                glide(before.cmp(&part()));
             }
             // Now, because the browser looks where things have moved to right after this.
             crate::reveal();
@@ -370,6 +367,9 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
                 Move::Back { entry, .. } => restore(entry),
                 _ if hash.is_empty() => Place::default().show(),
                 _ => scroll_to_hash(),
+            }
+            if !phone && !still {
+                glide(before.cmp(&part()));
             }
         }
     };
@@ -413,13 +413,26 @@ fn part() -> Option<usize> {
     find_all(".top nav a").iter().position(|link| link.has_attribute("aria-current"))
 }
 
-/// The words of another part of the site come from the side the line in the bar goes to.
+/// The words of another part of the site come from the side the line in the bar goes to. What has a
+/// name finds its own way.
 fn glide(from: Ordering) {
     let Some(frame) = find("#frame").filter(|_| from != Ordering::Equal) else { return };
     frame.css("--way", if from == Ordering::Less { "1" } else { "-1" });
-    frame.class("gliding", true);
-    // What comes to the page later on is not part of this.
-    after(600, move || frame.class("gliding", false)).forever();
+    let high = root().client_height();
+    let mut parts = Vec::new();
+    for part in find_all(":is(main,.shelf)>*>:not(.shelf,.cover,.progress,.moonlight,.bottom)") {
+        // Firefox draws the page anew for every step of something much larger than the window, and
+        // of something that cannot be seen. Of a long list, what can be seen moves.
+        if part.client_height() > high { parts.extend(part.all(":scope>*")) } else { parts.push(part) }
+    }
+    parts.retain(|part| {
+        let place = part.get_bounding_client_rect();
+        place.height() > 0.0 && place.top() < f64::from(high) && place.bottom() > 0.0
+    });
+    for part in &parts {
+        part.class("gliding", true);
+    }
+    after(600, move || parts.iter().for_each(|part| part.class("gliding", false))).forever();
 }
 
 /// Another letter often finds the same, and then nothing moves.

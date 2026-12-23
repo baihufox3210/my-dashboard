@@ -619,23 +619,36 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
      stays smooth while the next page is put together. A link goes to the middle of the moon, turns
      to its angle, goes out to the edge and turns back, so that it moves along the edge upright.
      What should fade a little later does not wait: Safari only starts it once the page has time.
-     It starts together with the rest and hardly changes at first. */
+     It starts together with the rest and hardly changes at first.
+     Firefox keeps a movement apart from the page only while it can be seen and is not much larger
+     than the window, and otherwise draws the page anew for every step. So nothing is ever quite
+     transparent, the arrow behind the menu rests, and the moon turns within a square that only
+     goes up and down. */
   html{--late:cubic-bezier(.8,0,.3,1)}
   .top nav{--r:min(80vw,62svh - 90px);--limb:41vw;--turn:46deg;--low:34svh;position:fixed;inset:var(--bar) 0 0;display:none;overflow:hidden;background:none;color:var(--ink);font:400 min(31px,7svh)/1.4 var(--title);pointer-events:none;transition:display .68s,overlay .68s;transition-behavior:allow-discrete}
   .top nav.held{display:block;transition:none}
   .top nav.gone{display:none;transition:none}
   .top nav:popover-open{--turn:0deg;--low:0px;display:block;pointer-events:auto}
-  .top nav .disc{display:block;position:absolute;left:var(--limb);top:calc(50% - var(--r));width:calc(2*var(--r));height:calc(2*var(--r));border:1px solid var(--line);border-radius:50%;transform:translateY(var(--low)) rotate(calc(-1*var(--turn)));transition:transform .68s cubic-bezier(.32,.12,.66,.62),opacity .66s var(--late);will-change:transform}
-  .disc .moon{display:block;width:100%;height:100%}
+  .top nav .disc{display:block;position:absolute;left:var(--limb);top:calc(50% - var(--r));width:calc(2*var(--r));height:calc(2*var(--r));padding:1px;overflow:clip;transform:translateY(var(--low));transition:transform .68s cubic-bezier(.32,.12,.66,.62),opacity .66s var(--late);will-change:transform}
+  .disc::before{content:"";position:absolute;inset:0;border:1px solid var(--line);border-radius:50%}
+  .disc .moon{display:block;width:100%;height:100%;transform:rotate(calc(-1*var(--turn)));transition:inherit;will-change:transform}
   #menu::after{content:"";position:absolute;inset:0;z-index:-1;background:var(--sky-veil);transition:opacity .66s var(--late)}
   #menu a{--at:calc((var(--nth)/var(--last) - .5)*108deg + var(--turn));position:absolute;right:calc(100% - var(--limb) - var(--r));top:calc(50% - .7em - 5px);height:calc(1.4em + 10px);margin:0;padding:8px 0 0;color:var(--ink);white-space:nowrap;transform-origin:100% 50%;transform:translateY(var(--low)) rotate(calc(-1*var(--at))) translateX(calc(-1*var(--r) - 26px)) rotate(var(--at));transition:transform .68s cubic-bezier(.32,.12,.66,.62),opacity calc(.15s + .05s*(var(--last) - var(--nth))) var(--late)}
-  #menu .disc,#menu a,#menu::after{opacity:0}
+  #menu .disc,#menu a,#menu::after{opacity:.001}
   #menu:popover-open .disc,#menu:popover-open a,#menu:popover-open::after{opacity:1}
   #menu:popover-open .disc{transition:transform .85s cubic-bezier(.16,.84,.26,1),opacity .26s}
   #menu:popover-open a{transition:transform .85s cubic-bezier(.16,.84,.26,1),opacity .5s calc(.1s + .05s*var(--nth)) ease-out}
   #menu:popover-open::after{transition:opacity .26s}
   #menu:popover-open a:active{opacity:.7;transition-duration:.1s;transition-delay:0s}
-  @starting-style{#menu:popover-open .disc,#menu:popover-open a,#menu:popover-open::after{--turn:46deg;--low:34svh;opacity:0}}
+  @starting-style{
+    #menu:popover-open .disc,#menu:popover-open a,#menu:popover-open::after{--turn:46deg;--low:34svh;opacity:0}
+    #menu:popover-open .moon{--turn:46deg}
+  }
+  /* A link below the window can be seen as far as Firefox knows: a shadow without a colour reaches
+     into it. */
+  @supports (-moz-appearance:none){
+    #menu a{box-shadow:-40vw -50svh transparent}
+  }
   /* The word somebody chose stays until the page is there, and becomes its title. */
   #menu.held a.chosen{right:auto;transform:none;transition:opacity .3s}
   #menu.held a.chosen::before{content:none}
@@ -654,6 +667,7 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   html:is(:has(#menu:popover-open),.away) :is(main,.bottom,.player,.finds-place,.own img){opacity:0}
   html:is(:has(#menu:popover-open),.away) :is(main,.bottom){transition:opacity .28s ease-out}
   html:is(:has(#menu:popover-open),.away) .player{--fade:.28s ease-out}
+  html:is(:has(#menu:popover-open),.away) .down svg{animation-play-state:paused}
   html:has(#menu:popover-open){overflow:hidden;scrollbar-gutter:stable}
   body:has(main>.more){height:auto}
   main,main:has(>.more){display:flex;flex-direction:column;align-items:stretch;flex:1 0 auto}
@@ -750,14 +764,20 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
 
 /* Moving to another page: the planes stay, the moon travels to its place on the next page. */
 @view-transition{navigation:auto}
+/* The fade of the browsers, except that they set how the two pictures are blended by an animation,
+   and Firefox draws the page anew for every step of that. */
+::view-transition-old(*){animation-name:vanish}
+::view-transition-new(*){animation-name:appear}
+@keyframes vanish{to{opacity:0}}
+::view-transition-old(*),::view-transition-new(*){mix-blend-mode:plus-lighter}
+::view-transition-old(*):only-child,::view-transition-new(*):only-child{mix-blend-mode:normal}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
 @media (max-width:759px){
   ::view-transition-old(root),::view-transition-new(root){animation-duration:.38s}
 }
 .reading>.cover{view-transition-name:cover}
-/* The words of another part of the site come from the side the line in the bar goes to. What has
-   a name finds its own way. */
-.gliding :is(main,.shelf)>*>:not(.shelf,.cover,.progress,.moonlight,.bottom){animation:glide .5s var(--ease)}
+/* The words of another part of the site come from the side the line in the bar goes to. */
+.gliding{animation:glide .5s var(--ease)}
 @keyframes glide{from{opacity:0;transform:translateX(calc(var(--way)*min(30px,var(--edge))))}}
 ::view-transition-group(*){transform-origin:0 0}
 ::view-transition-group(moon),::view-transition-group(cover),::view-transition-group(here){animation-duration:.5s;animation-timing-function:var(--ease)}
@@ -769,7 +789,7 @@ html.turning *,html.turning ::before{view-transition-name:none!important}
 html.turning::view-transition-old(root),html.turning::view-transition-new(root){animation-duration:.9s}
 @media (prefers-reduced-motion:reduce){
   *,::before,::after{transition:none!important;animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important}
-  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;mix-blend-mode:normal!important}
   /* The menu does not move, but it does not vanish at once either. */
   #menu,#menu .disc,#menu a,#menu::after{--turn:0deg;--low:0px;transition:opacity .25s,display .25s,overlay .25s!important;transition-behavior:allow-discrete!important}
 }
