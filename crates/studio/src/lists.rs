@@ -2,8 +2,8 @@
 
 use baihu_dom::wasm_bindgen::JsCast;
 use baihu_dom::web_sys::{
-    DomParser, Element, FormData, HtmlElement, HtmlInputElement, KeyboardEvent, MouseEvent, PointerEvent, SubmitEvent, SupportedType,
-    UrlSearchParams,
+    DomParser, Element, FocusOptions, FormData, HtmlElement, HtmlInputElement, KeyboardEvent, MouseEvent, PointerEvent, SubmitEvent,
+    SupportedType, UrlSearchParams,
 };
 use baihu_dom::{
     Body, Ext, Timer, after, calm, fetch, find, find_all, frames, from_html, get, member, on, parse, say, send_files, spawn, window,
@@ -77,7 +77,11 @@ impl Order {
             let Some(grip) = baihu_dom::within(&event, ".grip").filter(|_| event.button() == 0) else { return };
             let Some(row) = grip.closest(".row-item").ok().flatten() else { return };
             event.prevent_default();
-            grip.focus();
+            // A ring is for people with a keyboard, but browsers also draw it around what a program focuses.
+            let quietly = FocusOptions::new();
+            quietly.set_prevent_scroll(true);
+            quietly.set_focus_visible(false);
+            let _ = grip.html().focus_with_options(&quietly);
             let _ = grip.set_pointer_capture(event.pointer_id());
             let was_open = row.has_attribute("open");
             row.unset("open");

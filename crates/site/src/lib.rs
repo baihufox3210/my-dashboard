@@ -32,6 +32,8 @@ fn start() {
     player::start();
     here::start();
     fps::start();
+    // iPhones only show what is pressed (`:active`) on pages that listen to touches.
+    on(&document(), "touchstart", |_: Event| ()).forever();
     // The letters of the titles may arrive after this program.
     for kind in ["resize", "load"] {
         on(&window(), kind, |_: Event| fit()).forever();
