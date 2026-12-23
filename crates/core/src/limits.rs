@@ -12,7 +12,6 @@ pub const URL: usize = 2048;
 
 pub const SITE_NAME: usize = 120;
 pub const BIOGRAPHY: usize = 20_000;
-pub const EXPERIENCE: usize = 50_000;
 pub const NAME: usize = 120;
 pub const INTRODUCTION: usize = 5_000;
 pub const QUOTE: usize = 500;

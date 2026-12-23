@@ -46,7 +46,6 @@ pub struct Site {
     pub update_title: String,
     pub update_text: String,
     pub biography: String,
-    pub experience: String,
 }
 
 impl Default for Site {
@@ -70,7 +69,6 @@ impl Default for Site {
             update_title: "最近在做什麼".into(),
             update_text: "目前專注在機器人、程式與新點子的實作。".into(),
             biography: String::new(),
-            experience: String::new(),
         }
     }
 }
@@ -86,7 +84,6 @@ impl Site {
             &mut self.update_title,
             &mut self.update_text,
             &mut self.biography,
-            &mut self.experience,
         ] {
             *text = text.trim().replace("\r\n", "\n");
         }
@@ -102,7 +99,6 @@ impl Site {
         too_long("近況標題", &self.update_title, limits::UPDATE_TITLE)?;
         too_long("近況內容", &self.update_text, limits::UPDATE_TEXT)?;
         too_long("關於我", &self.biography, limits::BIOGRAPHY)?;
-        too_long("經歷", &self.experience, limits::EXPERIENCE)?;
         if self.socials.len() > limits::SOCIALS || self.avatar_messages.len() > limits::AVATAR_MESSAGES || self.tags.len() > limits::TAGS {
             return Err(Error::invalid("連結、標籤或頭像小語太多了。"));
         }

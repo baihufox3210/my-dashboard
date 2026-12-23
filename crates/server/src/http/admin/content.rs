@@ -288,7 +288,6 @@ pub async fn save_profile(State(app): State<Arc<App>>, visitor: Visitor, mut sen
         update_title: sent.text("update_title"),
         update_text: sent.text("update_text"),
         biography: sent.text("biography"),
-        experience: sent.text("experience"),
     };
     let checked = match picture(&app, &mut sent, "avatar").await {
         Ok(avatar) => {

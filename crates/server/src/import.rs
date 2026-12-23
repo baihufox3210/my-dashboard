@@ -122,7 +122,6 @@ fn read_site(profile: &Value, settings: &Value) -> Site {
         update_title: or(text(profile, "updateTitle"), fallback.update_title),
         update_text: if known { text(profile, "updateText") } else { fallback.update_text },
         biography: text(settings, "biography"),
-        experience: text(settings, "experience"),
     }
 }
 

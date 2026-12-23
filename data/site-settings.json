@@ -1,7 +1,6 @@
 {
   "siteName": "Baihu Personal Website",
-  "biography": "Hi 我是 baihu，一名來自台灣、喜歡寫程式、玩遊戲，以及研究各種奇怪東西的大學生。\r\n\r\n目前就讀於輔仁大學智慧資安組，畢業於新北新莊高中的 115 特選生。\r\n\r\n平常喜歡研究各種東西，從 AI 應用、機器人到系統底層開發都有點興趣。比起單純使用各種現成的工具，我更喜歡去魔改一下，讓他更符合我的使用需求。不過偶爾遇到一些爛東西，也會莫名其妙開始從 0 開始重寫一遍XD\r\n\r\n## About me\r\n- 暱稱：baihu / 白狐\r\n- 座標：新莊 / 樹林\r\n- 學校：HCSH -> ~~真國立大學~~ FJU 智慧資安組\r\n- 信仰：ROG(?\r\n- Game：鳴潮牛逼\r\n\r\n## Tech Stack\r\n\r\n### 程式語言\r\n- Python / C++ / Rust / Java\r\n- JavaScript / TypeScript\r\n\r\n### 開發工具\r\n- Arch Linux / Ubuntu\r\n- Docker\r\n- Zed / VS code\r\n\r\n### Projects\r\n- Asusio：Linux asus 硬體管理工具\r\n- Zed Customization\r\n\r\n## Experiences\r\n- FRC 程式組組長\r\n- 65 屆全國科展\r\n- 旺宏科學獎\r\n- HPC x AI Summer Camp",
-  "experience": "全國科展\r\n旺宏科學獎\r\nFRC",
+  "biography": "Hi 我是 baihu，一名來自台灣、喜歡寫程式、玩遊戲，以及研究各種奇怪東西的大學生。\r\n\r\n目前就讀於輔仁大學智慧資安組，畢業於新北新莊高中的 115 特選生。\r\n\r\n平常喜歡研究各種東西，從 AI 應用、機器人到系統底層開發都有點興趣。比起單純使用各種現成的工具，我更喜歡去魔改一下，讓他更符合我的使用需求。不過偶爾遇到一些爛東西，也會莫名其妙開始從 0 開始重寫一遍XD\r\n\r\n## About me\r\n- 暱稱：baihu / 白狐\r\n- 座標：新莊 / 樹林\r\n- 學校：HCSH -> ~~真國立大學~~ FJU 智慧資安組\r\n- 信仰：ROG(?\r\n- Game：鳴潮牛逼\r\n\r\n## Tech Stack\r\n\r\n### 程式語言\r\n- Python / C++ / Rust / Java\r\n- JavaScript / TypeScript\r\n\r\n### 開發工具\r\n- Arch Linux / Ubuntu\r\n- Docker\r\n- Zed / VS code\r\n\r\n### Projects\r\n- Asusio：Linux asus 硬體管理工具\r\n- Zed Customization\r\n\r",
   "backgroundPositionX": 0,
   "backgroundPositionY": 0,
   "backgroundUrl": "/uploads/677e06ca891404f86a9dfbdb3b8976da.webp",

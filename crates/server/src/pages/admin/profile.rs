@@ -43,7 +43,6 @@ pub fn profile(view: &View, site: &Site, problem: &str) -> Html {
                 label { "近況的標題" input name="update_title" value=(site.update_title) maxlength=(limits::UPDATE_TITLE); }
                 (source("update_text", "近況", &site.update_text, limits::UPDATE_TEXT, 4))
                 (source("biography", "關於我", &site.biography, limits::BIOGRAPHY, 10))
-                (source("experience", "經歷", &site.experience, limits::EXPERIENCE, 10))
                 label { "興趣，用逗號或頓號分開" input name="tags" value=(site.tags.join("、")); }
                 fieldset.pairs data-pairs {
                     legend { "連結" }

@@ -462,9 +462,8 @@ pub fn about(view: &View) -> Html {
             div.stage.story #story tabindex="0" role="region" aria-label="關於我" {
                 (statement(&site.introduction))
                 (words(&site.tags))
-                @if site.introduction.is_empty() && library.biography.is_empty() && library.experience.is_empty() { p.empty { "還沒寫。" } }
+                @if site.introduction.is_empty() && library.biography.is_empty() { p.empty { "還沒寫。" } }
                 @if !library.biography.is_empty() { div.prose { (Raw(&library.biography)) } }
-                @if !library.experience.is_empty() { section { h2 { "經歷" } div.prose { (Raw(&library.experience)) } } }
             }
         },
     )

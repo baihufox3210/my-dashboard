@@ -24,7 +24,7 @@ const COVER_WIDTHS: [u32; 4] = [640, 1280, 1920, 2560];
 const STATEMENT: usize = 120;
 
 /// Titles that are part of the pages themselves; their characters go into the title font.
-const FIXED_TITLES: &str = "文章作品朋友關於留言近況搜尋登入管理全部篇件位則找不到這一頁現在經歷興趣網站怎麼做的隱私出處年月日總覽流量音樂個人資料系統草稿新增編輯設定會記錄用最造訪看目呢，。？！、：「」（）…與還沒寫完回兩週瀏半來發布了什舊版本刪掉和中裝置備份程式客紀面地區從哪裡源器業加其他標籤簡單介紹我點問題桌畫事だちわたし伝板検索達成証明書閉じるメニュー";
+const FIXED_TITLES: &str = "文章作品朋友關於留言近況搜尋登入管理全部篇件位則找不到這一頁現在興趣網站怎麼做的隱私出處年月日總覽流量音樂個人資料系統草稿新增編輯設定會記錄用最造訪看目呢，。？！、：「」（）…與還沒寫完回兩週瀏半來發布了什舊版本刪掉和中裝置備份程式客紀面地區從哪裡源器業加其他標籤簡單介紹我點問題桌畫事だちわたし伝板検索達成証明書閉じるメニュー";
 
 pub struct Entry {
     pub post: Post,
@@ -94,7 +94,6 @@ pub struct Library {
     pub tracks: Vec<Track>,
     pub uploads: HashMap<String, Upload>,
     pub biography: String,
-    pub experience: String,
     pub update: String,
     /// The introduction as it stands on the front page, in large letters.
     pub statement: String,
@@ -122,7 +121,7 @@ impl Library {
         }
         let picture = |url: &str| inline(&uploads, signer, url);
         let options = Options { site: &config.site_url, picture: &picture };
-        let own = [&site.biography, &site.experience, &site.update_text].map(|text| markdown::render(text, &options));
+        let own = [&site.biography, &site.update_text].map(|text| markdown::render(text, &options));
         let (mut articles, mut projects) = (Vec::new(), Vec::new());
         for post in posts {
             let page = markdown::render(&post.fields.body, &options);
@@ -150,7 +149,7 @@ impl Library {
         titles.extend(friends.iter().map(|friend| friend.name.as_str()));
         titles.extend(own.iter().flat_map(|text| &text.headings).map(|heading| heading.text.as_str()));
         let font = Subset::new(titles.into_iter().map(str::to_owned))?;
-        let [biography, experience, update] = own.map(|text| text.html);
+        let [biography, update] = own.map(|text| text.html);
         let css = stylesheet(&font.hash, wallpaper.as_ref());
         let styles = (font::hash(css.as_bytes()), crate::assets::pack(css.as_bytes(), 9));
         let wall = wallpaper.as_ref().map(|wallpaper| wallpaper::wall(wallpaper, &uploads, signer));
@@ -160,7 +159,6 @@ impl Library {
             friends,
             tracks,
             biography,
-            experience,
             update,
             statement,
             wallpaper,
