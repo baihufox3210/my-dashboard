@@ -13,7 +13,7 @@
   --left:clamp(256px,21vw,380px);
   --right:clamp(292px,24vw,432px);
   --edge:clamp(24px,2.7vw,52px);
-  --bar:48px;
+  --bar:58px;
   --foot:48px;
   --music:96px;
   --air:clamp(20px,3.4vh,34px);
@@ -180,7 +180,7 @@ main{flex:1 0 auto;outline:0;display:grid;grid-template-columns:var(--left) minm
 /* The line under the bar is thicker where you are, and goes along when you go somewhere else. */
 .top nav a{display:flex;align-items:center;margin:0 -.1em -1px 0;padding-top:2px;border-bottom:2px solid transparent;color:var(--soft)}
 .top nav a:hover,.top nav a[aria-current]{color:var(--ink)}
-.top nav a[aria-current]::before{content:"";position:absolute;inset:auto 0 -2px;height:2px;background:var(--rainbow);view-transition-name:here}
+.top nav a[aria-current]::before{content:"";position:absolute;inset:auto 0 -2px;height:2px;background:var(--ink);view-transition-name:here}
 .top :is(a,.menu){position:relative}
 .top :is(a,.menu):focus-visible{outline:0}
 .top :is(a,.menu):focus-visible::after{content:"";position:absolute;inset:7px -9px;border:2px solid;border-radius:2px}
