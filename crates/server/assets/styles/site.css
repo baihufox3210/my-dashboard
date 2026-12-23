@@ -276,9 +276,11 @@ main>.story,.more.story{container:story/inline-size}
 .story .kit{margin:0 -1.3em 0 0;padding:0;list-style:none;text-wrap:balance;text-autospace:no-autospace}
 .story .kit li{display:inline-block;margin:0 1.3em 0 0}
 
-.projects{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(236px,30%)),1fr));gap:var(--gap)}
+.projects{display:grid;gap:var(--gap)}
+@container story (min-width:30em){.projects{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container story (min-width:56em){.projects{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .projects>article{display:flex;flex-direction:column}
-.projects>:has(.rows){grid-column:1/-1}
+.projects>:is(:has(.rows),:only-child){grid-column:1/-1}
 .projects>:has(.rows)>:first-child{margin-bottom:12px}
 .projects :is(h2,h3){margin:0;font:400 clamp(20px,1.6vw,25px)/1.5 var(--title)}
 .projects :is(h2,h3) a{text-decoration:none}
@@ -319,7 +321,7 @@ main>.story,.more.story{container:story/inline-size}
 .figures{display:grid;grid-template-columns:repeat(6,auto);justify-content:space-between;gap:18px 24px;margin:0}
 .figures div{display:flex;flex-direction:column-reverse}
 .figures dt{font-size:14px;line-height:1.6;color:var(--soft)}
-.figures dd{margin:0;font:400 clamp(24px,2vw,32px)/1.3 var(--title);letter-spacing:.02em}
+.figures dd{margin:0;white-space:nowrap;font:400 clamp(24px,2vw,32px)/1.3 var(--title);letter-spacing:.02em}
 .year svg{display:block;width:100%;height:auto;overflow:visible;fill:none;stroke:currentColor;stroke-linecap:round}
 .year path{vector-effect:non-scaling-stroke}
 .year [data-busy="0"]{stroke-width:1.4px;opacity:.3}
@@ -333,8 +335,8 @@ main>.story,.more.story{container:story/inline-size}
 .shares{display:grid;grid-template-columns:minmax(5.6em,max-content) minmax(0,1fr);gap:2px 1.9em;margin:0}
 .shares>div{display:contents}
 .shares dt{color:var(--soft)}
-.shares dd{display:flex;align-items:center;gap:14px;margin:0;font-size:15px}
-.shares dd::before{content:"";flex:none;width:calc(var(--share)*.84);height:2px;border-radius:1px;background:currentColor}
+.shares dd{display:flex;align-items:center;gap:14px;margin:0;font-size:15px;white-space:nowrap}
+.shares dd::before{content:"";flex:none;width:calc((100% - 4.4em)*var(--share));height:2px;border-radius:1px;background:currentColor}
 @container story (max-width:36em){
   .figures{grid-template-columns:repeat(3,auto)}
   .figures dd{font-size:26px}
@@ -346,6 +348,7 @@ main>.story,.more.story{container:story/inline-size}
   .rows.wide>div+div>dd{border:0}
   .year span:nth-child(even){display:none}
 }
+@container story (max-width:18.5em){.figures{grid-template-columns:repeat(2,auto)}}
 
 /* The picture is clear around the owner and closes towards the words. */
 @media (min-width:760px){

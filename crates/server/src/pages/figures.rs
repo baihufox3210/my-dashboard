@@ -20,7 +20,7 @@ pub fn draw(figures: &Figures) -> String {
         }
         @if !figures.languages.is_empty() {
             div.card {
-                dl.shares { @for (name, share) in &figures.languages { div style=(format!("--share:{share}%")) { dt { (name) } dd { (share) "%" } } } }
+                dl.shares { @for (name, share) in &figures.languages { div style=(format!("--share:{:.3}", share / 100.0)) { dt { (name) } dd { (share) "%" } } } }
             }
         }
     };
@@ -90,7 +90,7 @@ mod tests {
         assert_eq!(
             draw(&figures),
             "<div class=\"card\"><dl class=\"figures\"><div><dt>Commits</dt><dd>889</dd></div></dl></div>\
-             <div class=\"card\"><dl class=\"shares\"><div style=\"--share:64.9%\"><dt>C&lt;</dt><dd>64.9%</dd></div></dl></div>"
+             <div class=\"card\"><dl class=\"shares\"><div style=\"--share:0.649\"><dt>C&lt;</dt><dd>64.9%</dd></div></dl></div>"
         );
     }
 }
