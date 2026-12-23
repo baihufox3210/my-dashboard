@@ -119,7 +119,7 @@ body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Son
 .samples figure>div::after{z-index:1;background:linear-gradient(transparent 20%,var(--sky-veil) 70%)}
 .samples p{position:absolute;z-index:2;inset:auto 0 10%;text-align:center;font:400 26px/1.3 var(--title);color:var(--ink)}
 .samples figcaption{margin-top:6px;font-size:15px}
-.picture-field img{user-select:none;-webkit-user-drag:none}
+.picture-field img{-webkit-user-select:none;user-select:none;-webkit-user-drag:none;-webkit-touch-callout:none}
 .picture-tools{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 24px;margin-top:10px}
 .write .picture-tools label,.picture-tools label,.document label{display:inline-flex;align-items:baseline;gap:8px;cursor:pointer;font-size:inherit;color:inherit}
 .pick input[type=file]{font-size:14px;width:auto;margin:0;padding:3px 8px}
@@ -231,7 +231,7 @@ body:has(.editor) .bottom{display:none}
 .editor .source.lined :where(textarea,.lines>div){padding-right:var(--edge)}
 .editor .source:not(.lined) textarea{padding-inline:var(--edge)}
 .editor .source.lined:focus-within{box-shadow:none}
-.lines{counter-reset:line;pointer-events:none;user-select:none}
+.lines{counter-reset:line;pointer-events:none;-webkit-user-select:none;user-select:none}
 .lines>div{position:relative;min-height:1.8em;counter-increment:line}
 .lines>div::before{content:counter(line);position:absolute;left:0;width:calc(var(--numbers) - 18px);text-align:right;color:var(--soft);opacity:.7;font-size:13px}
 .lines>div.here{background:color-mix(in srgb,var(--ink) 5%,transparent)}
@@ -249,7 +249,7 @@ body:has(.editor) .bottom{display:none}
 .slash p{padding:4px 11px;opacity:.75}
 .format{display:flex;flex-wrap:wrap;padding:4px;width:max-content;max-width:calc(100% - 12px)}
 .format button{min-width:32px;height:32px;padding:0 8px;text-align:center;border-radius:2px;line-height:32px}
-.format button:hover{background:color-mix(in srgb,var(--sky) 20%,var(--ink))}
+@media (hover:hover){.format button:hover{background:color-mix(in srgb,var(--sky) 20%,var(--ink))}}
 .format [aria-pressed=true]{background:var(--sky);color:var(--ink)}
 .format i{width:1px;margin:6px 4px;background:color-mix(in srgb,var(--sky) 35%,var(--ink))}
 .format .veil{filter:blur(2px)}
@@ -265,7 +265,7 @@ body:has(.editor) .bottom{display:none}
 .zoom input[type=range]{appearance:none;flex:1;min-width:60px;height:26px;padding:0;margin:0;background:none;cursor:pointer}
 .zoom input::-webkit-slider-runnable-track{height:2px;background:var(--line)}
 .zoom input::-moz-range-track{height:2px;background:var(--line)}
-.zoom input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;margin-top:-5.5px;border-radius:50%;background:var(--ink)}
+.zoom input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;margin-top:-5.5px;border-radius:50%;background:var(--ink);box-shadow:none}
 .zoom input::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:var(--ink)}
 .problem:has(a,button),.notice.inline{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline}
 :is(.problem,.notice) button{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.28em}
@@ -309,7 +309,7 @@ body:has(.editor) .bottom{display:none}
   .track,.track:has(.grip){grid-template-columns:minmax(0,1fr);gap:8px 16px;padding:14px 0}
   .track:has(.grip){grid-template-columns:24px minmax(0,1fr)}
   .track:has(.grip)>:not(.grip,.track-name){grid-column:2}
-  .answerable form{grid-template-columns:auto auto;justify-content:start}
+  .answerable form{grid-template-columns:auto minmax(0,1fr)}
   .source,.source.small{--numbers:40px}
   .source textarea,.source.lined :where(textarea,.lines>div){font-size:16px;padding-right:12px}
   .lines>div::before{width:calc(var(--numbers) - 12px);font-size:12px}

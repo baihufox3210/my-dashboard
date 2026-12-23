@@ -8,21 +8,35 @@ use crate::db::posts::Kind;
 use crate::db::visits::Reactions;
 use crate::http::visitor::describe_agent;
 use crate::library::{Entry, Hit};
-use baihu_core::astro::{illumination, moon_phase, moon_picture};
+use baihu_core::astro::{illumination, moon_phase, moon_picture, moon_pictures};
 use baihu_core::limits::{GUEST_MESSAGE, MOODS, REACTIONS, mood_emoji};
 use baihu_core::sky::{moon_day, tonight};
 use baihu_core::text::{shorten, squeeze, thousands};
 use baihu_core::time::{DAY, date_label, duration, full_date, relative, taipei, to_iso};
-use maud::{Html, html};
+use maud::{DOCTYPE, Html, html};
 use serde_json::json;
 
-// How wide covers are on the screen: on the front page, next to the articles there, in the list
-// of articles and projects, and from one side of the wide plane to the other.
-const HOME_SIZES: &str = "(min-width: 2178px) 30vw, (min-width: 1080px) 52vw, (min-width: 760px) 72vw, 100vw";
-const WORKS_SIZES: &str = "(min-width: 1080px) 21vw, (min-width: 760px) 27vw, 100vw";
-const LIST_SIZES: &str =
-    "(min-width: 2800px) 23vw, (min-width: 2208px) 28vw, (min-width: 1524px) 38vw, (min-width: 760px) min(72vw, 900px), calc(100vw - 34px)";
-const WIDE_SIZES: &str = "(min-width: 760px) 80vw, 100vw";
+/// How wide a cover is on the screen, and the moon on a cover without a picture. The moon is a
+/// little wider than it says here, so that phones get by with the small picture of it.
+struct Sizes {
+    cover: &'static str,
+    moon: &'static str,
+}
+
+/// On the front page.
+const HOME: Sizes = Sizes {
+    cover: "(min-width: 2178px) 30vw, (min-width: 1080px) 52vw, (min-width: 760px) 72vw, 100vw",
+    moon: "(min-width: 2178px) 13vw, (min-width: 1080px) 22vw, 36vw",
+};
+/// Next to the articles there.
+const WORKS: Sizes = Sizes { cover: "(min-width: 1080px) 21vw, (min-width: 760px) 27vw, 100vw", moon: "(min-width: 760px) 10vw, 36vw" };
+/// In the list of articles and projects.
+const LIST: Sizes = Sizes {
+    cover: "(min-width: 2800px) 23vw, (min-width: 2208px) 28vw, (min-width: 1524px) 38vw, (min-width: 760px) min(72vw, 900px), calc(100vw - 34px)",
+    moon: "(min-width: 2208px) 12vw, (min-width: 1524px) 17vw, (min-width: 760px) min(32vw, 396px), 36vw",
+};
+/// From one side of the wide plane to the other.
+const WIDE: Sizes = Sizes { cover: "(min-width: 760px) 80vw, 100vw", moon: "36vw" };
 
 /// Shapes of the places people can be found at, on a grid of 24.
 const PLACES: [(&str, &str); 3] = [
@@ -124,7 +138,7 @@ pub fn home(view: &View) -> Html {
                     @if !library.projects.is_empty() { div.side.works role="region" aria-label="作品" { (latest(view, Kind::Project, 4)) } }
                     aside.more {
                         section.above {
-                            img.moon src=(moon_picture(phase)) style=(format!("--picture:url({})", moon_picture(phase))) width="960" height="960" alt=(format!("現在的月亮，亮了 {:.0}%", illumination(phase) * 100.0)) title=(tonight(view.now)) data-tonight loading="lazy";
+                            img.moon src=(moon_picture(phase)) srcset=(moon_pictures(phase)) sizes="30vh" width="960" height="960" alt=(format!("現在的月亮，亮了 {:.0}%", illumination(phase) * 100.0)) title=(tonight(view.now)) data-tonight loading="lazy";
                             p.meta data-moon-day { (moon_day(view.now)) }
                         }
                         @if let Some(track) = library.tracks.first() {
@@ -141,8 +155,7 @@ pub fn home(view: &View) -> Html {
 
 fn latest(view: &View, kind: Kind, most: usize) -> Html {
     let entries = view.library.list(kind);
-    let (all, title, sizes) =
-        if kind == Kind::Article { ("/blog", "最新文章", HOME_SIZES) } else { ("/projects", "作品", WORKS_SIZES) };
+    let (all, title, sizes) = if kind == Kind::Article { ("/blog", "最新文章", &HOME) } else { ("/projects", "作品", &WORKS) };
     html! {
         @if !entries.is_empty() {
             section {
@@ -165,19 +178,22 @@ fn meta(view: &View, entry: &Entry) -> Html {
 }
 
 /// The cover of a post, or the moon as it was on the day it came out.
-fn cover(view: &View, entry: &Entry, class: &str, sizes: &str, lazy: bool) -> Html {
+fn cover(view: &View, entry: &Entry, class: &str, sizes: &Sizes, lazy: bool) -> Html {
     match view.library.cover(entry) {
-        Some(picture) => framed(&picture, class, sizes, "", lazy),
-        None => html! {
-            span class=(format!("{class} night")) {
-                img src=(moon_picture(moon_phase(entry.post.published_at))) width="960" height="960" alt="" loading=[lazy.then_some("lazy")] decoding="async";
+        Some(picture) => framed(&picture, class, sizes.cover, "", lazy),
+        None => {
+            let phase = moon_phase(entry.post.published_at);
+            html! {
+                span class=(format!("{class} night")) {
+                    img src=(moon_picture(phase)) srcset=(moon_pictures(phase)) sizes=(sizes.moon) width="960" height="960" alt="" loading=[lazy.then_some("lazy")] decoding="async";
+                }
             }
-        },
+        }
     }
 }
 
 /// One post in a list. The link covers all of it.
-fn post(view: &View, entry: &Entry, sizes: &str, lazy: bool) -> Html {
+fn post(view: &View, entry: &Entry, sizes: &Sizes, lazy: bool) -> Html {
     html! {
         article.post {
             (cover(view, entry, "cover", sizes, lazy))
@@ -244,7 +260,7 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
                 }
                 div.posts.index {
                     @for (index, entry) in shown.iter().enumerate() {
-                        (post(view, entry, LIST_SIZES, index > 1))
+                        (post(view, entry, &LIST, index > 1))
                     }
                 }
             }
@@ -342,7 +358,7 @@ pub fn reading(view: &View, entry: &Entry, reactions: &Reactions) -> Html {
                 }
             }
             article.stage.reading data-post=(post.id) data-kind=(post.kind.key()) data-path=(path) {
-                (cover(view, entry, "cover", WIDE_SIZES, false))
+                (cover(view, entry, "cover", &WIDE, false))
                 header {
                     h1 { (f.title) }
                     @if !article && !f.summary.is_empty() { p.lead { (f.summary) } }
@@ -510,6 +526,24 @@ pub fn guestbook(
             }
         },
     )
+}
+
+/// What people see for a moment while the server asks GitHub who they are.
+pub fn passage(view: &View, to: &str) -> Html {
+    html! {
+        (DOCTYPE)
+        html lang="zh-Hant-TW" data-sky=(view.sky().key()) {
+            head {
+                meta charset="utf-8";
+                meta name="viewport" content="width=device-width, initial-scale=1";
+                meta name="robots" content="noindex";
+                meta http-equiv="refresh" content=(format!("0;url={to}"));
+                title { "登入中" }
+                link rel="stylesheet" href=(format!("/style/{}.css", view.library.styles.0));
+            }
+            body.passage { a href=(to) { "登入中" } }
+        }
+    }
 }
 
 fn github_profile(login: &str) -> String {

@@ -1,18 +1,21 @@
 //! The moon as it looks tonight, lit from the side the sun is on.
 //!
 //! The surface comes from a public-domain map (USGS Astrogeology and NASA's Clementine mission).
-//! The picture is light on black; pages add it to the colour of the sky, so the unlit part
-//! disappears the way it does outside.
+//! The picture is white light, and what is behind it shines through where the light is weak, so
+//! the unlit part disappears the way it does outside. Pages show it like any other picture:
+//! browsers do not agree on how to blend one or to cut it out by its brightness.
 
 use crate::error::Result;
 use crate::media::pictures::encode_webp;
-use image::{DynamicImage, GrayImage, Luma, RgbImage};
+use image::{DynamicImage, GrayImage, Luma, Rgba, RgbaImage};
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::OnceLock;
 
-pub use baihu_core::astro::{MOON_STEPS as STEPS, moon_step as step};
+pub use baihu_core::astro::{MOON_STEPS as STEPS, MOON_WIDTH as WIDTH, moon_step as step};
 
-pub const SIZE: u32 = 960;
+/// Light comes in this many steps, closer together where it is weak. Nobody sees them, and the
+/// file is a lot smaller.
+const LEVELS: f32 = 48.0;
 
 static MAP: &[u8] = include_bytes!("../../assets/moon/near-side.webp");
 
@@ -80,10 +83,14 @@ pub fn draw(step: u32, size: u32) -> GrayImage {
     })
 }
 
-pub fn webp(step: u32) -> Result<Vec<u8>> {
-    let gray = draw(step % STEPS, SIZE);
-    let rgb = RgbImage::from_fn(gray.width(), gray.height(), |x, y| image::Rgb([gray.get_pixel(x, y).0[0]; 3]));
-    encode_webp(&DynamicImage::ImageRgb8(rgb), 88)
+pub fn webp(step: u32, size: u32) -> Result<Vec<u8>> {
+    let light = draw(step % STEPS, size);
+    let levels: [u8; 256] = std::array::from_fn(|light| {
+        let level = ((light as f32 / 255.0).sqrt() * LEVELS).round() / LEVELS;
+        (level * level * 255.0).round() as u8
+    });
+    let picture = RgbaImage::from_fn(size, size, |x, y| Rgba([255, 255, 255, levels[usize::from(light.get_pixel(x, y).0[0])]]));
+    encode_webp(&DynamicImage::ImageRgba8(picture), 88)
 }
 
 #[cfg(test)]
@@ -111,8 +118,12 @@ mod tests {
     }
 
     #[test]
-    fn corners_are_black() {
-        let moon = draw(STEPS / 2, 64);
-        assert_eq!(moon.get_pixel(0, 0).0[0], 0);
+    fn the_sky_shines_through_the_dark_part() {
+        let moon = image::load_from_memory(&webp(step(0.25), 96).unwrap()).unwrap().to_rgba8();
+        assert_eq!(moon.dimensions(), (96, 96));
+        let light = |x, y| moon.get_pixel(x, y).0[3];
+        assert_eq!((light(0, 0), light(95, 95)), (0, 0), "nothing around it");
+        assert!(light(20, 48) < 40 && light(76, 48) > 90, "{} {}", light(20, 48), light(76, 48));
+        assert!(moon.pixels().all(|pixel| pixel.0[..3].iter().all(|colour| *colour > 250)), "the light is white");
     }
 }

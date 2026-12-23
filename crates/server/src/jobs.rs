@@ -113,6 +113,12 @@ fn empty_trash(directory: &Path, today: i64) -> Result<()> {
 /// those that an earlier version of this program made.
 fn clean_cache(app: &App) -> Result<()> {
     let library = app.library();
+    for entry in std::fs::read_dir(app.config.cache().join("moon")).into_iter().flatten() {
+        let path = entry?.path();
+        if path.is_file() {
+            std::fs::remove_file(path)?;
+        }
+    }
     let Ok(entries) = std::fs::read_dir(app.config.cache().join("img")) else { return Ok(()) };
     for entry in entries {
         let entry = entry?;
@@ -181,13 +187,20 @@ mod tests {
         .unwrap();
         let app = App::open(config, db).unwrap();
         let current = format!("data/cache/img/used.webp/{}", Variant { width: 640, frame: None }.key());
-        for path in [&current, "data/cache/img/used.webp/w640.webp", "data/cache/img/gone.webp/w640.webp"] {
+        for path in [
+            &current,
+            "data/cache/img/used.webp/w640.webp",
+            "data/cache/img/gone.webp/w640.webp",
+            "data/cache/moon/110.webp",
+            "data/cache/moon/960/110.webp",
+        ] {
             std::fs::create_dir_all(directory.join(path).parent().unwrap()).unwrap();
             std::fs::write(directory.join(path), "x").unwrap();
         }
         daily(&app, now).unwrap();
         let exists = |path: &str| directory.join(path).exists();
         assert!(exists(&current) && !exists("data/cache/img/used.webp/w640.webp") && !exists("data/cache/img/gone.webp"));
+        assert!(exists("data/cache/moon/960/110.webp") && !exists("data/cache/moon/110.webp"));
         assert!(exists("data/backups/2026-12-22-120000.db"));
         assert!(exists("public/uploads/used.webp") && exists("public/uploads/old.webp"));
         assert!(!exists("public/uploads/unused.webp") && exists("data/trash/2026-12-22/unused.webp"));

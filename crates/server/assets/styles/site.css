@@ -32,13 +32,13 @@
 }
 html{
   --deep-over:100%;--sky-over:100%;--pale-over:100%;
-  color-scheme:light;background:var(--pale);-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--bar) + 20px);
+  color-scheme:light;background:var(--pale);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;scroll-padding-top:calc(var(--bar) + 20px);
   scrollbar-color:color-mix(in srgb,var(--ink) 34%,var(--pale)) var(--pale);
 }
 /* Pages without a picture have nothing to show through their planes. */
 html:not([data-wall]){--deep-over:100%;--sky-over:100%;--pale-over:100%}
 body{
-  margin:0;min-height:100vh;display:flex;flex-direction:column;
+  margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;
   color:var(--ink);font:17px/1.9 var(--text);letter-spacing:.045em;
   text-spacing-trim:space-all;text-autospace:normal;overflow-wrap:anywhere;line-break:strict;
 }
@@ -57,6 +57,7 @@ mark{background:color-mix(in srgb,var(--ink) 20%,transparent);color:inherit;bord
 
 button,input,textarea,select{font:inherit;letter-spacing:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+:is(a,button,summary){-webkit-tap-highlight-color:color-mix(in srgb,var(--ink) 12%,transparent)}
 .button{display:inline-block;background:var(--ink);color:var(--sky);border-radius:3px;padding:7px 20px;text-decoration:none;line-height:1.7}
 .button:hover{background:color-mix(in srgb,var(--ink) 86%,var(--sky))}
 .button:disabled{opacity:.5;cursor:default}
@@ -65,6 +66,8 @@ input,textarea,select{display:block;width:100%;background:var(--wash);border:0;b
 textarea{resize:vertical;min-height:4.4em}
 input::placeholder,textarea::placeholder{color:var(--soft);opacity:1}
 input:focus-visible,textarea:focus-visible,select:focus-visible{outline-offset:0}
+/* Browsers paint fields yellow or blue that they have filled in, and allow no other background. */
+input:autofill{box-shadow:inset 0 0 0 5em color-mix(in srgb,var(--ink) 14%,var(--pale));-webkit-text-fill-color:var(--ink);caret-color:var(--ink);outline-color:var(--ink)}
 
 .skip{position:absolute;left:-999px;top:12px;background:var(--ink);color:var(--sky);padding:4px 14px;z-index:9}
 .skip:focus{left:20px}
@@ -85,7 +88,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline-offset:0
 /* Without a picture there is the sky itself, with the moon of tonight. */
 .own{background:linear-gradient(var(--deep),var(--sky) 50%,var(--pale))}
 .own::after{content:none}
-.wall.own img{position:absolute;inset:clamp(20px,7vh,80px) clamp(24px,8vw,170px) auto auto;width:auto;height:min(48vh,46vw);scale:none;filter:none;mix-blend-mode:screen}
+.wall.own img{position:absolute;inset:clamp(20px,7vh,80px) clamp(24px,8vw,170px) auto auto;width:auto;height:min(48vh,46vw);scale:none;filter:none}
 
 /* What people see first who come from somewhere else: black, and the moon on its way out of the
    shadow of the earth. The site program lifts it once all of the page is there. Where that does
@@ -183,7 +186,8 @@ main:has(>.more)>:is(.stage,.more){overflow-y:auto;overscroll-behavior:contain}
 .sky{display:flex;gap:4px;margin:0 -8px}
 .sky button{padding:6px 8px;color:color-mix(in srgb,var(--soft) 72%,var(--pale))}
 .sky svg{display:block;width:16px;height:16px;fill:currentColor}
-.sky :is(button:hover,[aria-pressed=true]){color:var(--ink)}
+.sky [aria-pressed=true]{color:var(--ink)}
+@media (hover:hover){.sky button:hover{color:var(--ink)}}
 .terminal{font-family:var(--code)}
 
 /* The front page is three pages, each as large as the screen: whose site this is, what they
@@ -261,11 +265,7 @@ html:not([data-wall]) .introduction::after{display:none}
 .places svg{display:block;width:25px;height:25px;fill:currentColor}
 .places a:hover svg{opacity:.7}
 
-.above .moon{display:block;width:min(100%,30vh);height:auto;aspect-ratio:1;margin:0 auto clamp(12px,2.2vh,24px);mix-blend-mode:screen}
-/* On a plane that lets the picture through, the light of the moon is its own mask. */
-@supports (mask-mode:luminance){
-  :is([data-wall] .above,#menu) .moon{mix-blend-mode:normal;filter:brightness(0) invert(1);mask:var(--picture) center/100% 100%;mask-mode:luminance}
-}
+.above .moon{display:block;width:min(100%,30vh);height:auto;aspect-ratio:1;margin:0 auto clamp(12px,2.2vh,24px)}
 .docked .above .moon{view-transition-name:moon}
 .above .meta{text-align:center}
 .more .prose{font-size:17px}
@@ -282,7 +282,7 @@ html:not([data-wall]) .introduction::after{display:none}
 html:not([data-wall]) main:has(>.more) .stage>section>.label{position:sticky;top:0;z-index:1;background:linear-gradient(var(--sky) 60%,transparent)}
 .moonlight{display:grid;place-items:center;align-self:stretch;overflow:hidden;padding-block:var(--air)}
 [data-wall] .moonlight{background:none}
-.moonlight .moon{display:block;width:min(100%,100vh - var(--bar) - var(--foot) - 2*var(--air) - 2px);height:auto;mix-blend-mode:screen;view-transition-name:moon}
+.moonlight .moon{display:block;width:min(100%,100vh - var(--bar) - var(--foot) - 2*var(--air) - 2px);height:auto;view-transition-name:moon}
 .posts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:clamp(34px,4vw,56px) var(--edge)}
 .post{position:relative;min-width:0}
 .post h3{font-size:clamp(23px,2.1vw,31px);line-height:1.45;margin-top:18px}
@@ -294,7 +294,7 @@ html:not([data-wall]) main:has(>.more) .stage>section>.label{position:sticky;top
 .cover{display:block;position:relative;aspect-ratio:4;overflow:hidden;border-radius:3px;background:var(--wash)}
 .cover img{display:block;width:100%;height:100%;object-fit:cover}
 .cover.night{background:#0e1630}
-.cover.night img{position:absolute;top:-38%;right:7%;width:auto;height:176%;max-width:none;mix-blend-mode:screen}
+.cover.night img{position:absolute;top:-38%;right:7%;width:auto;height:176%;max-width:none}
 
 .posts.index{grid-template-columns:repeat(auto-fill,minmax(min(100%,540px),1fr))}
 .posts.index>.post{width:100%;max-width:900px;padding-bottom:clamp(16px,2vw,26px);border:1px solid var(--rim);border-radius:3px}
@@ -316,7 +316,7 @@ html:not([data-wall]) main:has(>.more) .stage>section>.label{position:sticky;top
 .fold summary::after{content:"";width:7px;height:7px;border:solid var(--soft);border-width:0 1.4px 1.4px 0;rotate:45deg;translate:0 -2px;transition:rotate .26s var(--ease),translate .26s var(--ease)}
 .fold[open] summary::after{rotate:225deg;translate:0 2px}
 .fold:not([open]) summary{color:var(--soft)}
-.fold:not([open]) summary:hover{color:var(--ink)}
+@media (hover:hover){.fold:not([open]) summary:hover{color:var(--ink)}}
 
 /* Music: a note in the corner that opens into a small window. The window comes out of the corner
    and what is on it stands still meanwhile, so nothing changes its size. The last part of the
@@ -344,7 +344,7 @@ html:not([data-wall]) main:has(>.more) .stage>section>.label{position:sticky;top
 .controls input{grid-column:1/-1;min-width:60px;appearance:none;height:24px;padding:0;margin:0;background:none;cursor:pointer;--rail:linear-gradient(to right,currentColor var(--played,0%),color-mix(in srgb,currentColor 30%,transparent) 0)}
 .controls input::-webkit-slider-runnable-track{height:2px;background:var(--rail)}
 .controls input::-moz-range-track{height:2px;background:var(--rail)}
-.controls input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;margin-top:-5.5px;border-radius:50%;background:currentColor}
+.controls input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;margin-top:-5.5px;border-radius:50%;background:currentColor;box-shadow:none}
 .controls input::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:currentColor}
 
 /* One article, or one work. Next to so much text the picture is no more than a breath. */
@@ -414,16 +414,17 @@ pre .c{color:var(--soft);font-style:italic}
 .notes{font-size:15px;color:var(--soft);margin-top:3em!important}
 
 /* A spoiler is out of focus until it is clicked. */
-.spoiler{filter:blur(.34em);opacity:.75;border-bottom:1px dotted color-mix(in srgb,var(--soft) 70%,transparent);cursor:pointer;user-select:none;transition:filter .32s,opacity .32s}
-.spoiler:hover{filter:blur(.26em);opacity:.9}
+.spoiler{filter:blur(.34em);opacity:.75;border-bottom:1px dotted color-mix(in srgb,var(--soft) 70%,transparent);cursor:pointer;-webkit-user-select:none;user-select:none;transition:filter .32s,opacity .32s}
+@media (hover:hover){.spoiler:hover{filter:blur(.26em);opacity:.9}}
 .spoiler>span{pointer-events:none}
-.spoiler[aria-expanded=true]{filter:none;opacity:1;user-select:auto}
+.spoiler[aria-expanded=true]{filter:none;opacity:1;-webkit-user-select:text;user-select:text}
 .spoiler[aria-expanded=true]>span{pointer-events:auto}
 
 .reactions{display:flex;flex-wrap:wrap;gap:8px 26px}
 .reactions button{display:inline-flex;align-items:baseline;gap:9px;padding:3px 0;border-bottom:1px solid transparent}
 .reactions span{font-size:21px;line-height:1.4;filter:grayscale(1);opacity:.8;transition:filter .2s,opacity .2s}
-.reactions :is(button:hover,[aria-pressed=true]) span{filter:none;opacity:1}
+.reactions [aria-pressed=true] span{filter:none;opacity:1}
+@media (hover:hover){.reactions button:hover span{filter:none;opacity:1}}
 .reactions b{font-weight:400;color:var(--soft)}
 .reactions [aria-pressed=true]{border-color:currentColor}
 .reactions [aria-pressed=true] b{color:var(--ink)}
@@ -465,6 +466,8 @@ pre .c{color:var(--soft);font-style:italic}
 .guest-who p{margin:0}
 .guest-who a{color:inherit}
 .guest-who b{color:var(--ink)}
+.passage{display:grid;place-items:center;min-height:100vh;min-height:100svh}
+.passage a{color:var(--soft);text-decoration:none}
 .guest-out{padding:0;border:0;background:none;color:var(--soft);font:inherit;text-decoration:underline;cursor:pointer}
 .messages{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:clamp(28px,3vw,42px) var(--edge);align-items:start}
 .message>p:not(.meta){white-space:pre-line}
@@ -744,7 +747,6 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
 ::view-transition-group(*){transform-origin:0 0}
 ::view-transition-group(moon),::view-transition-group(cover),::view-transition-group(here){animation-duration:.5s;animation-timing-function:var(--ease)}
 ::view-transition-old(here),::view-transition-new(here){height:100%}
-html:not([data-wall])::view-transition-group(moon){mix-blend-mode:screen}
 ::view-transition-group(player){z-index:1}
 /* From one sky to the next the page fades as one picture. Working out all of its colours for
    every step in between takes longer than there is time between two frames. */

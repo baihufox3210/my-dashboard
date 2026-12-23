@@ -6,7 +6,7 @@ use crate::db::content::Track;
 use crate::http::visitor::Visitor;
 use crate::library::{Framed, Library};
 use crate::wallpaper::{self, Device, PHONES, Shown, Wall};
-use baihu_core::astro::{lit_path, moon_phase, moon_picture};
+use baihu_core::astro::{lit_path, moon_phase, moon_picture, moon_pictures};
 use baihu_core::sky::Sky;
 use baihu_core::text::{clock, thousands};
 use baihu_core::time::taipei;
@@ -159,6 +159,8 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1";
+                // Phones make links out of long numbers otherwise.
+                meta name="format-detection" content="telephone=no";
                 title { (head.title) }
                 @if !head.description.is_empty() { meta name="description" content=(head.description); }
                 @if opening {
@@ -211,8 +213,12 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
 /// It stays while the pages above it change, and each of them decides how much of it can be seen.
 fn backdrop(view: &View, wall: Option<&Wall>, first: bool) -> Html {
     let Some(wall) = wall else {
-        let moon = moon_picture(moon_phase(view.now));
-        return html! { div.wall.own aria-hidden="true" { img src=(moon) width="960" height="960" alt="" decoding="async"; } };
+        let phase = moon_phase(view.now);
+        return html! {
+            div.wall.own aria-hidden="true" {
+                img src=(moon_picture(phase)) srcset=(moon_pictures(phase)) sizes="min(48vh, 46vw)" width="960" height="960" alt="" decoding="async";
+            }
+        };
     };
     let some = |text: &str| (!text.is_empty()).then(|| text.to_owned());
     let Shown { src, srcset, sizes } = &wall.computer;
@@ -256,7 +262,7 @@ fn header(view: &View, current: Section) -> Html {
                 @if admin { span.menu-close { "關閉" } } @else { span.menu-close lang="ja" { "閉じる" } }
             }
             nav #menu popover=[(!admin).then_some("auto")] lang="ja" aria-label="メニュー" style=(format!("--last:{}", places.len() - 1)) {
-                span.disc { img.moon src=(moon) style=(format!("--picture:url({moon})")) width="960" height="960" alt="" loading="lazy"; }
+                span.disc { img.moon src=(moon) width="960" height="960" alt="" loading="lazy"; }
                 @for (index, (section, path, name, meaning)) in places.into_iter().enumerate() {
                     a href=(path) title=[(name != meaning).then_some(meaning)] style=(format!("--nth:{index}")) aria-current=[(section == current).then_some("page")] { (name) }
                 }

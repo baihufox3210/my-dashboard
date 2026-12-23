@@ -192,9 +192,23 @@ async fn guests_sign_in_with_github() {
     let state = to.rsplit("state=").next().unwrap();
     assert!(leave.header("set-cookie").starts_with(&format!("github_state={state}; Path=/guestbook/github; HttpOnly")));
 
-    let forged = site.get_as("/guestbook/github/back?code=c&state=forged", &format!("github_state={state}")).await;
-    assert_eq!(forged.status, 400, "the state has to be the one this browser left with");
-    assert_eq!(site.get_as("/guestbook/github/back?code=c", "").await.status, 400);
+    let back = site.get("/guestbook/github/back?code=c%22%3E&state=s").await;
+    assert_eq!((back.status, back.header("cache-control")), (200, "no-store"));
+    let on = "content=\"0;url=/guestbook/github/in?code=c%22%3E&amp;state=s\"";
+    assert!(back.text().contains(on), "a page of this site leads on, because the cookies can be missing on the way here");
+    assert_eq!(back.header("set-cookie"), "");
+
+    let start_again = |answer: crate::testing::Answer| (answer.status, answer.header("location").to_owned());
+    let once_more = (303, "/guestbook/github?again".to_owned());
+    let forged = site.get_as("/guestbook/github/in?code=c&state=forged", &format!("github_state={state}")).await;
+    assert_eq!(start_again(forged), once_more, "the state has to be the one this browser left with");
+    assert_eq!(start_again(site.get("/guestbook/github/in?code=c&state=lost").await), once_more);
+    let second = site.get(&once_more.1).await;
+    let state = second.header("location").rsplit("state=").next().unwrap();
+    assert!(state.starts_with("again-") && second.header("set-cookie").starts_with(&format!("github_state={state};")));
+    let lost = site.get(&format!("/guestbook/github/in?code=c&state={state}")).await;
+    assert_eq!(lost.status, 400, "but not for ever");
+    assert!(lost.text().contains("Cookie"));
     let declined = site.get("/guestbook/github/back?error=access_denied").await;
     assert_eq!((declined.status, declined.header("location")), (303, "/guestbook"));
 
@@ -216,7 +230,9 @@ async fn guests_sign_in_with_github() {
 
     let without = crate::testing::site();
     assert!(!without.get("/guestbook").await.text().contains("/guestbook/github"));
-    assert_eq!(without.get("/guestbook/github").await.status, 404);
+    for path in ["", "/back?code=c&state=s", "/in?code=c&state=s"] {
+        assert_eq!(without.get(&format!("/guestbook/github{path}")).await.status, 404);
+    }
     let ignored = without.get_as("/guestbook", &cookie).await.text();
     assert!(!ignored.contains("/guestbook/github/out"));
 }
@@ -377,7 +393,8 @@ async fn files() {
     for (path, kind) in [
         (format!("/font/{}.ttf", library.font.hash), "font/ttf"),
         (format!("/style/{}.css", library.styles.0), "text/css"),
-        ("/moon/0.webp".into(), "image/webp"),
+        ("/moon/960/0.webp".into(), "image/webp"),
+        ("/moon/480/239.webp".into(), "image/webp"),
         ("/card/site.jpg".into(), "image/jpeg"),
         ("/icon.png".into(), "image/png"),
         ("/favicon.ico".into(), "image/png"),

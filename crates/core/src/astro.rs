@@ -63,9 +63,22 @@ pub fn moon_step(phase: f64) -> u32 {
     (phase * f64::from(MOON_STEPS)).round() as u32 % MOON_STEPS
 }
 
+/// The picture of the moon is this wide, and half as wide for places where the moon is small.
+pub const MOON_WIDTH: u32 = 960;
+
+fn moon_address(phase: f64, width: u32) -> String {
+    format!("/moon/{width}/{}.webp", moon_step(phase))
+}
+
 /// Address of the picture of the moon in a phase.
 pub fn moon_picture(phase: f64) -> String {
-    format!("/moon/{}.webp", moon_step(phase))
+    moon_address(phase, MOON_WIDTH)
+}
+
+/// Both widths of it, for the browser to choose from.
+pub fn moon_pictures(phase: f64) -> String {
+    let widths = [MOON_WIDTH / 2, MOON_WIDTH];
+    widths.map(|width| format!("{} {width}w", moon_address(phase, width))).join(", ")
 }
 
 /// Outline of the lit part of a moon with radius `r` centred on the origin, as an SVG path.
@@ -109,8 +122,9 @@ mod tests {
 
     #[test]
     fn pictures_go_round() {
-        assert_eq!(moon_picture(0.5), "/moon/120.webp");
-        assert_eq!(moon_picture(0.9999), "/moon/0.webp");
+        assert_eq!(moon_picture(0.5), "/moon/960/120.webp");
+        assert_eq!(moon_picture(0.9999), "/moon/960/0.webp");
+        assert_eq!(moon_pictures(0.5), "/moon/480/120.webp 480w, /moon/960/120.webp 960w");
     }
 
     #[test]
