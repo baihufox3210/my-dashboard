@@ -534,13 +534,14 @@ pub fn guestbook(
 pub fn passage(view: &View, to: &str) -> Html {
     html! {
         (DOCTYPE)
-        html lang="zh-Hant-TW" data-sky=(view.sky().key()) {
+        html lang="zh-Hant-TW" data-sky=(view.sky().key()) data-choice=(view.choice()) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1";
                 meta name="robots" content="noindex";
                 meta http-equiv="refresh" content=(format!("0;url={to}"));
                 title { "登入中" }
+                (view.colours(false))
                 link rel="stylesheet" href=(format!("/style/{}.css", view.library.styles.0));
             }
             body.passage { a href=(to) { "登入中" } }

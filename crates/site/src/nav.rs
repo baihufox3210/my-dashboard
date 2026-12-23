@@ -438,7 +438,7 @@ fn swap_results(page: &Document) {
 async fn follow_style(page: &Document) {
     let Some(old) = find("link[rel=stylesheet]") else { return };
     let Some(address) = page.query_selector("link[rel=stylesheet]").ok().flatten().and_then(|link| link.attr("href")) else { return };
-    if old.attr("href").as_deref() == Some(address.as_str()) {
+    if find(&format!("link[href=\"{address}\"]")).is_some() {
         return;
     }
     let new = make("link", "");
@@ -446,15 +446,18 @@ async fn follow_style(page: &Document) {
     new.set("href", &address);
     let loaded = Promise::new(&mut |done, _| {
         on(&new, "load", {
-            let done = done.clone();
-            move |_: Event| drop(done.call0(&JsValue::NULL))
+            let (old, done) = (old.clone(), done.clone());
+            move |_: Event| {
+                // However long that takes, because the page has no style at all without one of them.
+                old.remove();
+                let _ = done.call0(&JsValue::NULL);
+            }
         })
         .forever();
         let _ = window().set_timeout_with_callback_and_timeout_and_arguments_0(&done, 1_500);
     });
     let _ = old.after_with_node_1(&new);
     let _ = JsFuture::from(loaded).await;
-    old.remove();
 }
 
 /// Whether the middle of the screen is on a plane, and not on the sky itself.

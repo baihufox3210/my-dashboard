@@ -12,11 +12,12 @@ use std::cell::Cell;
 const YEAR: i64 = 31_536_000;
 
 thread_local! {
-    /// The sky the page has, or is about to have.
-    static SHOWN: Cell<Option<Sky>> = const { Cell::new(None) };
+    /// The sky the page has, or is about to have, and the one that was chosen. The colours go by both.
+    static SHOWN: Cell<[Option<Sky>; 2]> = const { Cell::new([None; 2]) };
 }
 
 pub fn start() {
+    SHOWN.set(["data-sky", "data-choice"].map(|name| Sky::from_key(&root().attr(name)?)));
     every(20_000, refresh).forever();
     // A tab that was asleep can be hours behind.
     on(&document(), "visibilitychange", |_: Event| refresh()).forever();
@@ -32,14 +33,14 @@ pub fn start() {
 }
 
 pub fn choose(choice: &str) {
-    let (value, seconds) = Sky::from_key(choice).map_or(("auto", 0), |sky| (sky.key(), YEAR));
+    let chosen = Sky::from_key(choice);
+    let (value, seconds) = chosen.map_or(("auto", 0), |sky| (sky.key(), YEAR));
     let secure = if window().location().protocol().is_ok_and(|protocol| protocol == "https:") { "; Secure" } else { "" };
     set_cookie(&document(), &format!("sky={value}; Path=/; SameSite=Lax; Max-Age={seconds}{secure}"));
-    root().set("data-choice", value);
     for button in find_all("form.sky button") {
         button.set("aria-pressed", if button.attr("value").as_deref() == Some(value) { "true" } else { "false" });
     }
-    refresh();
+    show(chosen);
 }
 
 fn set_cookie(document: &Document, cookie: &str) {
@@ -51,26 +52,29 @@ fn refresh() {
         moon.set("title", &tonight(now()));
         day.say(&moon_day(now()));
     }
-    let chosen = root().attr("data-choice").as_deref().and_then(Sky::from_key);
-    show(chosen.unwrap_or_else(|| Sky::at(now())));
+    show(SHOWN.get()[1]);
 }
 
-fn show(sky: Sky) {
-    let page = root();
-    if SHOWN.replace(Some(sky)).or_else(|| Sky::from_key(&page.attr("data-sky")?)) == Some(sky) {
+fn show(chosen: Option<Sky>) {
+    let sky = chosen.unwrap_or_else(|| Sky::at(now()));
+    let next = [Some(sky), chosen];
+    if SHOWN.replace(next) == next {
         return;
     }
+    let page = root();
     page.class("turning", true);
     spawn(async move {
         let turned = transition(move || {
+            // Together, because one without the other has colours that belong to neither of the skies.
             root().set("data-sky", sky.key());
+            root().set("data-choice", chosen.map_or("auto", Sky::key));
             frame(sky);
         });
         if let Some(over) = turned.await {
             let _ = JsFuture::from(over).await;
         }
         // Unless the next one has begun already.
-        if SHOWN.get() == Some(sky) {
+        if SHOWN.get() == next {
             page.class("turning", false);
         }
     });
