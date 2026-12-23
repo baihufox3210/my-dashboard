@@ -301,17 +301,19 @@ main>.story,.more.story{container:story/inline-size}
 @keyframes blink{50%{opacity:0}}
 /* The site program says when somebody sees it for the first time, and then it is typed. Until then
    it waits for the first command. */
-.shell[data-live]>*{opacity:0}
-.shell[data-live]>:first-child:has(b){opacity:1}
-.shell[data-live]>span:has(b){position:relative}
-.shell[data-live]>span:has(b)::after{content:"";position:absolute;top:.35em;left:2ch;width:.6em;height:1.2em;background:var(--ink);opacity:0}
-.shell[data-live=wait]>span:first-child::after{opacity:1}
-.shell[data-live=wait]>span:first-child>b{clip-path:inset(0 100% 0 0)}
-.shell[data-live=wait] button b{animation:none}
-.shell[data-live=run]>*{animation:written 1ms var(--at) forwards}
-.shell[data-live=run]>:has(b){animation-delay:calc(var(--at) - .35s)}
-.shell[data-live=run]>span>b{animation:typed calc(45ms*var(--keys)) var(--at) steps(var(--keys)) backwards}
-.shell[data-live=run]>span:has(b)::after{animation:waiting calc(45ms*var(--keys) + .6s) calc(var(--at) - .35s),along calc(45ms*var(--keys)) var(--at) steps(var(--keys)) both}
+@media screen{
+  .shell[data-live]>*{opacity:0}
+  .shell[data-live]>:first-child:has(b){opacity:1}
+  .shell[data-live]>span:has(b){position:relative}
+  .shell[data-live]>span:has(b)::after{content:"";position:absolute;top:.35em;left:2ch;width:.6em;height:1.2em;background:var(--ink);opacity:0}
+  .shell[data-live=wait]>span:first-child::after{opacity:1}
+  .shell[data-live=wait]>span:first-child>b{clip-path:inset(0 100% 0 0)}
+  .shell[data-live=wait] button b{animation:none}
+  .shell[data-live=run]>*{animation:written 1ms var(--at) forwards}
+  .shell[data-live=run]>:has(b){animation-delay:calc(var(--at) - .35s)}
+  .shell[data-live=run]>span>b{animation:typed calc(45ms*var(--keys)) var(--at) steps(var(--keys)) backwards}
+  .shell[data-live=run]>span:has(b)::after{animation:waiting calc(45ms*var(--keys) + .6s) calc(var(--at) - .35s),along calc(45ms*var(--keys)) var(--at) steps(var(--keys)) both}
+}
 @keyframes written{to{opacity:1}}
 @keyframes typed{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 @keyframes waiting{from,to{opacity:1}}
@@ -355,6 +357,7 @@ main>.story,.more.story{container:story/inline-size}
   main:has(>.story){--from:34%;--to:100%;--into:var(--sky-veil);background:radial-gradient(ellipse 38% 46vh at 14% 0%,var(--fade-in))}
   main:has(>.story)::before{display:none}
   main>.story{background:none}
+  .side>.down{display:none}
 }
 /* With room for it the page fits the screen, and a long story scrolls by itself. The owner is as
    high and as large as on the front page, so that they only have to step aside on the way here. */
@@ -726,7 +729,7 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
 @media (max-width:759px){
   :root{--edge:22px;--foot:38px}
   html{scroll-padding-top:calc(var(--bar) + 14px)}
-  [data-page]{scroll-margin-top:-14px}
+  [data-page]{min-height:calc(100vh - var(--bar));min-height:calc(100svh - var(--bar));outline:0;scroll-margin-top:-14px}
   .wall img{object-position:var(--phone-at);transform-origin:var(--phone-at);scale:var(--phone-zoom)}
   body{font-size:16.5px}
   .top{gap:12px;padding-right:0}
@@ -816,12 +819,10 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   .introduction{grid-template-rows:auto minmax(110px,1fr);justify-items:stretch;padding:clamp(34px,8.5svh,80px) var(--edge) 0}
   html:not([data-wall]) .introduction{padding-bottom:96px}
   .introduction::after{margin:0 calc(-1*var(--edge))}
-  main:has(>.story){--from:10px;--to:calc(min(8svh,72px) + 200px);--into:var(--sky-veil)}
-  main:has(>.story)>.side{padding:min(8svh,72px) var(--edge) 30px;background:none}
-  .side>.portrait{width:min(34vw,132px)}
-  .side.person h1{margin-top:14px;font-size:46px}
-  .side>.places{margin-top:18px}
-  main>.story{padding-top:22px;background:none}
+  /* The page about the owner begins like the front page, and the introduction is the page below. */
+  main:has(>.story){--page:calc(100svh - var(--bar));--from:calc(.26*var(--page));--to:calc(var(--page) - 180px);--into:var(--sky-veil);will-change:transform}
+  .side.person{position:relative;justify-content:flex-end;padding:24px var(--edge) 96px;background:none}
+  main>.story{padding-top:clamp(34px,8.5svh,80px);background:none}
   .statement{font-size:clamp(28px,8.6vw,38px)}
   .statement[data-long]{font-size:23px}
   .shelf{display:flex;flex-direction:column;align-items:stretch}
@@ -932,10 +933,10 @@ html.turning::view-transition-old(root),html.turning::view-transition-new(root){
   .top{position:static;height:auto;padding-bottom:14px;margin-bottom:22px}
   .top nav,.menu,.bottom,.back,.reactions,.share,.around,.fold,.progress,.player,.dock,.down,.fps{display:none}
   main,.shelf,.introduction{display:block;height:auto}
-  .page{min-height:0;padding:0 0 22px}
+  [data-page],.person:is(.page,.side){min-height:0;padding:0 0 22px}
   .person,.introduction::after,:is(main,.shelf)>.side{background:none;box-shadow:none}
   :is(main,.shelf):has(>.side)::before{display:none}
   .side,.stage,.more{position:static;height:auto;margin:0;overflow:visible;padding:0 0 22px}
-  .stage{padding:0}
+  .stage,main>.story{padding:0}
   .side .facts{display:flex;flex-wrap:wrap;gap:0 16px}
 }

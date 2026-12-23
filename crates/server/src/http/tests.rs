@@ -761,6 +761,9 @@ async fn the_front_page_has_three_pages() {
     assert!(page.contains("class=\"page\" id=\"latest\" data-page"));
     assert_eq!(page.matches("<footer class=\"bottom\"").count(), 1);
     assert!(page.contains("</footer></div></main>"), "the footer belongs to the last page");
+    let about = site.get("/about").await.text();
+    assert_eq!(parts(&about), ["side person", "stage story"], "what phones show one after the other");
+    assert_eq!(about.matches("class=\"down\" href=\"#story\"").count(), 1);
     for (from, to) in [("person", "introduction"), ("introduction", "latest")] {
         let [start, end] = [format!("class=\"{from} page"), format!("id=\"{to}\"")].map(|at| page.find(&at).unwrap());
         assert!(page[start..end].contains(&format!("href=\"#{to}\"")), "from {from} on to {to}");
@@ -790,7 +793,7 @@ async fn the_page_about_the_owner() {
     let words = "喜歡動手做，也喜歡把想法變成作品。";
     let about = write(&format!("# {words}\n\n#a #b\n\n暱稱：baihu\n興趣：好玩就好\n\n**還有**這些\n\n```console\n$ ls\n```")).await;
     for part in [
-        "<div class=\"stage story\" id=\"story\" tabindex=\"0\" role=\"region\"",
+        "<div class=\"stage story\" id=\"story\" data-page tabindex=\"0\" role=\"region\"",
         "<p class=\"statement\"><span>喜歡動手做，</span><span>也喜歡把想法變成作品。</span></p><p class=\"words\"><span>#a</span><span>#b</span></p>",
         "<div class=\"card prose\"><p>暱稱：baihu<br>興趣：好玩就好</p><p><strong>還有</strong>這些</p></div>",
     ] {
@@ -798,7 +801,7 @@ async fn the_page_about_the_owner() {
     }
     let front = site.get("/").await.text();
     let own = "<p class=\"statement\"><span>自己打的，</span><span>照樣</span></p><p class=\"words\"><span>#c</span><span>#d</span></p>";
-    assert!(front.contains(own) && front.contains("<a href=\"/about\">更多關於我</a>"));
+    assert!(front.contains(own) && front.contains("<a href=\"/about#story\">更多關於我</a>"));
     assert!(!front.contains("喜歡動手做") && !front.contains("class=\"shell\""), "the front page has words of its own");
 
     let about = write("## 甲\n\n<p align=\"center\" onclick=\"x()\">中</p>\n<script>alert(1)</script>\n\n<!-- 給自己看的 -->").await;

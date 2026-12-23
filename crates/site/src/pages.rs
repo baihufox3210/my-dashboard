@@ -1,7 +1,8 @@
-//! The front page consists of pages as large as the screen. A swipe, a turn of the wheel, a key or
-//! the arrow at the foot of a page brings the next one. The last page, or the first that does not
-//! fit the screen, is as long as it needs to be, and from there on everything scrolls as usual. A
-//! finger moves the page directly, and when it lets go the page comes to rest by itself.
+//! The front page, and on phones the page about the owner, consists of pages as large as the
+//! screen. A swipe, a turn of the wheel, a key or the arrow at the foot of a page brings the next
+//! one. The last page, or the first that does not fit the screen, is as long as it needs to be, and
+//! from there on everything scrolls as usual. A finger moves the page directly, and when it lets go
+//! the page comes to rest by itself.
 //!
 //! Between two pages the window is scrolled to the lower of them, and everything is pushed down
 //! from there. The browser can do that apart from the page and as often as the screen allows,
@@ -63,7 +64,8 @@ struct Movement {
 }
 
 thread_local! {
-    static ON_PAGE: RefCell<Vec<Listener>> = const { RefCell::new(Vec::new()) };
+    /// What listens to fingers and the wheel, and where.
+    static ON_PAGE: RefCell<Option<(Element, [Listener; 5])>> = const { RefCell::new(None) };
     static FINGER: Cell<Option<Finger>> = const { Cell::new(None) };
     static WHEEL: Cell<Wheel> = Cell::default();
     static MOVEMENT: RefCell<Option<Movement>> = const { RefCell::new(None) };
@@ -111,17 +113,32 @@ pub fn opened() {
     FINGER.set(None);
     RESTING.set(None);
     moved();
-    let page = find("#main:has(>[data-page])").filter(|_| !calm());
-    ON_PAGE.set(page.map_or_else(Vec::new, |page| {
+}
+
+/// Listens where there are pages to turn, which can change with the size of the screen. Everywhere
+/// else the browser does not have to ask before it scrolls.
+pub fn attend() {
+    let turns = !calm() && find("#main>[data-page]").is_some_and(|page| leads_on(&page));
+    let page = find("#main").filter(|_| turns);
+    if ON_PAGE.with_borrow(|there| there.as_ref().map(|(page, _)| page) == page.as_ref()) {
+        return;
+    }
+    ON_PAGE.set(page.map(|page| {
         let active = How { active: true, ..How::default() };
-        vec![
+        let hands = [
             on(&page, "touchstart", |event: TouchEvent| touched(&event)),
             listen(&page, "touchmove", active, |event: TouchEvent| dragged(&event)),
             on(&page, "touchend", |event: TouchEvent| released(&event)),
             on(&page, "touchcancel", |event: TouchEvent| released(&event)),
             listen(&page, "wheel", active, |event: WheelEvent| rolled(&event)),
-        ]
+        ];
+        (page, hands)
     }));
+}
+
+/// An arrow that can be seen says that the page fits and that there is another one.
+fn leads_on(page: &Element) -> bool {
+    page.one(".down").is_some_and(|arrow| arrow.client_height() > 0)
 }
 
 fn bring(page: &Element) {
@@ -218,8 +235,7 @@ fn stops() -> Vec<f64> {
     let mut stops = Vec::new();
     for page in find_all("#main>[data-page]") {
         stops.push((top(&page) - start).clamp(0.0, most));
-        // An arrow that can be seen says that the page fits and that there is another one.
-        if page.one(".down").is_none_or(|arrow| arrow.client_height() == 0) {
+        if !leads_on(&page) {
             break;
         }
     }

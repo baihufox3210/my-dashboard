@@ -120,7 +120,7 @@ pub fn home(view: &View) -> Html {
                         (Raw(&statement(&library.statement)))
                         (Raw(&topics(&site.tags)))
                         @if !site.update_text.is_empty() { section { h2 { (site.update_title) } div.prose { (Raw(&library.update)) } } }
-                        p { a href="/about" { "更多關於我" } }
+                        p { a href="/about#story" { "更多關於我" } }
                     }
                     (onward("#latest"))
                 }
@@ -441,8 +441,8 @@ pub fn about(view: &View) -> Html {
         view,
         &head,
         html! {
-            aside.side.person { (person(view)) }
-            div.stage.story #story tabindex="0" role="region" aria-label="關於我" {
+            aside.side.person data-page { (person(view)) (onward("#story")) }
+            div.stage.story #story data-page tabindex="0" role="region" aria-label="關於我" {
                 @if story.blocks.is_empty() { p.empty { "還沒寫。" } }
                 (Raw(&story.html()))
             }

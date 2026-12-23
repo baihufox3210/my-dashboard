@@ -67,6 +67,7 @@ fn fit() {
     for page in find_all("#main>[data-page]") {
         page.class("crowded", page.client_height() > room + 1);
     }
+    pages::attend();
 }
 
 /// Runs for every page, whether it was loaded or opened in place.
