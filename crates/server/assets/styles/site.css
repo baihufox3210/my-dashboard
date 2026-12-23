@@ -279,6 +279,11 @@ html:not([data-wall]) .introduction::after{display:none}
 .side .down{display:none}
 .down svg{display:block;width:26px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;animation:nod 2.6s ease-in-out 6}
 @keyframes nod{50%{transform:translateY(6px)}}
+/* Firefox draws the page anew for every step of a movement below the window. A shadow without a
+   colour that reaches into the window makes it count as seen. */
+@supports (-moz-appearance:none){
+  .down svg{box-shadow:0 -100svh transparent}
+}
 
 /* Posts in a list. One without a picture gets the moon of the day it came out. */
 .stage>.lead+.prose{margin-top:26px}
@@ -644,8 +649,7 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
     #menu:popover-open .disc,#menu:popover-open a,#menu:popover-open::after{--turn:46deg;--low:34svh;opacity:0}
     #menu:popover-open .moon{--turn:46deg}
   }
-  /* A link below the window can be seen as far as Firefox knows: a shadow without a colour reaches
-     into it. */
+  /* For links that are still below the window, as with the arrow on the front page. */
   @supports (-moz-appearance:none){
     #menu a{box-shadow:-40vw -50svh transparent}
   }
