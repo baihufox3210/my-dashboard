@@ -4,7 +4,7 @@ use crate::app::App;
 use crate::assets;
 use crate::db::content::Track;
 use crate::faces::Faces;
-use crate::http::visitor::Visitor;
+use crate::http::visitor::{Visitor, describe_agent};
 use crate::library::{Framed, Library};
 use crate::wallpaper::{self, Device, PHONES, Shown, Wall};
 use baihu_core::astro::{lit_path, moon_phase, moon_picture, moon_pictures};
@@ -89,6 +89,26 @@ impl View {
         self.visitor.sky.unwrap_or_else(|| Sky::at(self.now))
     }
 
+    /// Belongs next to the sky, because the colours of the style sheet go by both.
+    pub fn choice(&self) -> &'static str {
+        self.visitor.sky.map_or("auto", Sky::key)
+    }
+
+    /// What the browser has to know before the style sheet is there. The empty page is white
+    /// otherwise, and so are the bars around it.
+    pub fn colours(&self, opening: bool) -> Html {
+        let wallpaper = self.library.wallpaper.as_ref();
+        let [computer, phone] = Device::ALL.map(|device| wallpaper::palette(wallpaper, device, self.sky(), self.visitor.sky.is_some()));
+        let here = if describe_agent(&self.visitor.agent).2 == "mobile" { phone } else { computer };
+        html! {
+            @if opening || here.dark { meta name="color-scheme" content="dark"; }
+            // The opening is black, also in the bars of the browser.
+            @if opening { meta name="theme-color" media=(OPENS) content="#000" data-opening; }
+            @if phone.pale != computer.pale { meta name="theme-color" media=(PHONES) content=(phone.pale); }
+            meta name="theme-color" content=(computer.pale);
+        }
+    }
+
     pub fn absolute(&self, path: &str) -> String {
         format!("{}{path}", self.visitor.base)
     }
@@ -142,21 +162,15 @@ impl Head {
 
 pub fn page(view: &View, head: &Head, main: Html) -> Html {
     let site = &view.library.site;
-    let sky = view.sky();
-    let choice = view.visitor.sky.map_or("auto", Sky::key);
     let (admin, bare) = (head.section == Section::Admin, head.section == Section::Bare);
     let fools = april_fools(view.now) && !admin;
     let public = !admin && !bare;
     let opening = public && view.visitor.arrives;
     let wall = view.library.wall.as_ref().filter(|_| public);
-    let [computer, phone] = Device::ALL.map(|device| {
-        let wallpaper = view.library.wallpaper.as_ref();
-        wallpaper::palette(wallpaper, device, sky, view.visitor.sky.is_some()).pale
-    });
     html! {
         (DOCTYPE)
         (Raw(SOURCE_NOTE))
-        html lang="zh-Hant-TW" data-sky=(sky.key()) data-choice=(choice) data-wall[wall.is_some()] {
+        html lang="zh-Hant-TW" data-sky=(view.sky().key()) data-choice=(view.choice()) data-wall[wall.is_some()] {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1";
@@ -164,13 +178,7 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
                 meta name="format-detection" content="telephone=no";
                 title { (head.title) }
                 @if !head.description.is_empty() { meta name="description" content=(head.description); }
-                @if opening {
-                    // Black from the first moment on, also in the bars of the browser.
-                    meta name="color-scheme" content="dark";
-                    meta name="theme-color" media=(OPENS) content="#000" data-opening;
-                }
-                @if phone != computer { meta name="theme-color" media=(PHONES) content=(phone); }
-                meta name="theme-color" content=(computer);
+                (view.colours(opening))
                 meta name="google-site-verification" content=(GOOGLE_VERIFICATION);
                 @match &head.canonical {
                     Some(path) => {

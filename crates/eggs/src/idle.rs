@@ -4,7 +4,9 @@ use crate::achievements::unlock;
 use crate::effects::{Effect, play};
 use baihu_core::sky::Sky;
 use baihu_dom::web_sys::{Element, Event, VisibilityState};
-use baihu_dom::{Ext, How, after, body, calm, document, every, find, frames, from_html, listen, now, on, random, root, typing, window};
+use baihu_dom::{
+    Ext, How, after, body, calm, computed, document, every, find, frames, from_html, listen, now, on, random, root, typing, window,
+};
 use std::cell::{Cell, RefCell};
 
 const AWAY: &str = "🦊 你去哪了？快回來～";
@@ -71,6 +73,7 @@ fn sleep() {
     };
     let Some(disc) = screen.one(".disc") else { return };
     let mut sky = root().attr("data-sky").and_then(|key| Sky::ALL.iter().position(|sky| sky.key() == key)).unwrap_or(0);
+    screen.set("data-choice", &root().attr("data-choice").unwrap_or_default());
     screen.set("data-sky", Sky::ALL[sky].key());
     body().add(&screen);
     SCREEN.set(Some(screen.clone()));
@@ -98,8 +101,15 @@ fn sleep() {
             }
         }
         if hits > 0 {
-            sky = (sky + 1) % Sky::ALL.len();
-            screen.set("data-sky", Sky::ALL[sky].key());
+            // Over a dark picture some of the skies look the same.
+            let before = computed(&screen, "--sky");
+            for _ in Sky::ALL {
+                sky = (sky + 1) % Sky::ALL.len();
+                screen.set("data-sky", Sky::ALL[sky].key());
+                if computed(&screen, "--sky") != before {
+                    break;
+                }
+            }
             if (0..2).all(|side| at[side] < CORNER || at[side] > room[side] - CORNER) {
                 unlock("dvd-corner");
                 play(Effect::Fireworks);

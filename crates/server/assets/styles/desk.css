@@ -127,7 +127,7 @@ body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Son
 @media (scripting:enabled){
   .pick input[type=file],.drop input[type=checkbox]{position:absolute;opacity:0;width:1px;height:1px;padding:0;pointer-events:none}
 }
-.pick:focus-within span,.drop:focus-within span{outline:2px solid currentColor;outline-offset:3px;border-radius:2px}
+:is(.pick,.drop):has(:focus-visible) span{outline:2px solid currentColor;outline-offset:3px;border-radius:2px}
 .drop input[type=checkbox]{display:inline-block;width:auto;margin:0}
 
 .row-item{border-radius:3px}
@@ -142,10 +142,11 @@ body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Son
 .movers{display:inline-flex;gap:6px}
 .movers button{min-width:34px;padding:7px 8px;text-align:center;text-decoration:none!important}
 .movers button:disabled{opacity:.3;cursor:default}
-.movers button:hover:not(:disabled){background:var(--wash);border-radius:3px}
+@media (hover:hover){.movers button:hover:not(:disabled){background:var(--wash);border-radius:3px}}
 .sortable .movers{display:none}
 .grip{flex:none;width:34px;height:40px;margin-left:-10px;display:grid;place-items:center;cursor:grab;touch-action:none;color:var(--soft)}
 .grip:hover{color:var(--ink)}
+.row-item>summary:has(.grip:active){opacity:1}
 .grip svg{width:14px;height:18px;fill:currentColor}
 .lifted{position:relative;z-index:3;background:var(--sky);box-shadow:0 0 0 1px var(--line);cursor:grabbing}
 .track{display:grid;grid-template-columns:minmax(200px,1fr) auto auto;gap:6px 22px;align-items:center;padding:9px 0}

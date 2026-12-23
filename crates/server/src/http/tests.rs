@@ -379,6 +379,27 @@ async fn the_sky_is_remembered() {
     assert!(site.get("/").await.text().contains("data-choice=\"auto\""));
 }
 
+/// Between GitHub and the guestbook people see a page that must not be the only light one, and the
+/// browser shows a white one as long as nothing says that a dark one is coming.
+#[tokio::test]
+async fn a_dark_site_is_dark_from_the_first_moment() {
+    let site = site_with(&[("GITHUB_CLIENT_ID", "Iv1.test"), ("GITHUB_CLIENT_SECRET", "secret")]);
+    let cookie = site.sign_in().await;
+    let dark = painted(1600, 900, [18, 20, 56]);
+    let form = [("screen", "computer"), ("colours", "1")];
+    assert_eq!(send_form(&site, "/admin/wallpaper", &cookie, PAGE, &form, &[("computer_file", "a.png", &dark)]).await.status, 303);
+    let colours = Regex::new(r#"data-sky="[a-z]+" data-choice="[a-z]+"|<meta name="(?:color-scheme|theme-color)"[^>]*>"#).unwrap();
+    let of = async |path: &str, sky: &str| {
+        let page = site.get_as(path, sky).await.text();
+        colours.find_iter(&page).map(|found| found.as_str().to_owned()).collect::<Vec<_>>()
+    };
+    for (sky, dark) in [("", true), ("sky=day", false), ("sky=night", true)] {
+        let passage = of("/guestbook/github/back?code=c&state=s", sky).await;
+        assert_eq!(passage, of("/guestbook", sky).await, "{sky}");
+        assert_eq!(passage.iter().any(|found| found == "<meta name=\"color-scheme\" content=\"dark\">"), dark, "{sky}");
+    }
+}
+
 #[tokio::test]
 async fn files() {
     let site = site();

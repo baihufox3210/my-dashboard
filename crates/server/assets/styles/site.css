@@ -57,9 +57,14 @@ mark{background:color-mix(in srgb,var(--ink) 20%,transparent);color:inherit;bord
 
 button,input,textarea,select{font:inherit;letter-spacing:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
-:is(a,button,summary){-webkit-tap-highlight-color:color-mix(in srgb,var(--ink) 12%,transparent)}
+/* What is pressed fades, in its own shape: browsers would light up a rectangle, which `html` turns
+   off. It fades quickly and comes back slowly, so that a short tap can be seen as well. */
+a,button,summary,label{transition:opacity .3s}
+:is(a,button:enabled,summary,[role=button],label:has([type=checkbox],[type=radio],[type=file])):active{opacity:.7;transition-duration:.1s}
+/* A finger that stays on a control does not select its words. */
+button,summary,label:has([type=checkbox],[type=radio],[type=file]){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .button{display:inline-block;background:var(--ink);color:var(--sky);border-radius:3px;padding:7px 20px;text-decoration:none;line-height:1.7}
-.button:hover{background:color-mix(in srgb,var(--ink) 86%,var(--sky))}
+@media (hover:hover){.button:hover{background:color-mix(in srgb,var(--ink) 86%,var(--sky))}}
 .button:disabled{opacity:.5;cursor:default}
 .button.quietly{background:var(--wash);color:var(--ink)}
 input,textarea,select{display:block;width:100%;background:var(--wash);border:0;border-radius:3px;padding:8px 13px;line-height:1.7}
@@ -74,8 +79,9 @@ input:autofill{box-shadow:inset 0 0 0 5em color-mix(in srgb,var(--ink) 14%,var(-
 .quiet{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* The picture. Nobody gets to see it load: it comes in when all of it is there, together with the
-   light of the hour, which would be a grey sheet without it. */
-.wall{position:fixed;z-index:-1;inset:var(--bar) 0 auto;height:calc(100vh - var(--bar));height:calc(100lvh - var(--bar));overflow:hidden;pointer-events:none}
+   light of the hour. Without anything under it that light is a white sheet, and the picture can be
+   missing: when it is late, or when the browser dropped it while nobody looked and starts over. */
+.wall{position:fixed;z-index:-1;inset:var(--bar) 0 auto;height:calc(100vh - var(--bar));height:calc(100lvh - var(--bar));overflow:hidden;pointer-events:none;background:var(--pale)}
 .wall img{display:block;width:100%;height:100%;max-width:none;object-fit:cover;object-position:var(--at);transform-origin:var(--at);scale:var(--zoom);filter:saturate(var(--vivid))}
 .wall::after{content:"";position:absolute;inset:0;background:var(--light);mix-blend-mode:multiply}
 @media (scripting:enabled){
@@ -179,7 +185,7 @@ main:has(>.more)>:is(.stage,.more){overflow-y:auto;overscroll-behavior:contain}
 .top nav a{display:flex;align-items:center;margin:0 -.1em -1px 0;padding-top:2px;border-bottom:2px solid transparent;color:var(--soft)}
 .top nav a:hover,.top nav a[aria-current]{color:var(--ink)}
 .top nav a[aria-current]::before{content:"";position:absolute;inset:auto 0 -2px;height:2px;background:var(--rainbow);view-transition-name:here}
-.top :is(a,.menu){position:relative;-webkit-tap-highlight-color:transparent}
+.top :is(a,.menu){position:relative}
 .top :is(a,.menu):focus-visible{outline:0}
 .top :is(a,.menu):focus-visible::after{content:"";position:absolute;inset:7px -9px;border:2px solid;border-radius:2px}
 
@@ -263,7 +269,7 @@ html:not([data-wall]) .introduction::after{display:none}
 .places{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px clamp(30px,2.8vw,44px);margin-top:clamp(18px,3.4vh,36px)}
 .side .places{margin-top:auto;padding-top:20px}
 .places svg{display:block;width:25px;height:25px;fill:currentColor}
-.places a:hover svg{opacity:.7}
+@media (hover:hover){.places a:hover svg{opacity:.7}}
 
 .above .moon{display:block;width:min(100%,30vh);height:auto;aspect-ratio:1;margin:0 auto clamp(12px,2.2vh,24px)}
 .docked .above .moon{view-transition-name:moon}
@@ -298,7 +304,8 @@ html:not([data-wall]) main:has(>.more) .stage>section>.label{position:sticky;top
 
 .posts.index{grid-template-columns:repeat(auto-fill,minmax(min(100%,540px),1fr))}
 .posts.index>.post{width:100%;max-width:900px;padding-bottom:clamp(16px,2vw,26px);border:1px solid var(--rim);border-radius:3px}
-.posts.index>.post:is(:hover,:focus-within){border-color:var(--soft)}
+.posts.index>.post:has(:focus-visible){border-color:var(--soft)}
+@media (hover:hover){.posts.index>.post:hover{border-color:var(--soft)}}
 .posts.index>.post>.cover{border-radius:2px 2px 0 0;border-bottom:1px solid var(--rim)}
 .posts.index>.post>:is(h3,.meta,.excerpt){margin-inline:clamp(16px,2.2vw,32px)}
 
@@ -627,6 +634,7 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   #menu:popover-open .disc{transition:transform .85s cubic-bezier(.16,.84,.26,1),opacity .26s}
   #menu:popover-open a{transition:transform .85s cubic-bezier(.16,.84,.26,1),opacity .5s calc(.1s + .05s*var(--nth)) ease-out}
   #menu:popover-open::after{transition:opacity .26s}
+  #menu:popover-open a:active{opacity:.7;transition-duration:.1s;transition-delay:0s}
   @starting-style{#menu:popover-open .disc,#menu:popover-open a,#menu:popover-open::after{--turn:46deg;--low:34svh;opacity:0}}
   /* The word somebody chose stays until the page is there, and becomes its title. */
   #menu.held a.chosen{right:auto;transform:none;transition:opacity .3s}
