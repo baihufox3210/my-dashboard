@@ -2,6 +2,7 @@
 
 use super::{distance, guess};
 use crate::db::posts::{Fields, Kind};
+use crate::pages::public::encode;
 use crate::testing::{Answer, PASSWORD, Site, USERNAME, site, site_with};
 use axum::body::Body;
 use axum::http::Request;
@@ -745,8 +746,8 @@ async fn the_front_page_has_three_pages() {
     assert_eq!(page.matches("<footer class=\"bottom\"").count(), 1);
     assert!(page.contains("</footer></div></main>"), "the footer belongs to the last page");
     for (from, to) in [("person", "introduction"), ("introduction", "latest")] {
-        let part = &page[page.find(&format!("class=\"{from} page")).unwrap()..];
-        assert!(part[..part.find("</section>").unwrap()].contains(&format!("href=\"#{to}\"")), "from {from} on to {to}");
+        let [start, end] = [format!("class=\"{from} page"), format!("id=\"{to}\"")].map(|at| page.find(&at).unwrap());
+        assert!(page[start..end].contains(&format!("href=\"#{to}\"")), "from {from} on to {to}");
     }
     let cookie = site.sign_in().await;
     let form = "site_name=S&name=N&introduction=&quote=&tags=&update_title=&update_text=&biography=&experience=&avatar_messages=";
@@ -754,6 +755,37 @@ async fn the_front_page_has_three_pages() {
     let page = site.get("/").await.text();
     assert_eq!(parts(&page), ["person page", "page"], "nothing to introduce, no empty page");
     assert!(page.contains("href=\"#latest\""));
+}
+
+#[tokio::test]
+async fn the_page_about_the_owner() {
+    let site = site();
+    let cookie = site.sign_in().await;
+    let form = |introduction: &str, biography: &str, experience: &str| {
+        let [introduction, biography, experience] = [introduction, biography, experience].map(encode);
+        format!("site_name=S&name=N&introduction={introduction}&tags=a%2Cb&biography={biography}&experience={experience}")
+    };
+    let words = "喜歡動手做，也喜歡把想法變成作品。";
+    let about = form(words, "暱稱：baihu\n座右銘：好玩就好", "2023：科展\n2024：FRC");
+    assert_eq!(site.post_as("/admin/profile", &about, &cookie).await.status, 303);
+    let page = site.get("/about").await.text();
+    let said = "<p class=\"statement\"><span>喜歡動手做，</span><span>也喜歡把想法變成作品。</span></p>";
+    for part in [
+        "<div class=\"stage story\" id=\"story\" tabindex=\"0\" role=\"region\"",
+        said,
+        "<dt class=\"two\">暱稱</dt><dd>baihu</dd>",
+        "<dt class=\"three\">座右銘</dt>",
+        "<h2 class=\"two\">經歷</h2>",
+        "<dt>2023</dt><dd>科展</dd>",
+    ] {
+        assert_eq!(page.matches(part).count(), 1, "{part}");
+    }
+    assert!(site.get("/").await.text().contains(said), "the front page says it in the same lines");
+    site.post_as("/admin/profile", &form(&words.repeat(3), "", ""), &cookie).await;
+    assert!(site.get("/about").await.text().contains(&format!("<p class=\"statement lines\" data-long>{}</p>", words.repeat(3))));
+    site.post_as("/admin/profile", &form("", "", ""), &cookie).await;
+    let page = site.get("/about").await.text();
+    assert!(page.contains("還沒寫。") && !page.contains("statement") && !page.contains("經歷"));
 }
 
 #[tokio::test]

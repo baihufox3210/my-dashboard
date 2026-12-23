@@ -12,7 +12,7 @@ use crate::library::{Entry, Hit};
 use baihu_core::astro::{illumination, moon_phase, moon_picture, moon_pictures};
 use baihu_core::limits::{GUEST_MESSAGE, MOODS, REACTIONS, mood_emoji};
 use baihu_core::sky::{moon_day, tonight};
-use baihu_core::text::{shorten, squeeze, thousands};
+use baihu_core::text::{shorten, squeeze, thousands, verses};
 use baihu_core::time::{DAY, date_label, duration, full_date, relative, taipei, to_iso};
 use maud::{DOCTYPE, Html, html};
 use serde_json::json;
@@ -60,13 +60,21 @@ fn onward(to: &str) -> Html {
     html! { a.down href=(to) aria-label="往下看" { svg viewBox="0 0 30 16" aria-hidden="true" { path d="M2 2l13 11L28 2" {} } } }
 }
 
+/// What people say about themselves, in large letters.
+fn statement(text: &str) -> Html {
+    let long = text.chars().count() > 48;
+    html! {
+        @if long { p.statement.lines data-long { (text) } }
+        @else if !text.is_empty() { p.statement { @for verse in verses(text) { span { (verse) } } } }
+    }
+}
+
 fn words(tags: &[String]) -> Html {
     html! { @if !tags.is_empty() { p.words { @for tag in tags { span { "#" (tag) } } } } }
 }
 
-/// Whose site this is: the first page of the front page, and on wide screens the left plane of
-/// the introduction, which has the tags as well.
-fn person(view: &View, tags: &[String]) -> Html {
+/// Whose site this is: the first page of the front page, and what the page about them begins with.
+fn person(view: &View) -> Html {
     let site = &view.library.site;
     html! {
         button.portrait type="button" data-messages=(json!(site.avatar_messages)) aria-label="點頭像看一句話" {
@@ -77,7 +85,6 @@ fn person(view: &View, tags: &[String]) -> Html {
         }
         h1 { (site.name) }
         @if !site.quote.is_empty() { p.quote { (site.quote) } }
-        (words(tags))
         @if !site.socials.is_empty() {
             p.places {
                 @for social in &site.socials {
@@ -118,14 +125,19 @@ pub fn home(view: &View) -> Html {
         view,
         &head,
         html! {
-            section.person.page data-page aria-label="首頁" { (person(view, &[])) (onward(if introduced { "#introduction" } else { "#latest" })) }
+            section.person.page data-page aria-label="首頁" { (person(view)) (onward(if introduced { "#introduction" } else { "#latest" })) }
             @if introduced {
                 section.introduction.page #introduction data-page tabindex="-1" aria-label="介紹" {
-                    @if !library.statement.is_empty() { p.statement data-long[library.statement.chars().count() > 48] { (library.statement) } }
-                    div.now {
-                        @if !site.update_text.is_empty() { h2.label { (site.update_title) } div.prose { (Raw(&library.update)) } }
-                        (words(&site.tags))
-                        p { a href="/about" { "更多關於我" } }
+                    div.story {
+                        (statement(&library.statement))
+                        section {
+                            @if !site.update_text.is_empty() { h2 { (site.update_title) } }
+                            div.prose {
+                                (Raw(&library.update))
+                                (words(&site.tags))
+                                p { a href="/about" { "更多關於我" } }
+                            }
+                        }
                     }
                     (onward("#latest"))
                 }
@@ -444,17 +456,13 @@ pub fn about(view: &View) -> Html {
         view,
         &head,
         html! {
-            aside.side.person data-page { (person(view, &site.tags)) (onward("#story")) }
-            div.stage #story data-page tabindex="0" role="region" aria-label="關於我" {
-                section {
-                    h2.label { "關於我" }
-                    @if library.biography.is_empty() { p.empty { "還沒寫。" } }
-                    div.prose { (Raw(&library.biography)) }
-                }
-            }
-            aside.more {
-                @if !site.introduction.is_empty() { section { h2.label { "簡單介紹" } p.lines { (site.introduction) } } }
-                @if !library.experience.is_empty() { section { h2.label { "經歷" } div.prose { (Raw(&library.experience)) } } }
+            aside.side.person { (person(view)) }
+            div.stage.story #story tabindex="0" role="region" aria-label="關於我" {
+                (statement(&site.introduction))
+                (words(&site.tags))
+                @if site.introduction.is_empty() && library.biography.is_empty() && library.experience.is_empty() { p.empty { "還沒寫。" } }
+                @if !library.biography.is_empty() { div.prose { (Raw(&library.biography)) } }
+                @if !library.experience.is_empty() { section { h2.two { "經歷" } div.prose { (Raw(&library.experience)) } } }
             }
         },
     )

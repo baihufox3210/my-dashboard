@@ -2,7 +2,7 @@
 //! single line breaks kept, bare links made clickable and raw HTML left out.
 
 use crate::highlight::highlight;
-use crate::text::{escape, escape_into, is_cjk_punctuation, shorten, squeeze};
+use crate::text::{escape, escape_into, is_cjk, is_cjk_punctuation, shorten, squeeze};
 use pulldown_cmark::{Alignment, BlockQuoteKind, CodeBlockKind, Event, Options as Extensions, Parser, Tag};
 use std::borrow::Cow;
 
@@ -38,6 +38,8 @@ pub struct Heading {
 pub struct Page {
     pub html: String,
     pub headings: Vec<Heading>,
+    /// What the lines of a profile are about.
+    pub terms: Vec<String>,
 }
 
 /// One top-level element of a page.
@@ -60,6 +62,8 @@ enum Node<'a> {
     Element(Tag<'a>, Vec<Node<'a>>),
 }
 
+/// The longest term of a profile. A Chinese character is as wide as two letters.
+const TERM: usize = 16;
 const SPOILER: &str = "||";
 const MASK: &str = "▒▒▒";
 /// Counts as white space to the parser and is taken out again afterwards; see `ease_emphasis`.
@@ -70,6 +74,22 @@ pub fn render(source: &str, options: &Options) -> Page {
     let nodes = parse(&eased);
     let mut writer = Writer::new(options, &nodes);
     writer.blocks(&nodes);
+    writer.footnotes(&nodes);
+    writer.page
+}
+
+/// A text in which people introduce themselves. If several lines begin like `暱稱：baihu`, those
+/// become terms, each with what is said about it. Everything else looks the way it does elsewhere.
+pub fn profile(source: &str, options: &Options) -> Page {
+    let eased = ease_emphasis(source);
+    let nodes = parse(&eased);
+    let mut writer = Writer::new(options, &nodes);
+    let paragraphs: Vec<Vec<Line>> =
+        nodes.iter().map(|node| if let Node::Element(Tag::Paragraph, children) = node { lines(children) } else { Vec::new() }).collect();
+    let several = paragraphs.iter().flatten().filter(|line| line.about.is_some()).count() > 1;
+    for (node, lines) in nodes.iter().zip(&paragraphs) {
+        if several && lines.iter().any(|line| line.about.is_some()) { writer.terms(lines) } else { writer.node(node) }
+    }
     writer.footnotes(&nodes);
     writer.page
 }
@@ -480,6 +500,40 @@ impl<'a> Writer<'a> {
         }
     }
 
+    /// The lines from the first term on are a list. One without a term belongs to the one before.
+    fn terms(&mut self, lines: &[Line]) {
+        let (before, list) = lines.split_at(lines.iter().position(|line| line.about.is_some()).unwrap_or(lines.len()));
+        if !before.is_empty() {
+            self.push("<p>");
+            self.lines(before);
+            self.push("</p>");
+        }
+        self.push("<dl>");
+        for said in list.chunk_by(|_, next| next.about.is_none()) {
+            let about = said[0].about.unwrap_or_default();
+            // Two or three characters are set as wide as four, as on a certificate.
+            self.push(match about.chars().count() {
+                2 if about.chars().all(is_cjk) => "<div><dt class=\"two\">",
+                3 if about.chars().all(is_cjk) => "<div><dt class=\"three\">",
+                _ => "<div><dt>",
+            });
+            escape_into(&mut self.page.html, about);
+            self.push("</dt><dd>");
+            self.lines(if said[0].is_empty() { &said[1..] } else { said });
+            self.push("</dd></div>");
+            self.page.terms.push(about.to_owned());
+        }
+        self.push("</dl>");
+    }
+
+    fn lines(&mut self, lines: &[Line]) {
+        for (index, line) in lines.iter().enumerate() {
+            self.push(if index == 0 { "" } else { "<br>" });
+            self.text(line.first);
+            self.blocks(line.rest);
+        }
+    }
+
     fn element(&mut self, tag: &Tag, children: &[Node]) {
         match tag {
             Tag::Paragraph
@@ -660,6 +714,54 @@ impl<'a> Writer<'a> {
     }
 }
 
+/// A line of a profile.
+struct Line<'n> {
+    about: Option<&'n str>,
+    /// What the line says: the rest of the text the term was in, and everything after it.
+    first: &'n str,
+    rest: &'n [Node<'n>],
+}
+
+impl Line<'_> {
+    fn is_empty(&self) -> bool {
+        self.first.is_empty() && self.rest.is_empty()
+    }
+}
+
+fn lines<'n>(paragraph: &'n [Node<'n>]) -> Vec<Line<'n>> {
+    let mut lines: Vec<Line> = Vec::new();
+    // Backwards, because a term that nothing is said about needs a line below it.
+    for nodes in paragraph.split(|node| matches!(node, Node::Break)).rev() {
+        let said_below = lines.last().is_some_and(|below| below.about.is_none());
+        let line = term(nodes).filter(|line| said_below || !line.is_empty());
+        lines.push(line.unwrap_or(Line { about: None, first: "", rest: nodes }));
+    }
+    lines.reverse();
+    lines
+}
+
+/// A line that begins with a term and a colon.
+fn term<'n>(line: &'n [Node<'n>]) -> Option<Line<'n>> {
+    let (about, first, rest) = match line {
+        [Node::Text(text), rest @ ..] => {
+            let (about, said) = text.split_once(['：', ':'])?;
+            // No address, and no time of the day.
+            let clear = text[about.len()..].starts_with('：') || said.is_empty() || said.starts_with(char::is_whitespace);
+            (about, if clear { said } else { return None }, rest)
+        }
+        [Node::Element(Tag::Strong | Tag::Emphasis, inside), rest @ ..] => match (inside.as_slice(), rest) {
+            ([Node::Text(about)], _) if about.ends_with(['：', ':']) => (about.trim_end_matches(['：', ':']), "", rest),
+            ([Node::Text(about)], [Node::Text(said), rest @ ..]) => (about.as_str(), said.trim_start().strip_prefix(['：', ':'])?, rest),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    let about = about.trim();
+    let width: usize = about.chars().map(|c| if is_cjk(c) { 2 } else { 1 }).sum();
+    let word = |c: char| c.is_alphanumeric() || matches!(c, ' ' | '-' | '.' | '/' | '&' | '\'' | '・');
+    ((1..=TERM).contains(&width) && about.chars().all(word)).then(|| Line { about: Some(about), first: first.trim_start(), rest })
+}
+
 fn top_heading(nodes: &[Node]) -> Option<u8> {
     nodes
         .iter()
@@ -786,6 +888,43 @@ mod tests {
         assert_eq!(html("3. a\n4. b"), "<ol start=\"3\"><li>a</li><li>b</li></ol>");
         let out = html("字[^a]\n\n[^a]: 註解");
         assert!(out.contains("<sup id=\"ref-1\">") && out.contains("<li id=\"note-1\"><p>註解 <a href=\"#ref-1\""), "{out}");
+    }
+
+    #[test]
+    fn profiles() {
+        let profile = |source: &str| profile(source, &Options::default());
+        let page =
+            profile("暱稱：baihu、白狐\n興趣：玩遊戲、||~~你~~||\n\n115 HCSH -> ~~真國立大學~~ FJU\n\n座標：新莊\n唯一信仰：ROG（？");
+        assert_eq!(
+            page.html,
+            format!(
+                "<dl><div><dt class=\"two\">暱稱</dt><dd>baihu、白狐</dd></div>\
+                 <div><dt class=\"two\">興趣</dt><dd>玩遊戲、{}</dd></div></dl>\
+                 <p>115 HCSH -&gt; <del>真國立大學</del> FJU</p>\
+                 <dl><div><dt class=\"two\">座標</dt><dd>新莊</dd></div><div><dt>唯一信仰</dt><dd>ROG（？</dd></div></dl>",
+                spoiler("<del>你</del>")
+            )
+        );
+        assert_eq!(page.terms, ["暱稱", "興趣", "座標", "唯一信仰"]);
+        let bold = "<dl><div><dt class=\"two\">生日</dt><dd>3/21</dd></div><div><dt>Discord</dt><dd>baihu</dd></div></dl>";
+        for source in ["**生日：**3/21\nDiscord: baihu", "**生日**：3/21\n*Discord*: baihu"] {
+            assert_eq!(profile(source).html, bold, "{source}");
+        }
+        assert_eq!(
+            profile("嗨\n興趣：\n玩遊戲\n**寫** bot\n座標：新莊").html,
+            "<p>嗨</p><dl><div><dt class=\"two\">興趣</dt><dd>玩遊戲<br><strong>寫</strong> bot</dd></div>\
+             <div><dt class=\"two\">座標</dt><dd>新莊</dd></div></dl>"
+        );
+        // One alone is a sentence, and so is what comes before a list, an address or a time.
+        for source in [
+            "他說：「好。」\n然後就走了",
+            "興趣：玩\n\n我喜歡：\n\n- 貓\n- 狗",
+            "https://a.tw/x\n12:30 起床\n我最喜歡的三件事情是：吃、睡",
+            "",
+        ] {
+            let page = profile(source);
+            assert_eq!((page.html, page.terms.len()), (html(source), 0), "{source}");
+        }
     }
 
     #[test]
