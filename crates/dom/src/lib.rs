@@ -9,7 +9,7 @@ mod time;
 
 pub use js_sys;
 pub use net::{Body, Reply, fetch, get, member, parse, send_files, submit};
-pub use time::{Timer, after, every, frames, repaint, sleep, spawn};
+pub use time::{Timer, after, animate, every, finished, frames, repaint, sleep, spawn};
 pub use wasm_bindgen;
 pub use wasm_bindgen_futures;
 pub use web_sys;

@@ -3,10 +3,14 @@
 //! the next one. The last page, or the first that does not fit the screen, is as long as it needs
 //! to be, and from there on everything scrolls as usual. A finger moves the page directly, and
 //! when it lets go the page comes to rest by itself.
+//!
+//! Between two pages the window is scrolled to the lower of them, and everything is pushed down
+//! from there. The browser can do that apart from the page and as often as the screen allows,
+//! which it cannot do for scrolling.
 
-use baihu_dom::web_sys::{Event, KeyboardEvent, MouseEvent, TouchEvent, WheelEvent};
+use baihu_dom::web_sys::{Animation, Element, Event, KeyboardEvent, MouseEvent, TouchEvent, WheelEvent};
 use baihu_dom::{
-    Ext, How, Listener, Timer, after, calm, document, find, find_all, frames, listen, member, on, root, typing, window, within,
+    Ext, How, Listener, Timer, after, animate, calm, computed, document, find, find_all, listen, member, on, root, typing, window, within,
 };
 use std::cell::{Cell, RefCell};
 
@@ -27,12 +31,14 @@ const PAUSE: f64 = 90.0;
 const BREAK: f64 = 140.0;
 /// Pixels of the wheel that turn a page, so that a finger can rest on the trackpad.
 const TURN: f64 = 24.0;
+/// A movement is described to the browser by this many places on its way.
+const PLACES: u32 = 60;
 
 #[derive(Clone, Copy)]
 struct Finger {
     x: f64,
     y: f64,
-    /// How far the page was scrolled when the finger came down.
+    /// What was seen when the finger came down.
     from: f64,
     /// Whether it moves the page here, or the browser takes care of it.
     ours: Option<bool>,
@@ -50,14 +56,20 @@ struct Wheel {
     spent: bool,
 }
 
+/// The page on its way to a place.
+struct Movement {
+    to: f64,
+    animation: Animation,
+    _over: Listener,
+}
+
 thread_local! {
     static ON_PAGE: RefCell<Vec<Listener>> = const { RefCell::new(Vec::new()) };
     static FINGER: Cell<Option<Finger>> = const { Cell::new(None) };
     static WHEEL: Cell<Wheel> = Cell::default();
-    /// Where the page is on its way to.
-    static TARGET: Cell<Option<f64>> = const { Cell::new(None) };
-    /// Counts the movements, so that a new one ends the one before.
-    static MOVEMENT: Cell<u32> = const { Cell::new(0) };
+    static MOVEMENT: RefCell<Option<Movement>> = const { RefCell::new(None) };
+    /// How far the page is pushed down while nothing moves it.
+    static PUSHED: Cell<f64> = const { Cell::new(0.0) };
     static RESTING: RefCell<Option<Timer>> = const { RefCell::new(None) };
     static LAST: Cell<f64> = const { Cell::new(0.0) };
     /// The page that fills the screen, to keep it there when the screen changes its size.
@@ -68,7 +80,7 @@ pub fn start() {
     on(&window(), "scroll", |_: Event| moved()).forever();
     on(&window(), "resize", |_: Event| {
         if let Some(stop) = SHOWN.get().and_then(|page| stops().get(page).copied()).filter(|_| !moving()) {
-            scroll_to(stop);
+            stand(stop);
         }
         moved();
     })
@@ -78,18 +90,16 @@ pub fn start() {
             return;
         };
         event.prevent_default();
-        // The page follows the focus.
         Ext::focus(&page);
+        bring(&page);
     })
     .forever();
+    // The page follows the focus. A pointer is where it wants to be already.
     on(&document(), "focusin", |event: Event| {
-        let Some(page) = within(&event, "#main>[data-page]") else { return };
-        let stops = stops();
-        let index = find_all("#main>[data-page]").iter().position(|other| *other == page);
-        let Some(stop) = index.and_then(|index| stops.get(index).copied()) else { return };
-        let here = TARGET.get().unwrap_or_else(scrolled);
-        if here < stop - 1.0 || here > stop + 1.0 && stops.last() != Some(&stop) {
-            settle(stop, (stop - scrolled()) / PUSH);
+        if within(&event, ":focus-visible").is_some()
+            && let Some(page) = within(&event, "#main>[data-page]")
+        {
+            bring(&page);
         }
     })
     .forever();
@@ -97,7 +107,8 @@ pub fn start() {
 }
 
 pub fn opened() {
-    hold();
+    MOVEMENT.take();
+    PUSHED.set(0.0);
     FINGER.set(None);
     RESTING.set(None);
     moved();
@@ -114,45 +125,106 @@ pub fn opened() {
     }));
 }
 
+fn bring(page: &Element) {
+    let stops = stops();
+    let index = find_all("#main>[data-page]").iter().position(|other| other == page);
+    let Some(stop) = index.and_then(|index| stops.get(index).copied()) else { return };
+    let here = place();
+    if here < stop - 1.0 || here > stop + 1.0 && stops.last() != Some(&stop) {
+        settle(stop, (stop - seen()) / PUSH);
+    }
+}
+
 /// Goes back to the first page. `false` when there are none.
 pub fn to_first() -> bool {
     let there = !stops().is_empty();
     if there {
-        settle(0.0, -scrolled() / PUSH);
+        settle(0.0, -seen() / PUSH);
     }
     there
+}
+
+/// Where the page is, or will be once it has come to rest.
+pub fn place() -> f64 {
+    target().unwrap_or_else(seen)
 }
 
 fn scrolled() -> f64 {
     window().scroll_y().unwrap_or_default()
 }
 
+/// The place that is at the top of the screen. All places are measured by how far the window has
+/// to be scrolled to get there.
+fn seen() -> f64 {
+    scrolled() - pushed()
+}
+
+fn pushed() -> f64 {
+    if MOVEMENT.with_borrow(Option::is_none) {
+        return PUSHED.get();
+    }
+    // `matrix(1, 0, 0, 1, 0, 123.4)`
+    let matrix = find("#main").map(|main| computed(&main, "transform")).unwrap_or_default();
+    matrix.trim_end_matches(')').rsplit(',').next().and_then(|down| down.trim().parse().ok()).unwrap_or_default()
+}
+
+fn push(by: f64) {
+    if PUSHED.replace(by) != by
+        && let Some(main) = find("#main")
+    {
+        main.css("transform", &if by == 0.0 { String::new() } else { format!("translateY({by:.2}px)") });
+    }
+}
+
 fn scroll_to(place: f64) {
-    window().scroll_to_with_x_and_y(0.0, place);
+    if (scrolled() - place).abs() > 0.5 {
+        window().scroll_to_with_x_and_y(0.0, place);
+    }
+}
+
+/// Shows a place at once, and nothing is pushed any more.
+pub fn stand(place: f64) {
+    MOVEMENT.take();
+    scroll_to(place);
+    push(0.0);
+}
+
+/// Shows a place between two pages, as if everything was one long sheet.
+fn slide(place: f64, stops: &[f64]) {
+    scroll_to(stops.iter().copied().find(|stop| *stop > place - 0.5).unwrap_or(place));
+    push(scrolled() - place);
 }
 
 fn height() -> f64 {
     window().inner_height().ok().and_then(|height| height.as_f64()).unwrap_or(800.0)
 }
 
+fn target() -> Option<f64> {
+    MOVEMENT.with_borrow(|movement| movement.as_ref().map(|movement| movement.to))
+}
+
 fn moving() -> bool {
-    TARGET.get().is_some() || FINGER.get().is_some()
+    target().is_some() || FINGER.get().is_some()
+}
+
+fn top(element: &Element) -> f64 {
+    element.get_bounding_client_rect().top()
 }
 
 /// How far to scroll for each page. Nothing where they do not fill the screen one by one.
 fn stops() -> Vec<f64> {
     let magnified = window().visual_viewport().is_some_and(|view| view.scale() > 1.01);
-    let Some(bar) = find(".top").filter(|_| !magnified && !calm()) else { return Vec::new() };
-    let hidden = bar.get_bounding_client_rect().height() - scrolled();
+    let Some(start) = find("#main").filter(|_| !magnified && !calm()).map(|main| top(&main)) else { return Vec::new() };
+    let most = (f64::from(root().scroll_height()) - height()).max(0.0);
     let mut stops = Vec::new();
     for page in find_all("#main>[data-page]") {
-        stops.push((page.get_bounding_client_rect().top() - hidden).max(0.0));
+        stops.push((top(&page) - start).clamp(0.0, most));
         // An arrow that can be seen says that the page fits and that there is another one.
         if page.one(".down").is_none_or(|arrow| arrow.client_height() == 0) {
             break;
         }
     }
-    if stops.len() < 2 { Vec::new() } else { stops }
+    if stops.last().is_none_or(|last| *last < 1.0) { Vec::new() } else { stops }
 }
 
 /// The next stop from a place.
@@ -170,8 +242,10 @@ fn rest(stops: &[f64], here: f64, before: f64) -> f64 {
 
 /// Ends the movement there is, where it is.
 fn hold() {
-    MOVEMENT.set(MOVEMENT.get() + 1);
-    TARGET.set(None);
+    let by = pushed();
+    if MOVEMENT.take().is_some() {
+        push(by);
+    }
 }
 
 fn touched(event: &TouchEvent) {
@@ -180,7 +254,7 @@ fn touched(event: &TouchEvent) {
     let only = event.touches().get(0).filter(|_| event.touches().length() == 1);
     FINGER.set(only.map(|touch| {
         let (x, y) = (f64::from(touch.client_x()), f64::from(touch.client_y()));
-        Finger { x, y, from: scrolled(), ours: None, last: (y, event.time_stamp()), speed: 0.0 }
+        Finger { x, y, from: seen(), ours: None, last: (y, event.time_stamp()), speed: 0.0 }
     }));
 }
 
@@ -208,7 +282,7 @@ fn dragged(event: &TouchEvent) {
         }
         // One swipe never goes further than the next page.
         let end = |down| beyond(&stops, finger.from, down).unwrap_or(finger.from);
-        scroll_to((finger.from + up).clamp(end(false), end(true)));
+        slide((finger.from + up).clamp(end(false), end(true)), &stops);
     }
     FINGER.set(Some(finger));
 }
@@ -221,7 +295,7 @@ fn released(event: &TouchEvent) {
         return;
     }
     let speed = if event.time_stamp() - finger.last.1 < PAUSE { finger.speed } else { 0.0 };
-    let here = scrolled();
+    let here = seen();
     let swiped = || beyond(&stops, if speed > 0.0 { here - 2.0 } else { here + 2.0 }, speed > 0.0);
     settle(if speed.abs() > QUICK { swiped().unwrap_or(here) } else { rest(&stops, here, finger.from) }, speed);
 }
@@ -235,7 +309,7 @@ fn rolled(event: &WheelEvent) {
     if event.ctrl_key() || event.shift_key() || y == 0.0 || x.abs() > y.abs() {
         return;
     }
-    let (here, down, before) = (scrolled(), y > 0.0, WHEEL.get());
+    let (here, down, before) = (seen(), y > 0.0, WHEEL.get());
     // Wheels with notches say so in a property that is older than the standard: 120 for each. On a
     // trackpad it is three times the way.
     let step = member(event, "wheelDeltaY").as_f64().unwrap_or_default();
@@ -245,16 +319,18 @@ fn rolled(event: &WheelEvent) {
     wheel.sum += y;
     if here > last + 1.0 {
         // The last page scrolls freely, but one movement does not take it away.
-        hold();
-        if here + y < last + 1.0 {
+        let kept = here + y < last + 1.0;
+        if kept || moving() {
+            stand(if kept { last } else { here });
+        }
+        if kept {
             event.prevent_default();
-            scroll_to(last);
             wheel.spent = true;
         }
         WHEEL.set(wheel);
         return;
     }
-    let target = TARGET.get();
+    let target = target();
     let next = beyond(&stops, target.unwrap_or(here), down);
     if next.is_some() || target.is_some() || wheel.spent && down {
         event.prevent_default();
@@ -274,7 +350,7 @@ fn pressed(event: &KeyboardEvent) {
     if typing() || event.default_prevented() || event.ctrl_key() || event.alt_key() || event.meta_key() {
         return;
     }
-    let here = TARGET.get().unwrap_or_else(scrolled);
+    let here = place();
     let next = match event.key().as_str() {
         // These press the button or open the fold that has the focus.
         " " if document().active_element().is_some_and(|at| matches!(at.tag_name().as_str(), "BUTTON" | "SUMMARY" | "INPUT")) => None,
@@ -285,20 +361,18 @@ fn pressed(event: &KeyboardEvent) {
     };
     if let Some(next) = next {
         event.prevent_default();
-        settle(next, (next - scrolled()) / PUSH);
+        settle(next, (next - seen()) / PUSH);
     }
 }
 
 /// The page was scrolled, here or in some other way: by the browser, the keyboard or a link.
 fn moved() {
-    let here = scrolled();
+    let here = seen();
     let before = LAST.replace(here);
-    let bar = find(".top").map_or(0.0, |bar| bar.get_bounding_client_rect().height());
-    // The controls for the music have their place on the last page.
-    root().class("docked", find("#main>#latest").is_some_and(|shelf| shelf.get_bounding_client_rect().top() < bar + 2.0));
     if moving() {
         return;
     }
+    dock(here);
     let stops = stops();
     if stops.is_empty() {
         return;
@@ -309,34 +383,49 @@ fn moved() {
     RESTING.set(between.then(|| after(REST, move || settle(rest(&stops, here, before), 0.0))));
 }
 
+/// The controls for the music have their place on the last page, and need none in the corner there.
+fn dock(place: f64) {
+    let (Some(main), Some(shelf)) = (find("#main"), find("#main>#latest")) else { return root().class("docked", false) };
+    root().class("docked", top(&shelf) - top(&main) < place + 2.0);
+}
+
 /// Starts as fast as the finger left it, or gently, and comes to rest without a jolt.
 fn settle(to: f64, speed: f64) {
     hold();
     RESTING.set(None);
-    let from = scrolled();
+    let from = seen();
     let way = to - from;
-    if way.abs() < 1.0 {
-        moved();
-        return;
-    }
-    let movement = MOVEMENT.get();
-    TARGET.set(Some(to));
+    let Some(main) = find("#main").filter(|_| way.abs() >= 1.0) else {
+        stand(to);
+        return moved();
+    };
     let long = SHORT + (LONG - SHORT) * (way.abs() / height()).min(1.0);
-    let push = (speed * long / way).clamp(0.0, 2.5);
-    let mut began = None;
-    frames(move |at| {
-        if MOVEMENT.get() != movement {
-            return false;
-        }
-        let t = ((at - *began.get_or_insert(at)) / long).min(1.0);
+    let start = (speed * long / way).clamp(0.0, 2.5);
+    scroll_to(scrolled().max(to));
+    let scroll = scrolled();
+    let places = (0..=PLACES).map(|nth| {
+        let t = f64::from(nth) / f64::from(PLACES);
         // The polynomial of the fifth degree with this speed at the start, none at the end, and
         // no acceleration at either.
-        let done = push * t + t.powi(3) * ((10.0 - 6.0 * push) + t * ((8.0 * push - 15.0) + t * (6.0 - 3.0 * push)));
-        scroll_to(from + way * done);
-        if t >= 1.0 {
-            TARGET.set(None);
-            moved();
-        }
-        t < 1.0
+        let done = start * t + t.powi(3) * ((10.0 - 6.0 * start) + t * ((8.0 * start - 15.0) + t * (6.0 - 3.0 * start)));
+        format!("translateY({:.3}px)", scroll - from - way * done)
     });
+    let Some(animation) = animate(&main, "", &[("transform", places.collect())], long, "linear") else {
+        stand(to);
+        return moved();
+    };
+    push(0.0);
+    // It stays where it ends until the window is scrolled to that place, so nobody sees that.
+    let over = on(&animation, "finish", move |_: Event| {
+        stand(to);
+        moved();
+    });
+    MOVEMENT.set(Some(Movement { to, animation, _over: over }));
+    dock(to);
+}
+
+impl Drop for Movement {
+    fn drop(&mut self) {
+        self.animation.cancel();
+    }
 }

@@ -41,6 +41,11 @@ pub fn system(view: &View, facts: &Facts) -> Html {
         "系統",
         html! {
             header.heading { h1 { "系統" } }
+            section data-fps hidden {
+                h2 { "畫面" }
+                label.check { input type="checkbox"; "顯示 FPS" }
+                p.meta { "開著的時候，每一頁的左下角都有每秒更新的次數。只在這個瀏覽器有效。" }
+            }
             section {
                 h2 { "備份" }
                 p { "每天自動備份一次資料庫，留最近 14 份。圖片、音樂和 PDF 在 " code { (view.app.config.uploads.display()) } "，要另外備份。" }

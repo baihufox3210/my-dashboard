@@ -1,6 +1,6 @@
 //! The pages everyone can see.
 
-use super::layout::{Head, Preview, Raw, Section, View, footer, framed, moon_glyph, page};
+use super::layout::{Head, Preview, Raw, Section, View, controls, footer, framed, moon_glyph, page};
 use crate::assets::WHOLE_FONT;
 use crate::db::content::Friend;
 use crate::db::guestbook;
@@ -129,8 +129,7 @@ pub fn home(view: &View) -> Html {
                         }
                         @if let Some(track) = library.tracks.first() {
                             noscript { p { (track.title) } audio controls preload="none" src=(track.file) {} }
-                            // The music, which is part of the frame, comes to stand here.
-                            div.dock {}
+                            div.dock hidden role="group" aria-label="音樂" { (controls(&library.tracks)) }
                         }
                     }
                 }
