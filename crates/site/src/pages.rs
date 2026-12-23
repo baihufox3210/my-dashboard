@@ -6,13 +6,16 @@
 //!
 //! Between two pages the window is scrolled to the lower of them, and everything is pushed down
 //! from there. The browser can do that apart from the page and as often as the screen allows,
-//! which it cannot do for scrolling.
+//! which it cannot do for scrolling. In Firefox it is the other way round: it draws anew what is
+//! pushed and keeps what is scrolled, so there the window itself goes along.
 
-use baihu_dom::web_sys::{Animation, Element, Event, KeyboardEvent, MouseEvent, TouchEvent, WheelEvent};
+use baihu_dom::web_sys::{Element, Event, KeyboardEvent, MouseEvent, TouchEvent, WheelEvent};
 use baihu_dom::{
-    Ext, How, Listener, Timer, after, animate, calm, computed, document, find, find_all, listen, member, on, root, typing, window, within,
+    Ext, How, Listener, Timer, after, animate, calm, computed, document, find, find_all, frames, listen, member, on, redraws, root, typing,
+    window, within,
 };
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 /// Milliseconds to come to rest right here, and to cross the whole screen.
 const SHORT: f64 = 420.0;
@@ -56,11 +59,21 @@ struct Wheel {
     spent: bool,
 }
 
-/// The page on its way to a place.
+/// What ends a movement before it is over.
+type Stop = Box<dyn FnOnce()>;
+
+/// The page on its way to a place, until this is dropped.
 struct Movement {
     to: f64,
-    animation: Animation,
-    _over: Listener,
+    stop: Option<Stop>,
+}
+
+impl Drop for Movement {
+    fn drop(&mut self) {
+        if let Some(stop) = self.stop.take() {
+            stop();
+        }
+    }
 }
 
 thread_local! {
@@ -207,6 +220,9 @@ pub fn stand(place: f64) {
 
 /// Shows a place between two pages, as if everything was one long sheet.
 fn slide(place: f64, stops: &[f64]) {
+    if redraws() {
+        return window().scroll_to_with_x_and_y(0.0, place);
+    }
     scroll_to(stops.iter().copied().find(|stop| *stop > place - 0.5).unwrap_or(place));
     push(scrolled() - place);
 }
@@ -416,31 +432,52 @@ fn settle(to: f64, speed: f64) {
     };
     let long = SHORT + (LONG - SHORT) * (way.abs() / height()).min(1.0);
     let start = (speed * long / way).clamp(0.0, 2.5);
-    scroll_to(scrolled().max(to));
-    let scroll = scrolled();
-    let places = (0..=PLACES).map(|nth| {
-        let t = f64::from(nth) / f64::from(PLACES);
-        // The polynomial of the fifth degree with this speed at the start, none at the end, and
-        // no acceleration at either.
+    // The polynomial of the fifth degree with this speed at the start, none at the end, and no
+    // acceleration at either.
+    let place = move |t: f64| {
         let done = start * t + t.powi(3) * ((10.0 - 6.0 * start) + t * ((8.0 * start - 15.0) + t * (6.0 - 3.0 * start)));
-        format!("translateY({:.3}px)", scroll - from - way * done)
-    });
-    let Some(animation) = animate(&main, "", &[("transform", places.collect())], long, "linear") else {
+        from + way * done
+    };
+    let Some(stop) = (if redraws() { Some(scroll_along(to, long, place)) } else { push_along(&main, to, long, place) }) else {
         stand(to);
         return moved();
     };
+    MOVEMENT.set(Some(Movement { to, stop: Some(stop) }));
+    dock(to);
+}
+
+/// Pushes everything along, past the window that is scrolled to the lower of both places.
+fn push_along(main: &Element, to: f64, long: f64, place: impl Fn(f64) -> f64) -> Option<Stop> {
+    scroll_to(scrolled().max(to));
+    let scroll = scrolled();
+    let places = (0..=PLACES).map(|nth| format!("translateY({:.3}px)", scroll - place(f64::from(nth) / f64::from(PLACES))));
+    let animation = animate(main, "", &[("transform", places.collect())], long, "linear")?;
     push(0.0);
     // It stays where it ends until the window is scrolled to that place, so nobody sees that.
     let over = on(&animation, "finish", move |_: Event| {
         stand(to);
         moved();
     });
-    MOVEMENT.set(Some(Movement { to, animation, _over: over }));
-    dock(to);
+    Some(Box::new(move || {
+        drop(over);
+        animation.cancel();
+    }))
 }
 
-impl Drop for Movement {
-    fn drop(&mut self) {
-        self.animation.cancel();
-    }
+/// Scrolls the window along, for every picture that the browser draws.
+fn scroll_along(to: f64, long: f64, place: impl Fn(f64) -> f64 + 'static) -> Stop {
+    let going = Rc::new(Cell::new(true));
+    let still = going.clone();
+    let mut since = None;
+    frames(move |at| {
+        let t = (at - *since.get_or_insert(at)) / long;
+        if still.get() && t < 1.0 {
+            window().scroll_to_with_x_and_y(0.0, place(t));
+        } else if still.get() {
+            stand(to);
+            moved();
+        }
+        still.get()
+    });
+    Box::new(move || going.set(false))
 }

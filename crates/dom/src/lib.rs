@@ -58,6 +58,12 @@ fn elements(list: &NodeList) -> Vec<Element> {
     (0..list.length()).filter_map(|index| list.get(index)?.dyn_into().ok()).collect()
 }
 
+/// Whether the browser has no layers for what moves, but draws it anew for every step together with
+/// what is around it. That is how Firefox works. It keeps what is scrolled and only moves that.
+pub fn redraws() -> bool {
+    web_sys::css::supports_with_value("-moz-appearance", "none").unwrap_or(false)
+}
+
 /// A new element that is not on the page yet.
 pub fn make(tag: &str, class: &str) -> Element {
     let element = document().create_element(tag).expect("the name of an element is valid");

@@ -6,7 +6,7 @@ use baihu_dom::js_sys::{Array, Function, Promise};
 use baihu_dom::wasm_bindgen::{JsCast, JsValue};
 use baihu_dom::wasm_bindgen_futures::{JsFuture, future_to_promise};
 use baihu_dom::web_sys::{Animation, Element, Event, HtmlImageElement};
-use baihu_dom::{Ext, How, animate, computed, document, find, find_all, finished, listen, member, root, sleep, spawn, window};
+use baihu_dom::{Ext, How, animate, computed, document, find, find_all, finished, listen, member, redraws, root, sleep, spawn, window};
 
 /// Nobody waits longer than this, in milliseconds since they asked for the page.
 const PATIENCE: f64 = 3_500.0;
@@ -65,8 +65,14 @@ async fn first(moments: &[&Promise]) -> bool {
 
 async fn lift(night: &Element, moon: &Element, mut bright: String, hurry: &Promise, hurried: bool) {
     let quick = if hurried { 0.5 } else { 1.0 };
-    let black = animate(night, "", &[("opacity", vec!["1".into(), "0".into()])], LIFTING * quick, "ease-in-out");
-    settle();
+    // Both look the same. Firefox needs half as long for a colour, and a picture that covers the
+    // window would keep it from everything else for as long as that moves.
+    let gone =
+        if redraws() { ("backgroundColor", vec!["#000".into(), "transparent".into()]) } else { ("opacity", vec!["1".into(), "0".into()]) };
+    let black = animate(night, "", &[gone], LIFTING * quick, "ease-in-out");
+    if !redraws() {
+        settle();
+    }
     if let Some((place, share)) = place().filter(|_| !hurried) {
         place.css("opacity", "0");
         let (from, to) = (moon.get_bounding_client_rect(), place.get_bounding_client_rect());

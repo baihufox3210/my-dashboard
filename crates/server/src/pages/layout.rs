@@ -225,7 +225,7 @@ fn backdrop(view: &View, wall: Option<&Wall>) -> Html {
     let Some(wall) = wall else {
         let phase = moon_phase(view.now);
         return html! {
-            div.wall.own aria-hidden="true" {
+            div.wall.own aria-hidden="true" inert {
                 img src=(moon_picture(phase)) srcset=(moon_pictures(phase)) sizes="min(48vh, 46vw)" width="960" height="960" alt="" decoding="async";
             }
         };
@@ -234,7 +234,7 @@ fn backdrop(view: &View, wall: Option<&Wall>) -> Html {
     let Shown { src, srcset, sizes } = &wall.computer;
     let phone = &wall.phone;
     html! {
-        div.wall aria-hidden="true" style=(wall.style) {
+        div.wall aria-hidden="true" inert style=(wall.style) {
             picture {
                 source media=(PHONES) srcset=(if phone.srcset.is_empty() { &phone.src } else { &phone.srcset }) sizes=[some(&phone.sizes)];
                 img src=(src) srcset=[some(srcset)] sizes=[some(sizes)] alt="" decoding="async";
