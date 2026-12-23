@@ -118,7 +118,7 @@ html:has(main:is(.askew,.rolling,.flipped,.shaking)){background:var(--deep)}
 .disc b{font:400 66px/1 var(--title);letter-spacing:.01em}
 .disc i{margin-top:2px;width:100%;text-align:center;font:700 15px/22px var(--text);letter-spacing:.5em;text-indent:.5em;background:var(--ink);color:var(--sky);border-radius:50%}
 .zerg p{position:absolute;z-index:1;top:18px;left:50%;translate:-50%;width:max-content;max-width:calc(100vw - 40px);background:var(--ink);color:var(--sky);border-radius:3px;padding:6px 18px;font-size:16px}
-.zerg button{position:absolute;left:0;top:0;width:32px;height:32px;text-align:center;font:900 30px/28px var(--text);pointer-events:auto;cursor:crosshair;touch-action:none;user-select:none}
+.zerg button{position:absolute;left:0;top:0;width:32px;height:32px;text-align:center;font:900 30px/28px var(--text);pointer-events:auto;cursor:crosshair;touch-action:none;-webkit-user-select:none;user-select:none}
 
 /* Dead until the page is loaded again. */
 .crashed,.dead{background:#000}
@@ -152,7 +152,11 @@ html:has(.panel){background:var(--sky)}
 .tools :is(button:not(.button),.upload){border:1px solid var(--line);border-radius:3px;padding:3px 12px;cursor:pointer}
 .tools :is(button:not(.button),.upload):hover{border-color:currentColor}
 .tools .button{padding:4px 16px}
-.tools :is(input:not([type=checkbox]),select){width:auto;padding:4px 10px;line-height:1.65}
+.tools :is(input:not([type=checkbox]),select){appearance:none;width:auto;min-height:32px;padding:4px 10px;line-height:1.65}
+.tools select{
+  padding-right:32px;--half:transparent calc(50% - .7px),currentColor 0 calc(50% + .7px),transparent 0;
+  background:linear-gradient(45deg,var(--half)) right 16px center/6px 6px no-repeat,linear-gradient(-45deg,var(--half)) right 11px center/6px 6px no-repeat,var(--wash);
+}
 .tools input[type=checkbox]{display:inline-block;width:auto;margin-right:4px;vertical-align:-.1em}
 .tools label{cursor:pointer}
 .tools .upload{position:relative;overflow:hidden}
@@ -206,6 +210,7 @@ html:has(.panel){background:var(--sky)}
   .complete{position:fixed;margin:auto;max-width:calc(100vw - 40px)}
   .way{display:flex;align-items:center;gap:16px;margin-top:18px}
   .way .moon-glyph{width:64px;height:64px;margin:0}
+  .tools :is(input:not([type=checkbox]),select){font-size:16px}
   .runner,.lesson,.raid{padding:20px 20px 22px}
   .runner header{column-gap:16px}
   .runner h2{font-size:23px}

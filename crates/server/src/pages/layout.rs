@@ -159,6 +159,8 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1";
+                // Phones make links out of long numbers otherwise.
+                meta name="format-detection" content="telephone=no";
                 title { (head.title) }
                 @if !head.description.is_empty() { meta name="description" content=(head.description); }
                 @if opening {

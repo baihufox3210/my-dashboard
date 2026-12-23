@@ -4,7 +4,7 @@
 
 use crate::achievements::unlock;
 use crate::{shell, terminal};
-use baihu_core::time::{MINUTE, taipei};
+use baihu_core::time::{MINUTE, day_key, local_day, taipei};
 use baihu_dom::wasm_bindgen::{JsCast, JsValue};
 use baihu_dom::wasm_bindgen_futures::JsFuture;
 use baihu_dom::web_sys::{AudioContext, Element, Event, HtmlDialogElement, HtmlInputElement, MouseEvent, OscillatorType};
@@ -112,6 +112,7 @@ pub fn opened() {
 
 fn layout() -> String {
     let templates: String = TEMPLATES.iter().map(|name| format!("<option>{name}</option>")).collect();
+    let today = day_key(local_day(now()));
     format!(
         r#"<header><h1>实时动态 记录管理</h1><button type="button" data-lesson="status">在线 0</button><nav><a href="/">返回首页</a><button type="button" data-do="refill">刷新</button></nav></header>
 <div class="tools">
@@ -119,7 +120,7 @@ fn layout() -> String {
 <button type="button" data-lesson="wrong">未完成 <b data-count="failed"></b></button>
 <button type="button" data-lesson="view">待定 <b data-count="pending"></b></button>
 <button type="button" data-lesson="delete">批量删除</button>
-<input type="date" aria-label="日期">
+<input type="date" value="{today}" aria-label="日期">
 <select aria-label="模板"><option>全部模板</option>{templates}</select>
 <input type="search" placeholder="搜索手機號" aria-label="搜索手機號">
 <button type="button" class="button" data-lesson="search">搜索</button>
