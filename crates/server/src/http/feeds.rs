@@ -49,7 +49,7 @@ pub async fn feed(State(app): State<Arc<App>>, visitor: Visitor) -> Response {
          <title>{}</title><link>{base}/</link><description>{}</description><language>zh-TW</language>\n\
          <atom:link href=\"{base}/feed.xml\" rel=\"self\" type=\"application/rss+xml\"/>\n",
         escape(&site.site_name),
-        escape(&site.introduction)
+        escape(&library.story.statement)
     );
     if let Some(changed) = library.changed() {
         let _ = writeln!(out, "<lastBuildDate>{}</lastBuildDate>", http_date(changed));

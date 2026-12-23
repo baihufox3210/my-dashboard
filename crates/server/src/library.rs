@@ -6,22 +6,23 @@ use crate::db::Db;
 use crate::db::content::{self, Friend, Site, Track, Upload, upload_name};
 use crate::db::posts::{self, Kind, Post};
 use crate::error::Result;
+use crate::figures;
 use crate::media::font::Subset;
 use crate::media::pictures::Variant;
 use crate::media::{font, pictures};
+use crate::pages::figures::draw;
 use crate::wallpaper::{self, Wall, Wallpaper};
 use baihu_core::achievements::BIG_WORDS;
 use baihu_core::crop::{COVER_RATIO, Crop};
 use baihu_core::markdown::{self, Heading, Options, Picture};
+use baihu_core::story::{self, Story};
 use baihu_core::text::{self, Stats};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 const INLINE_WIDTHS: [u32; 3] = [640, 1280, 1920];
 const COVER_WIDTHS: [u32; 4] = [640, 1280, 1920, 2560];
-/// How much of the introduction the front page shows; the rest is one link away.
-const STATEMENT: usize = 120;
 
 /// Titles that are part of the pages themselves; their characters go into the title font.
 const FIXED_TITLES: &str = "文章作品朋友關於留言近況搜尋登入管理全部篇件位則找不到這一頁現在興趣網站怎麼做的隱私出處年月日總覽流量音樂個人資料系統草稿新增編輯設定會記錄用最造訪看目呢，。？！、：「」（）…與還沒寫完回兩週瀏半來發布了什舊版本刪掉和中裝置備份程式客紀面地區從哪裡源器業加其他標籤簡單介紹我點問題桌畫事だちわたし伝板検索達成証明書閉じるメニュー";
@@ -93,10 +94,9 @@ pub struct Library {
     pub friends: Vec<Friend>,
     pub tracks: Vec<Track>,
     pub uploads: HashMap<String, Upload>,
-    pub biography: String,
-    pub update: String,
-    /// The introduction as it stands on the front page, in large letters.
-    pub statement: String,
+    pub story: Story,
+    /// What there is to show about accounts on GitHub, by their names in small letters.
+    pub accounts: BTreeMap<String, String>,
     pub wallpaper: Option<Wallpaper>,
     /// How pages show the wallpaper.
     pub wall: Option<Wall>,
@@ -116,12 +116,15 @@ impl Library {
         let (site, posts, friends, tracks, mut uploads, wallpaper) = db.read_now(|c| {
             Ok((content::site(c)?, posts::all(c)?, content::friends(c)?, content::tracks(c)?, content::uploads(c)?, wallpaper::load(c)?))
         })?;
+        let figures = db.read_now(figures::load)?;
+        let accounts = figures.iter().map(|(login, figures)| (login.clone(), draw(figures))).collect();
         for upload in uploads.values_mut().filter(|upload| upload.mime.starts_with("image/")) {
             upload.opaque = pictures::opaque(&config.uploads.join(&upload.name));
         }
         let picture = |url: &str| inline(&uploads, signer, url);
         let options = Options { site: &config.site_url, picture: &picture };
-        let own = [&site.biography, &site.update_text].map(|text| markdown::render(text, &options));
+        let story =
+            Story::read(site.story(), &story::Options { page: Options { ..options }, github: &|login| figures_of(&accounts, login) });
         let (mut articles, mut projects) = (Vec::new(), Vec::new());
         for post in posts {
             let page = markdown::render(&post.fields.body, &options);
@@ -139,17 +142,17 @@ impl Library {
             };
             if entry.post.kind == Kind::Article { articles.push(entry) } else { projects.push(entry) }
         }
-        let statement = text::shorten(&text::squeeze(&site.introduction), STATEMENT);
-        let mut titles: Vec<&str> = vec![FIXED_TITLES, BIG_WORDS, &site.site_name, &site.name, &site.quote, &site.update_title, &statement];
+        let own = story.titles();
+        let mut titles: Vec<&str> = vec![FIXED_TITLES, BIG_WORDS, &site.site_name, &site.name, &site.quote];
+        titles.extend(own.iter().map(String::as_str));
+        titles.extend(figures.values().flat_map(|figures| &figures.numbers).map(|(_, number)| number.as_str()));
         for entry in articles.iter().chain(&projects) {
             let f = &entry.post.fields;
             titles.extend([&f.title, &f.category].into_iter().chain(&f.tags).map(String::as_str));
             titles.extend(entry.headings.iter().map(|heading| heading.text.as_str()));
         }
         titles.extend(friends.iter().map(|friend| friend.name.as_str()));
-        titles.extend(own.iter().flat_map(|text| &text.headings).map(|heading| heading.text.as_str()));
         let font = Subset::new(titles.into_iter().map(str::to_owned))?;
-        let [biography, update] = own.map(|text| text.html);
         let css = stylesheet(&font.hash, wallpaper.as_ref());
         let styles = (font::hash(css.as_bytes()), crate::assets::pack(css.as_bytes(), 9));
         let wall = wallpaper.as_ref().map(|wallpaper| wallpaper::wall(wallpaper, &uploads, signer));
@@ -158,9 +161,8 @@ impl Library {
             projects,
             friends,
             tracks,
-            biography,
-            update,
-            statement,
+            story,
+            accounts,
             wallpaper,
             wall,
             font,
@@ -198,6 +200,12 @@ impl Library {
     /// Renders text that is not published, the way it will look when it is.
     pub fn render(&self, source: &str, site_url: &str) -> markdown::Page {
         markdown::render(source, &Options { site: site_url, picture: &|url| self.inline(url) })
+    }
+
+    /// The same for the introduction. Accounts that nothing is known about say so here.
+    pub fn introduction(&self, source: &str, site_url: &str) -> Story {
+        let github = |login: &str| Some(figures_of(&self.accounts, login).unwrap_or_else(|| story::unknown(login)));
+        Story::read(source, &story::Options { page: Options { site: site_url, picture: &|url| self.inline(url) }, github: &github })
     }
 
     pub fn cover(&self, entry: &Entry) -> Option<Framed> {
@@ -272,6 +280,10 @@ impl Library {
     pub fn changed(&self) -> Option<i64> {
         self.entries().map(|entry| entry.post.updated_at).max()
     }
+}
+
+fn figures_of(accounts: &BTreeMap<String, String>, login: &str) -> Option<String> {
+    accounts.get(&login.to_ascii_lowercase()).cloned()
 }
 
 fn count<'a>(names: impl Iterator<Item = &'a str>) -> Vec<(&'a str, usize)> {

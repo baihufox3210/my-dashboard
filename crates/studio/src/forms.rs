@@ -3,7 +3,7 @@
 use crate::pictures;
 use baihu_dom::wasm_bindgen::JsCast;
 use baihu_dom::web_sys::{BeforeUnloadEvent, Element, Event, HtmlFormElement, SubmitEvent, css};
-use baihu_dom::{Ext, How, document, find_all, listen, on, say, sleep, spawn, window, within};
+use baihu_dom::{Ext, How, Reply, document, find_all, listen, make, on, say, sleep, spawn, window, within};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -37,8 +37,8 @@ fn grow() {
     }
 }
 
-/// Asks before changes are lost.
-fn warn(form: &Element) {
+/// Asks before changes are lost. Says whether there are any.
+pub fn warn(form: &Element) -> Rc<Cell<bool>> {
     let changed = Rc::new(Cell::new(false));
     for kind in ["input", "change"] {
         let changed = changed.clone();
@@ -52,12 +52,30 @@ fn warn(form: &Element) {
     }
     let sent = changed.clone();
     on(form, "submit", move |_: SubmitEvent| sent.set(false)).forever();
+    let lost = changed.clone();
     on(&window(), "beforeunload", move |event: BeforeUnloadEvent| {
-        if changed.get() {
+        if lost.get() {
             event.prevent_default();
         }
     })
     .forever();
+    changed
+}
+
+/// Says why something was not saved.
+pub fn explain(place: &Element, reply: &Result<Reply, String>) {
+    match reply {
+        Ok(reply) if reply.status == 401 => {
+            place.say("登入過期了。");
+            let link = make("a", "");
+            link.set("href", "/login?next=/admin");
+            link.set("target", "_blank");
+            link.say("在新分頁登入");
+            place.add(&link);
+        }
+        Ok(reply) => place.say(&reply.problem()),
+        Err(problem) => place.say(problem),
+    }
 }
 
 /// There is always one empty row left.

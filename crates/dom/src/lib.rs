@@ -5,11 +5,13 @@
 //! they turn into `None` instead of errors.
 
 mod net;
+mod sight;
 mod time;
 
 pub use js_sys;
 pub use net::{Body, Reply, fetch, get, member, parse, send_files, submit};
-pub use time::{Timer, after, animate, every, finished, frames, repaint, sleep, spawn};
+pub use sight::{Sight, seen};
+pub use time::{Timer, after, animate, every, finished, frames, repaint, rest, sleep, spawn};
 pub use wasm_bindgen;
 pub use wasm_bindgen_futures;
 pub use web_sys;

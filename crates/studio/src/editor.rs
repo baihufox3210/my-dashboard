@@ -1,20 +1,19 @@
 //! Writing a post: the preview, saving while writing, and publishing.
 
+use crate::forms::explain;
 use crate::pictures;
-use crate::preview::Preview;
+use crate::preview::Desk;
 use crate::source::{self, Source};
-use baihu_core::markdown::plain;
+use baihu_core::markdown::{Block, Options, blocks, plain};
 use baihu_core::text::stats;
 use baihu_core::time::relative;
 use baihu_dom::js_sys::{JSON, Object, Reflect};
 use baihu_dom::wasm_bindgen::{JsCast, JsValue};
 use baihu_dom::web_sys::{
-    BeforeUnloadEvent, Element, Event, EventTarget, FormData, HtmlElement, HtmlFormElement, KeyboardEvent, MouseEvent, PageTransitionEvent,
-    SubmitEvent, VisibilityState,
+    BeforeUnloadEvent, Element, Event, FormData, HtmlElement, HtmlFormElement, KeyboardEvent, MouseEvent, PageTransitionEvent, SubmitEvent,
+    VisibilityState,
 };
-use baihu_dom::{
-    Ext, Reply, Store, Timer, after, document, find, frames, make, member, now, on, parse, sleep, spawn, submit, window, within,
-};
+use baihu_dom::{Ext, Reply, Store, Timer, after, document, find, make, member, now, on, parse, sleep, spawn, submit, window, within};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -39,7 +38,6 @@ struct Editor {
     form: HtmlFormElement,
     key: String,
     source: Rc<Source>,
-    preview: Option<Preview>,
     state: Element,
     problem: Element,
     /// When the first change since the last save was made.
@@ -51,16 +49,21 @@ struct Editor {
     leaving: Cell<bool>,
     timer: RefCell<Option<Timer>>,
     copying: RefCell<Option<Timer>>,
-    drawing: Cell<bool>,
-    scrolling: Cell<bool>,
 }
 
 pub fn start() {
     let Some(form) = find("form[data-editor]").and_then(|form| form.dyn_into::<HtmlFormElement>().ok()) else { return };
-    let (Some(source), Some(state), Some(problem)) = (source::main(), form.one(".state"), form.one(".problem")) else { return };
+    let (Some(source), Some(state), Some(problem)) = (source::of(&form), form.one(".state"), form.one(".problem")) else { return };
+    let words = form.one("[data-words]");
+    let count = move |text: &str| {
+        if let Some(words) = &words {
+            let count = stats(&plain(text));
+            words.say(&format!("{} 字，約 {} 分鐘", count.words, count.minutes));
+        }
+    };
+    let _ = Desk::attach(&form, source.clone(), read, count);
     let editor = Rc::new(Editor {
         key: format!("article-draft:{}", form.attr("data-editor").unwrap_or_default()),
-        preview: form.one("[data-preview]").map(|root| Preview::attach(root, &source.text())),
         form,
         source,
         state,
@@ -72,8 +75,6 @@ pub fn start() {
         leaving: Cell::new(false),
         timer: RefCell::default(),
         copying: RefCell::default(),
-        drawing: Cell::new(false),
-        scrolling: Cell::new(false),
     });
     editor.offer_copy();
     editor.listen();
@@ -84,16 +85,15 @@ pub fn start() {
     }
 }
 
+fn read(source: &str) -> Vec<Block> {
+    let site = window().location().origin().unwrap_or_default();
+    blocks(source, &Options { site: &site, picture: &pictures::known })
+}
+
 impl Editor {
     fn listen(self: &Rc<Self>) {
         let editor = self.clone();
-        on(&self.form, "input", move |event: Event| {
-            if within(&event, "[name=body]").is_some() {
-                editor.draw_soon();
-            }
-            editor.touched();
-        })
-        .forever();
+        on(&self.form, "input", move |_: Event| editor.touched()).forever();
         let editor = self.clone();
         on(&self.form, "change", move |_: Event| editor.touched()).forever();
         let editor = self.clone();
@@ -123,38 +123,9 @@ impl Editor {
         })
         .forever();
         self.listen_to_page();
-        self.listen_to_views();
     }
 
     fn listen_to_page(self: &Rc<Self>) {
-        let editor = self.clone();
-        on(&document(), "selectionchange", move |_: Event| {
-            if let (Some(preview), Some((row, y))) = (&editor.preview, editor.source.caret()) {
-                preview.reveal(row as f64, y);
-            }
-        })
-        .forever();
-        // On wide screens the text scrolls on its own plane, on others with the window.
-        let mut moving: Vec<(EventTarget, &str)> = vec![(window().into(), "scroll"), (window().into(), "resize")];
-        moving.extend(self.form.one(".stage").map(|stage| (stage.into(), "scroll")));
-        for (what, kind) in moving {
-            let editor = self.clone();
-            on(&what, kind, move |_: Event| {
-                if editor.scrolling.replace(true) {
-                    return;
-                }
-                let editor = editor.clone();
-                frames(move |_| {
-                    editor.scrolling.set(false);
-                    if let Some(preview) = &editor.preview {
-                        let y = window().inner_height().ok().and_then(|height| height.as_f64()).unwrap_or(800.0) * 0.4;
-                        preview.follow(editor.source.line_at(y), y);
-                    }
-                    false
-                });
-            })
-            .forever();
-        }
         let editor = self.clone();
         on(&document(), "visibilitychange", move |_: Event| {
             if document().visibility_state() == VisibilityState::Hidden && editor.changed.get().is_some() {
@@ -189,44 +160,6 @@ impl Editor {
             }
         })
         .forever();
-    }
-
-    /// Smaller screens have no room for the text and the preview, so there is a switch.
-    fn listen_to_views(self: &Rc<Self>) {
-        let Some(views) = self.form.one(".views") else { return };
-        views.show(true);
-        self.form.set("data-show", "write");
-        let form = self.form.clone();
-        on(&views.clone(), "click", move |event: MouseEvent| {
-            let Some(chosen) = within(&event, "[data-show]").and_then(|button| button.attr("data-show")) else { return };
-            form.set("data-show", &chosen);
-            for button in views.all("[data-show]") {
-                button.set("aria-pressed", if button.attr("data-show").as_ref() == Some(&chosen) { "true" } else { "false" });
-            }
-        })
-        .forever();
-    }
-
-    fn draw_soon(self: &Rc<Self>) {
-        if self.drawing.replace(true) {
-            return;
-        }
-        let editor = self.clone();
-        frames(move |_| {
-            editor.drawing.set(false);
-            let text = editor.source.text();
-            if let Some(preview) = &editor.preview {
-                preview.draw(&text);
-                if let Some((row, y)) = editor.source.caret() {
-                    preview.reveal(row as f64, y);
-                }
-            }
-            if let Some(place) = editor.form.one("[data-words]") {
-                let count = stats(&plain(&text));
-                place.say(&format!("{} 字，約 {} 分鐘", count.words, count.minutes));
-            }
-            false
-        });
     }
 
     // Saving.
@@ -321,24 +254,12 @@ impl Editor {
         self.state.say("還沒存到，內容先留在這台裝置上");
         match reply {
             Ok(reply) if reply.status == 409 => self.ask_which(),
-            Ok(reply) if reply.status == 401 => {
-                self.problem.say("登入過期了。");
-                let link = make("a", "");
-                link.set("href", "/login?next=/admin");
-                link.set("target", "_blank");
-                link.say("在新分頁登入");
-                self.problem.add(&link);
-                self.save_after(AGAIN);
-            }
-            Ok(reply) => {
-                self.problem.say(&reply.problem());
+            reply => {
+                explain(&self.problem, &reply);
                 // The server will not like the same text any better later on.
-                if reply.status >= 500 {
-                    self.save_after(AGAIN);
+                if reply.is_ok_and(|reply| reply.status != 401 && reply.status < 500) {
+                    return;
                 }
-            }
-            Err(problem) => {
-                self.problem.say(&problem);
                 self.save_after(AGAIN);
             }
         }

@@ -5,6 +5,7 @@ mod db;
 mod eggs;
 mod error;
 mod faces;
+mod figures;
 mod geo;
 mod http;
 mod import;

@@ -119,6 +119,7 @@ fn read_site(profile: &Value, settings: &Value) -> Site {
         socials: socials.unwrap_or(fallback.socials),
         tags: words(profile, "tags"),
         avatar_messages: if known { words(profile, "avatarMessages") } else { fallback.avatar_messages },
+        story: None,
         update_title: or(text(profile, "updateTitle"), fallback.update_title),
         update_text: if known { text(profile, "updateText") } else { fallback.update_text },
         biography: text(settings, "biography"),

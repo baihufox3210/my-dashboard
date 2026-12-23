@@ -235,23 +235,102 @@ html:not([data-wall]) .introduction::after{display:none}
 .statement[data-long]{max-width:30em;font-size:clamp(25px,2.6vw,44px);line-height:1.7}
 .statement span{display:block}
 
-/* What people say about themselves. All of it begins at one line, and what a part is about hangs
-   to the left of that. */
-.story section>h2{font:400 clamp(17px,1.25vw,21px)/1.6 var(--title);letter-spacing:.045em;color:var(--soft)}
-.story .words{justify-content:flex-start;margin-top:0;color:var(--soft)}
-.story .prose{max-width:40em}
-.story>.words{margin-top:clamp(12px,2vh,20px)}
-.story>.prose{margin-top:clamp(24px,4.4vh,48px)}
-.story>section{margin-top:clamp(24px,4.4vh,48px)}
-@supports (grid-template-columns:subgrid){
-  .story{display:grid;grid-template-columns:fit-content(11em) minmax(0,1fr);align-content:start;column-gap:clamp(24px,2.7vw,48px)}
-  .story>*,.story>section>.prose{grid-column:2}
-  .story>section{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:baseline}
+/* What somebody says about themselves. All of it begins at one line, and where there is room what
+   a part is about hangs to the left of that. */
+main>.story,.more.story{container:story/inline-size}
+:is(main,form)>.story>.statement{font-size:clamp(24px,8.4cqi,37px)}
+:is(main,form)>.story>.statement[data-long]{font-size:clamp(21px,3.2cqi,30px)}
+.story>*{--name:0px;--gap:0px;margin-left:calc(var(--name) + var(--gap))}
+.story>*+*{margin-top:clamp(16px,2.6vh,28px)}
+.story>.shell{margin-top:clamp(24px,4.2vh,44px)}
+.story>.words{justify-content:flex-start;color:var(--soft)}
+.story>section{margin:clamp(44px,8vh,84px) 0 0}
+.story .prose{max-width:none}
+.story section>h2{margin-bottom:14px;font:400 clamp(18px,1.3vw,22px)/1.6 var(--title);letter-spacing:.045em}
+.story h2 a{text-decoration-color:transparent}
+.story h2 a:hover{text-decoration-color:currentColor}
+@container story (min-width:42em){
+  :is(main,form)>.story>.statement:not([data-long]){font-size:clamp(34px,5.1cqi,50px)}
+  .story>*{--name:clamp(82px,11cqi,104px);--gap:clamp(20px,5cqi,44px)}
+  .story>section{display:grid;grid-template-columns:var(--name) minmax(0,1fr);column-gap:var(--gap);align-items:baseline}
+  .story section>h2{margin:0;color:var(--soft)}
 }
-.introduction .story{grid-template-columns:fit-content(11em) auto}
-.introduction .story>section{margin-top:clamp(28px,5.4vh,60px)}
-.introduction .story h2{font-size:clamp(19px,1.45vw,24px);line-height:1.6}
-.introduction .story .prose>*+*{margin-top:clamp(12px,2vh,20px)}
+/* On the front page the terminal stands beside the sentence. */
+@media (min-width:1080px){
+  .introduction .story:has(>.shell){display:grid;grid-template:repeat(9,auto) 1fr/minmax(0,1fr) auto;column-gap:clamp(48px,7vw,140px);width:100%}
+  .introduction .story:has(>.shell)>*{grid-column:1;justify-self:start}
+  .introduction .story>.shell{grid-area:1/2/-1/3;align-self:center;margin:0;font-size:clamp(15px,1.15vw,20px)}
+  .introduction .story>:not(.statement,.shell){font-size:clamp(17px,1.05vw,21px)}
+}
+
+.rows{display:grid;grid-template-columns:minmax(5.6em,max-content) minmax(0,1fr);gap:2px 1.9em;margin:0}
+.rows>div{display:contents}
+.rows dt{color:var(--soft)}
+.rows dd{margin:0;text-wrap:pretty}
+.rows.wide{font-size:16px}
+.rows.wide dt{color:inherit}
+.rows.wide dd{color:var(--soft)}
+.story .kit{margin-right:-1.3em;padding:0;list-style:none;text-wrap:balance;text-autospace:no-autospace}
+.story .kit li{display:inline-block;margin:0 1.3em 0 0}
+
+.projects{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(228px,24%)),1fr));gap:clamp(28px,4.6vh,46px) clamp(28px,7cqi,56px)}
+.projects article{position:relative}
+.story .projects h3{margin:0;font-size:clamp(20px,1.6vw,25px)}
+.projects h3 a{text-decoration:none}
+.projects h3 a::after{content:"";position:absolute;inset:0}
+.projects article:hover h3 a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
+.projects p{margin-top:6px;font-size:16px;line-height:1.85;text-wrap:pretty}
+.projects .kit{margin-top:6px;font-size:15px;color:var(--soft)}
+
+/* A terminal without its window: what was typed, and what came back. */
+.story .shell{margin-bottom:0;padding:0;overflow:visible;background:none;color:var(--soft);font:15px/1.9 var(--code);letter-spacing:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.shell>*{display:block}
+.shell :is(i,b){font-style:normal;font-weight:400}
+.shell b{color:var(--ink)}
+.shell button b{display:inline-block;width:.6em;height:1.2em;vertical-align:-.24em;background:currentColor;animation:blink 1.1s steps(1) 9}
+@keyframes blink{50%{opacity:0}}
+/* The site program says when somebody sees it for the first time, and then it is typed. */
+.shell[data-live]>*{opacity:0}
+.shell[data-live=wait] button b{animation:none}
+.shell[data-live=run]>*{animation:written 1ms var(--at) forwards}
+.shell[data-live=run]>:has(b){position:relative;animation-delay:calc(var(--at) - .35s)}
+.shell[data-live=run]>span>b{animation:typed calc(45ms*var(--keys)) var(--at) steps(var(--keys)) backwards}
+.shell[data-live=run]>span:has(b)::after{content:"";position:absolute;top:.35em;left:2ch;width:.6em;height:1.2em;background:var(--ink);opacity:0;
+  animation:waiting calc(45ms*var(--keys) + .6s) calc(var(--at) - .35s),along calc(45ms*var(--keys)) var(--at) steps(var(--keys)) both}
+@keyframes written{to{opacity:1}}
+@keyframes typed{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes waiting{from,to{opacity:1}}
+@keyframes along{to{transform:translateX(calc(1ch*var(--keys)))}}
+
+/* A year as a sky, with a star for every day. */
+.figures{display:grid;grid-template-columns:repeat(6,auto);justify-content:space-between;gap:18px 24px;margin:0}
+.figures div{display:flex;flex-direction:column-reverse}
+.figures dt{font-size:14px;line-height:1.6;color:var(--soft)}
+.figures dd{margin:0;font:400 clamp(24px,2vw,32px)/1.3 var(--title);letter-spacing:.02em}
+.year svg{display:block;width:100%;height:auto;overflow:visible;fill:none;stroke:currentColor;stroke-linecap:round}
+.year path{vector-effect:non-scaling-stroke}
+.year [data-busy="0"]{stroke-width:1.4px;opacity:.3}
+.year [data-busy="1"]{stroke-width:3px;opacity:.62}
+.year [data-busy="2"]{stroke-width:4.4px;opacity:.8}
+.year [data-busy="3"]{stroke-width:6px}
+.year [data-busy="4"]{stroke-width:8.4px}
+.year p{position:relative;height:1.8em;margin-top:10px;font-size:14px;color:var(--soft)}
+.year span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.shares{display:grid;grid-template-columns:minmax(5.6em,max-content) minmax(0,1fr);gap:2px 1.9em;margin:0}
+.shares>div{display:contents}
+.shares dt{color:var(--soft)}
+.shares dd{display:flex;align-items:center;gap:14px;margin:0;font-size:15px}
+.shares dd::before{content:"";flex:none;width:calc(var(--share)*.84);height:2px;border-radius:1px;background:currentColor}
+@container story (max-width:36em){
+  .figures{grid-template-columns:repeat(3,auto)}
+  .figures dd{font-size:26px}
+}
+@container story (max-width:28em){
+  .rows.wide{display:block}
+  .rows.wide>div{display:block}
+  .rows.wide>div+div{margin-top:12px}
+  .year span:nth-child(even){display:none}
+}
 
 /* The picture is clear around the owner and closes towards the words. */
 @media (min-width:760px){
@@ -267,8 +346,6 @@ html:not([data-wall]) .introduction::after{display:none}
   main:has(>.story)>.side{position:static;height:100%;margin:0;justify-content:flex-end;padding-bottom:calc(var(--below) - var(--foot))}
   main>.story{height:100%;overflow-y:auto;overscroll-behavior:contain;align-content:safe center;padding:clamp(30px,6vh,70px) var(--edge) clamp(30px,6vh,70px) clamp(44px,5vw,96px)}
 }
-main>.story>.statement{font-size:clamp(28px,2.7vw,50px)}
-main>.story>.statement[data-long]{font-size:clamp(21px,1.7vw,30px)}
 
 /* The footer sticks to the viewport only within the last page. */
 #latest{display:flex;flex-direction:column}
@@ -721,18 +798,13 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   .introduction{grid-template-rows:auto minmax(110px,1fr);justify-items:stretch;padding:clamp(34px,8.5svh,80px) var(--edge) 0}
   html:not([data-wall]) .introduction{padding-bottom:96px}
   .introduction::after{margin:0 calc(-1*var(--edge))}
-  .story,.story>section{display:block}
-  .story>section{margin-top:clamp(30px,6svh,52px)}
-  .story section>h2,.introduction .story h2{margin-bottom:14px;font-size:20px;color:inherit}
+  .story section>h2{font-size:21px}
   main:has(>.story){--from:10px;--to:calc(min(8svh,72px) + 200px);--into:var(--sky-veil)}
   main:has(>.story)>.side{padding:min(8svh,72px) var(--edge) 30px;background:none}
   .side>.portrait{width:min(34vw,132px)}
   .side.person h1{margin-top:14px;font-size:46px}
   .side>.places{margin-top:18px}
   main>.story{padding-top:22px;background:none}
-  main>.story>.statement{font-size:clamp(26px,7.6vw,34px)}
-  main>.story>.statement[data-long]{font-size:21px}
-  main>.story>.prose{margin-top:36px}
   .statement{font-size:clamp(28px,8.6vw,38px)}
   .statement[data-long]{font-size:23px}
   .shelf{display:flex;flex-direction:column;align-items:stretch}

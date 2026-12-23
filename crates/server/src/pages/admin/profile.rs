@@ -1,20 +1,11 @@
-//! Who the owner is, and what the pages say about them.
+//! Who the owner is, and what they say about themselves. That is code, and next to it is the page
+//! it makes, as in the editor.
 
-use super::{Tab, desk, picture_field};
+use super::{Tab, notice, picture_field, tabs};
 use crate::db::content::{Site, Social};
-use crate::pages::layout::View;
+use crate::pages::layout::{Head, Raw, Section, View, page};
 use baihu_core::limits;
 use maud::{Html, html};
-
-/// A Markdown text with the same help as in the editor.
-fn source(name: &str, label: &str, value: &str, limit: usize, rows: u32) -> Html {
-    html! {
-        div.field {
-            label for=(name) { (label) }
-            div.source.small data-markdown { textarea id=(name) name=(name) rows=(rows) maxlength=(limit) spellcheck="false" { (value) } }
-        }
-    }
-}
 
 fn social(entry: &Social) -> Html {
     html! {
@@ -27,30 +18,45 @@ fn social(entry: &Social) -> Html {
 
 pub fn profile(view: &View, site: &Site, problem: &str) -> Html {
     let blank = Social::default();
-    desk(
+    let story = view.library.introduction(site.story(), &view.app.config.site_url);
+    page(
         view,
-        Tab::Profile,
-        "個人資料",
+        &Head::hidden(view, "個人資料", Section::Admin),
         html! {
-            header.heading { h1 { "個人資料" } }
-            form.write.profile method="post" action="/admin/profile" enctype="multipart/form-data" data-unsaved {
-                p.problem role="alert" { (problem) }
-                (picture_field("avatar", &site.avatar, None, "頭像"))
-                label { "名字" input name="name" required value=(site.name) maxlength=(limits::NAME); }
-                label { "網站名稱，改掉之後左上角的 logo 會換成一般文字" input name="site_name" required value=(site.site_name) maxlength=(limits::SITE_NAME); }
-                label { "介紹，會出現在「關於」和搜尋結果" textarea name="introduction" rows="3" maxlength=(limits::INTRODUCTION) { (site.introduction) } }
-                label { "座右銘" input name="quote" value=(site.quote) maxlength=(limits::QUOTE); }
-                label { "近況的標題" input name="update_title" value=(site.update_title) maxlength=(limits::UPDATE_TITLE); }
-                (source("update_text", "近況", &site.update_text, limits::UPDATE_TEXT, 4))
-                (source("biography", "關於我", &site.biography, limits::BIOGRAPHY, 10))
-                label { "興趣，用逗號或頓號分開" input name="tags" value=(site.tags.join("、")); }
-                fieldset.pairs data-pairs {
-                    legend { "連結" }
-                    @for entry in site.socials.iter().chain([&blank]) { (social(entry)) }
+            (tabs(Tab::Profile, false))
+            form.editor method="post" action="/admin/profile" enctype="multipart/form-data" data-introduction autocomplete="off" {
+                aside.side {
+                    div.commands {
+                        a.back href="/admin" { "回" (Tab::Overview.label()) }
+                        p.state role="status" { (notice(&view.visitor.address).unwrap_or_default()) }
+                        span.views hidden { button type="button" data-show="write" aria-pressed="true" { "寫" } button type="button" data-show="read" aria-pressed="false" { "看" } }
+                        button.button { "儲存" }
+                    }
+                    div.particulars {
+                        div.write {
+                            (picture_field("avatar", &site.avatar, None, "頭像"))
+                            label { "名字" input name="name" required value=(site.name) maxlength=(limits::NAME); }
+                            label { "座右銘" input name="quote" value=(site.quote) maxlength=(limits::QUOTE); }
+                            fieldset.pairs data-pairs {
+                                legend { "連結" }
+                                @for entry in site.socials.iter().chain([&blank]) { (social(entry)) }
+                            }
+                            label { "點頭像會說的話，一行一句" textarea name="avatar_messages" rows="5" { (site.avatar_messages.join("\n")) } }
+                            label { "網站名稱，改掉之後左上角的 logo 會換成一般文字" input name="site_name" required value=(site.site_name) maxlength=(limits::SITE_NAME); }
+                        }
+                    }
                 }
-                label { "點頭像會說的話，一行一句" textarea name="avatar_messages" rows="5" { (site.avatar_messages.join("\n")) } }
-                button.button { "儲存" }
+                div.stage {
+                    h1.quiet { "個人資料" }
+                    p.problem role="alert" { (problem) }
+                    div.source data-markdown="introduction" {
+                        textarea name="story" aria-label="自我介紹的代碼" rows="40" maxlength=(limits::STORY) spellcheck="false" placeholder="# 一句介紹自己的話" { (site.story()) }
+                    }
+                    p.hint.meta { "跟 GitHub 的 README 一樣用 Markdown 和 HTML 寫，輸入 " code { "/" } " 可以加終端機、專案和 GitHub 數據。" }
+                }
+                div.more.story data-preview { (Raw(&story.opening())) (Raw(&story.parts())) }
             }
+            @for (login, figures) in &view.library.accounts { template data-github=(login) { (Raw(figures)) } }
         },
     )
 }

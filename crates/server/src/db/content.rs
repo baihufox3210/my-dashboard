@@ -5,6 +5,7 @@ use crate::error::{Error, Result};
 use baihu_core::crop::Crop;
 use baihu_core::limits;
 use rusqlite::{Connection, OptionalExtension, Row};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -37,12 +38,17 @@ pub struct Social {
 pub struct Site {
     pub site_name: String,
     pub name: String,
-    pub introduction: String,
     pub quote: String,
     pub avatar: String,
     pub socials: Vec<Social>,
-    pub tags: Vec<String>,
     pub avatar_messages: Vec<String>,
+    /// The introduction, written as code; see `baihu_core::story`. It has a setting of its own,
+    /// which programs from before it do not touch. Nothing means that there never was one.
+    #[serde(skip)]
+    pub story: Option<String>,
+    /// What those programs show in its place.
+    pub introduction: String,
+    pub tags: Vec<String>,
     pub update_title: String,
     pub update_text: String,
     pub biography: String,
@@ -66,6 +72,7 @@ impl Default for Site {
             avatar_messages: ["嗨，歡迎來逛逛！ (｡•̀ᴗ-)✧", "今天也要保持好奇心！ (ง •̀_•́)ง", "謝謝你來看我的網站～ (´▽`ʃ♡ƪ)"]
                 .map(Into::into)
                 .into(),
+            story: None,
             update_title: "最近在做什麼".into(),
             update_text: "目前專注在機器人、程式與新點子的實作。".into(),
             biography: String::new(),
@@ -74,17 +81,12 @@ impl Default for Site {
 }
 
 impl Site {
+    pub fn story(&self) -> &str {
+        self.story.as_deref().unwrap_or_default()
+    }
+
     pub fn clean(mut self) -> Result<Self> {
-        for text in [
-            &mut self.site_name,
-            &mut self.name,
-            &mut self.introduction,
-            &mut self.quote,
-            &mut self.avatar,
-            &mut self.update_title,
-            &mut self.update_text,
-            &mut self.biography,
-        ] {
+        for text in [&mut self.site_name, &mut self.name, &mut self.quote, &mut self.avatar].into_iter().chain(&mut self.story) {
             *text = text.trim().replace("\r\n", "\n");
         }
         self.socials.retain(|social| !social.name.trim().is_empty() || !social.url.trim().is_empty());
@@ -94,13 +96,10 @@ impl Site {
         }
         too_long("網站名稱", &self.site_name, limits::SITE_NAME)?;
         too_long("名字", &self.name, limits::NAME)?;
-        too_long("一句介紹", &self.introduction, limits::INTRODUCTION)?;
         too_long("座右銘", &self.quote, limits::QUOTE)?;
-        too_long("近況標題", &self.update_title, limits::UPDATE_TITLE)?;
-        too_long("近況內容", &self.update_text, limits::UPDATE_TEXT)?;
-        too_long("關於我", &self.biography, limits::BIOGRAPHY)?;
-        if self.socials.len() > limits::SOCIALS || self.avatar_messages.len() > limits::AVATAR_MESSAGES || self.tags.len() > limits::TAGS {
-            return Err(Error::invalid("連結、標籤或頭像小語太多了。"));
+        too_long("自我介紹", self.story(), limits::STORY)?;
+        if self.socials.len() > limits::SOCIALS || self.avatar_messages.len() > limits::AVATAR_MESSAGES {
+            return Err(Error::invalid("連結或頭像小語太多了。"));
         }
         for social in &mut self.socials {
             social.name = social.name.trim().to_owned();
@@ -113,9 +112,6 @@ impl Site {
         }
         for message in &self.avatar_messages {
             too_long("頭像小語", message, limits::AVATAR_MESSAGE)?;
-        }
-        for tag in &self.tags {
-            too_long("標籤", tag, limits::TAG)?;
         }
         if !self.avatar.is_empty() && !is_upload(&self.avatar) {
             return Err(Error::invalid("頭像必須先上傳到這個網站。"));
@@ -138,12 +134,45 @@ pub fn save_setting(connection: &Connection, key: &str, value: &str, now: i64) -
         .map(drop)
 }
 
+fn read<T: DeserializeOwned>(connection: &Connection, key: &str) -> rusqlite::Result<Option<T>> {
+    Ok(setting(connection, key)?.and_then(|text| serde_json::from_str(&text).ok()))
+}
+
+fn write(connection: &Connection, key: &str, value: &impl Serialize, now: i64) -> rusqlite::Result<()> {
+    save_setting(connection, key, &serde_json::to_string(value).unwrap_or_default(), now)
+}
+
 pub fn site(connection: &Connection) -> rusqlite::Result<Site> {
-    Ok(setting(connection, "site")?.and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default())
+    let site: Site = read(connection, "site")?.unwrap_or_default();
+    Ok(Site { story: read(connection, "story")?, ..site })
 }
 
 pub fn save_site(connection: &Connection, site: &Site, now: i64) -> rusqlite::Result<()> {
-    save_setting(connection, "site", &serde_json::to_string(site).unwrap_or_default(), now)
+    write(connection, "site", site, now)?;
+    site.story.iter().try_for_each(|story| write(connection, "story", story, now))
+}
+
+/// Sites from before the introduction was code begin with this one. What was there before goes with
+/// it as a comment, which only its owner can see.
+pub fn begin_story(connection: &Connection, now: i64) -> rusqlite::Result<()> {
+    let site = site(connection)?;
+    if site.story.is_some() {
+        return Ok(());
+    }
+    let mut story = include_str!("../../assets/introduction.md").to_owned();
+    if site != Site::default() {
+        let part = |mark: &str, text: &str| if text.trim().is_empty() { String::new() } else { format!("\n{mark}{}\n", text.trim()) };
+        let tags: Vec<String> = site.tags.iter().map(|tag| format!("#{tag}")).collect();
+        let old = [
+            part("# ", &site.introduction.replace('\n', "<br>")),
+            part("", &tags.join(" ")),
+            part("## ", &site.update_title),
+            part("", &site.update_text),
+            part("## 關於我\n\n", &site.biography),
+        ];
+        story.push_str(&format!("\n<!--\n以前的自我介紹，網頁上看不到，不需要就刪掉。\n{}-->\n", old.concat().replace("-->", "-- >")));
+    }
+    write(connection, "story", &story, now)
 }
 
 /// Restore the Chinese heading on sites where the previous release localized it.
@@ -421,6 +450,34 @@ mod tests {
             Ok(())
         })
         .unwrap();
+    }
+
+    #[test]
+    fn the_introduction_becomes_code_once() {
+        let begun = |before: Option<Site>| {
+            let db = crate::testing::database();
+            db.write_now(|c| {
+                c.execute("DELETE FROM settings WHERE key = 'story'", [])?;
+                before.iter().try_for_each(|site| save_site(c, site, 1))?;
+                begin_story(c, 2)?;
+                site(c)
+            })
+            .unwrap()
+        };
+        let new = begun(None);
+        assert!(new.story().starts_with("# ") && !new.story().contains("<!--"));
+        let old =
+            Site {
+                introduction: "一\n二".into(), tags: vec!["a".into(), "b".into()], biography: "甲 --> 乙".into(), ..Site::default()
+            };
+        let after = begun(Some(old.clone()));
+        assert!(after.story().starts_with(new.story()), "{}", after.story());
+        let kept = &after.story()[new.story().len()..];
+        assert!(kept.contains("\n# 一<br>二\n\n#a #b\n") && kept.contains("## 關於我\n\n甲 -- > 乙\n-->\n"), "{kept}");
+        assert_eq!((&after.biography, &after.introduction), (&old.biography, &old.introduction), "the version before still finds them");
+        for own in ["", "# 自己寫的"] {
+            assert_eq!(begun(Some(Site { story: Some(own.into()), ..old.clone() })).story(), own);
+        }
     }
 
     #[test]

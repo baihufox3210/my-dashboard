@@ -5,7 +5,7 @@
 //! of the field itself is transparent. So lines can have numbers and colours, and it is known
 //! where every character is.
 
-use crate::edit::{self, Block, COMMANDS, Command, Edit, Mark, Slash};
+use crate::edit::{self, Around, Block, COMMANDS, Command, Edit, Mark, Slash};
 use crate::pictures;
 use baihu_core::markdown::Picture;
 use baihu_dom::wasm_bindgen::JsCast;
@@ -22,7 +22,7 @@ const PHONE: &str = "(pointer: coarse)";
 
 struct Row {
     text: String,
-    code: bool,
+    around: Around,
     element: Element,
 }
 
@@ -50,6 +50,8 @@ pub struct Source {
     /// The pointer is down, so the selection is not finished.
     holding: Cell<bool>,
     here: Cell<Option<usize>>,
+    /// Whether this is the introduction, which knows more than posts do.
+    introduction: bool,
 }
 
 /// How the browser counts characters.
@@ -134,6 +136,7 @@ impl Source {
         field.set("aria-controls", &list.id());
         field.set("autocapitalize", "off");
         let source = Rc::new(Self {
+            introduction: root.attr("data-markdown").as_deref() == Some("introduction"),
             root,
             field,
             lines,
@@ -278,17 +281,17 @@ impl Source {
 
     fn draw(&self) {
         let text = self.text();
-        let mut code = false;
-        let new: Vec<(&str, bool)> = text
+        let mut next = Around::default();
+        let new: Vec<(&str, Around)> = text
             .split('\n')
             .map(|line| {
-                let inside = code;
-                code ^= line.trim_start().starts_with("```");
-                (line, inside)
+                let around = next;
+                next = around.after(line);
+                (line, around)
             })
             .collect();
         let mut rows = self.rows.borrow_mut();
-        let same = |row: &Row, new: &(&str, bool)| row.text == new.0 && row.code == new.1;
+        let same = |row: &Row, new: &(&str, Around)| row.text == new.0 && row.around == new.1;
         let first = rows.iter().zip(&new).take_while(|(row, new)| same(row, new)).count();
         let shorter = rows.len().min(new.len()) - first;
         let last = rows.iter().rev().zip(new.iter().rev()).take(shorter).take_while(|(row, new)| same(row, new)).count();
@@ -299,11 +302,11 @@ impl Source {
         }
         let added: Vec<Row> = new[first..new_end]
             .iter()
-            .map(|(line, code)| {
-                let element = draw_line(line, *code);
+            .map(|(line, around)| {
+                let element = draw_line(line, *around);
                 let before: Option<&Node> = next.as_deref();
                 let _ = self.lines.insert_before(&element, before);
-                Row { text: (*line).to_owned(), code: *code, element }
+                Row { text: (*line).to_owned(), around: *around, element }
             })
             .collect();
         rows.splice(first..old_end, added);
@@ -399,7 +402,7 @@ impl Source {
             menu.closed = None;
         }
         let slash = slash.filter(|slash| menu.closed != Some(slash.at));
-        let found = slash.as_ref().map(|slash| edit::matching(&slash.word)).unwrap_or_default();
+        let found = slash.as_ref().map(|slash| edit::matching(&slash.word, self.introduction)).unwrap_or_default();
         if menu.slash != slash {
             menu.chosen = 0;
         }
@@ -578,7 +581,7 @@ impl Source {
             return;
         }
         let edit = match key.as_str() {
-            "Enter" if !event.shift_key() && selected.is_empty() => edit::enter(&text, selected.start),
+            "Enter" if !event.shift_key() && selected.is_empty() => edit::enter(&text, selected.start, self.introduction),
             "Tab" => edit::tab(&text, selected, event.shift_key()),
             _ => None,
         };
@@ -726,11 +729,11 @@ impl Source {
     }
 }
 
-fn draw_line(line: &str, code: bool) -> Element {
+fn draw_line(line: &str, around: Around) -> Element {
     let row = make("div", "");
     let words = |text: &str| document().create_text_node(text);
     let mut at = 0;
-    for sign in edit::signs(line, code) {
+    for sign in edit::signs(line, around) {
         if sign.start > at {
             row.add(&words(&line[at..sign.start]));
         }
@@ -761,7 +764,7 @@ pub fn start() {
     }
 }
 
-/// The one for the text of a post.
-pub fn main() -> Option<Rc<Source>> {
-    find_source(&baihu_dom::find("[data-editor] [name=body]")?)
+/// The one of a form.
+pub fn of(form: &Element) -> Option<Rc<Source>> {
+    find_source(&form.one("[data-markdown] textarea")?)
 }

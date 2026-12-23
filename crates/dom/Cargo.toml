@@ -21,7 +21,7 @@ features = [
   "Event", "EventInit", "EventTarget", "File", "FileList", "FilePropertyBag", "FocusEvent", "FocusOptions", "FormData", "GainNode", "Headers", "History",
   "HtmlAnchorElement", "HtmlAudioElement", "HtmlButtonElement", "HtmlCanvasElement", "HtmlCollection", "HtmlDialogElement", "HtmlDocument",
   "HtmlElement", "HtmlFormElement", "HtmlImageElement", "HtmlInputElement", "HtmlMediaElement", "HtmlSelectElement", "HtmlTextAreaElement",
-  "InputEvent", "KeyboardEvent", "Location", "MediaQueryList", "MouseEvent", "MouseEventInit", "Navigator", "Node", "NodeList", "OscillatorNode", "OscillatorType", "PageTransitionEvent", "Path2d", "Performance",
+  "InputEvent", "IntersectionObserver", "IntersectionObserverEntry", "IntersectionObserverInit", "KeyboardEvent", "Location", "MediaQueryList", "MouseEvent", "MouseEventInit", "Navigator", "Node", "NodeList", "OscillatorNode", "OscillatorType", "PageTransitionEvent", "Path2d", "Performance",
   "PointerEvent", "PopStateEvent", "ProgressEvent", "Range", "Request", "RequestInit", "Response", "ScrollBehavior",
   "ScrollIntoViewOptions", "ScrollLogicalPosition", "ScrollRestoration", "ScrollToOptions", "Selection", "Storage",
   "SubmitEvent", "SupportedType", "SvgElement", "Text", "TextMetrics", "Touch", "TouchEvent", "TouchList", "Url", "UrlSearchParams",
