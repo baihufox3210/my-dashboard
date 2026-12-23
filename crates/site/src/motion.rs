@@ -35,7 +35,12 @@ pub async fn transition(change: impl FnOnce() + 'static) -> Option<Promise> {
         change();
         return None;
     };
-    let running = start.call1(&document, &Closure::once_into_js(change)).ok()?;
+    root().class("live", false);
+    let there = move || {
+        change();
+        root().class("live", true);
+    };
+    let running = start.call1(&document, &Closure::once_into_js(there)).ok()?;
     LATEST.set(Some(running.clone()));
     // They fail when another change starts before this one is over, which is fine.
     let moving = running.clone();
@@ -44,6 +49,9 @@ pub async fn transition(change: impl FnOnce() + 'static) -> Option<Promise> {
         reached(&moving, "finished").await;
         // Without this they would hold the parts of the next change where these came to rest.
         lighter.iter().for_each(Animation::cancel);
+        if LATEST.with_borrow(|latest| latest.as_ref() == Some(&moving)) {
+            root().class("live", false);
+        }
     });
     reached(&running, "updateCallbackDone").await;
     promise(&running, "finished")

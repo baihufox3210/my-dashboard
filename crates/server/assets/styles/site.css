@@ -771,9 +771,24 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
     #menu:popover-open .disc,#menu:popover-open a,#menu:popover-open::after{--turn:46deg;--low:34svh;opacity:0}
     #menu:popover-open .moon{--turn:46deg}
   }
-  /* For links that are still below the window, as with the arrow on the front page. */
   @supports (-moz-appearance:none){
+    /* The same curve, but what is still to come or to go stays as it is until it can be seen to
+       change. Firefox does not draw it for that long. */
+    html{--late:linear(0 0% 27%,.1 34%,.22 44%,.35 50%,.65 58%,.78 63%,.9 71%,.97 82%,1)}
+    /* For links that are still below the window, as with the arrow on the front page. */
     #menu a{box-shadow:-40vw -50svh transparent}
+    /* What is beyond the window would be drawn as well, so there is only as much of the moon as can
+       be seen. And a plane that fades takes twice as long to draw as one that changes its colour. */
+    .top nav .disc{width:calc(100vw - var(--limb))}
+    .disc::before{inset:0 auto auto 0;width:calc(2*var(--r));height:calc(2*var(--r))}
+    .disc .moon{width:calc(2*var(--r) - 2px);height:calc(2*var(--r) - 2px);max-width:none}
+    #menu::after,#menu:popover-open::after{opacity:1}
+    #menu::after{background:transparent;transition:background-color .66s var(--late)}
+    #menu:popover-open::after{transition:background-color .26s}
+    #menu:popover-open::after,.away #menu.held::after{background:var(--sky-veil)}
+    @starting-style{
+      #menu:popover-open::after{background:transparent;opacity:1}
+    }
   }
   /* The word somebody chose stays until the page is there, and becomes its title. */
   #menu.held a.chosen{right:auto;transform:none;transition:opacity .3s}
@@ -787,7 +802,9 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   /* A plane that both pages have stays, and only what is on it comes in. If the next page has
      none, the old one goes behind what comes in. */
   #frame.page-arriving:not(.on-plane)>:is(main,.bottom),#frame.page-arriving.on-plane :is(main,.shelf)>:is(.side,.stage,.more)>*{animation:page-arrival .38s ease-out}
-  .off-plane .wall::before{content:"";position:absolute;inset:0;z-index:1;background:var(--sky-veil);opacity:0;animation:page-departure .38s ease-out}
+  @supports not (-moz-appearance:none){
+    .off-plane .wall::before{content:"";position:absolute;inset:0;z-index:1;background:var(--sky-veil);opacity:0;animation:page-departure .38s ease-out}
+  }
   @keyframes page-arrival{from{opacity:0}}
   @keyframes page-departure{from{opacity:1}}
   html:is(:has(#menu:popover-open),.away) :is(main,.bottom,.player,.finds-place,.own img){opacity:0}
@@ -918,11 +935,32 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
    every step in between takes longer than there is time between two frames. */
 html.turning *,html.turning ::before{view-transition-name:none!important}
 html.turning::view-transition-old(root),html.turning::view-transition-new(root){animation-duration:.9s}
+/* Firefox has no layers. It keeps what it has drawn, in one part for everything that scrolls
+   together, and when something moves it draws anew what is around it in the same part. The light on
+   the picture takes several passes over the whole window, so the picture is a part of its own: it
+   can be scrolled, by a few pixels that nobody misses. */
+@supports (-moz-appearance:none){
+  .wall{overflow:hidden scroll;scrollbar-width:none;will-change:scroll-position}
+  .wall::before{content:"";position:absolute;inset:0;height:calc(100% + 4px);background:inherit}
+  .wall::after{content:none}
+  .wall picture{display:block;position:relative;height:100%;background:inherit;isolation:isolate}
+  .wall picture::after{content:"";position:absolute;inset:0;background:var(--light);mix-blend-mode:multiply}
+  /* It does not fade either: a colour above it goes away. */
+  .there:not(.own){animation:none}
+  body:has(>.there:not(.own,.unseen))::after{content:"";--over:var(--pale);position:fixed;inset:var(--bar) 0 0;z-index:-1;pointer-events:none;animation:clear .9s ease-out}
+  @media (max-width:759px){
+    .off-plane #frame::before{content:"";--over:var(--sky-veil);position:fixed;inset:var(--bar) 0 0;z-index:-1;pointer-events:none;animation:clear .38s ease-out}
+  }
+  @keyframes clear{from{background-color:var(--over)}}
+  /* The old page fades above the new one. To fade that in as well, as a picture that is up to date,
+     would mean to draw all of it once more for every step. */
+  .live{view-transition-name:none}
+}
 @media (prefers-reduced-motion:reduce){
   *,::before,::after{transition:none!important;animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important}
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;mix-blend-mode:normal!important}
   /* The menu does not move, but it does not vanish at once either. */
-  #menu,#menu .disc,#menu a,#menu::after{--turn:0deg;--low:0px;transition:opacity .25s,display .25s,overlay .25s!important;transition-behavior:allow-discrete!important}
+  #menu,#menu .disc,#menu a,#menu::after{--turn:0deg;--low:0px;transition:opacity .25s,background-color .25s,display .25s,overlay .25s!important;transition-behavior:allow-discrete!important}
 }
 
 @media print{

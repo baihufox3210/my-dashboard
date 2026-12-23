@@ -72,8 +72,8 @@ fn function<T: ?Sized>(closure: &Closure<T>) -> &Function {
 
 /// Takes an element, or a pseudo-element of it if `part` names one, through some values of its
 /// styles. It stays at the last ones until the animation is cancelled. As long as those styles are
-/// `transform` and `opacity`, the browser does this apart from the page, whatever the page is busy
-/// with, and as often as the screen allows.
+/// `transform` and `opacity`, or a colour in Firefox, the browser does this apart from the page,
+/// whatever the page is busy with, and as often as the screen allows.
 pub fn animate(element: &Element, part: &str, styles: &[(&str, Vec<String>)], milliseconds: f64, easing: &str) -> Option<Animation> {
     let (places, how) = (Object::new(), Object::new());
     let set = |object: &Object, name: &str, value: &JsValue| drop(Reflect::set(object, &name.into(), value));
