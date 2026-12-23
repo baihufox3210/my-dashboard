@@ -21,6 +21,11 @@ use tower_http::services::ServeFile;
 
 const FOREVER: &str = "public, max-age=31536000, immutable";
 const A_DAY: &str = "public, max-age=86400";
+const NEVER: &str = "no-store";
+
+/// Runs in a page whose own program is from another version, and asks for the page again. Once a
+/// minute at most, in case something on the way keeps handing out the old one.
+const OUTDATED: &str = "if(Date.now()-(sessionStorage.renewed??0)>6e4){sessionStorage.renewed=Date.now();location.reload()}\n";
 
 fn file(bytes: Vec<u8>, mime: &'static str, cache: &'static str) -> Response {
     ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, cache)], bytes).into_response()
@@ -32,9 +37,12 @@ pub fn attachment(bytes: Vec<u8>, name: &str) -> Response {
     ([(header::CONTENT_TYPE, "application/octet-stream".to_owned()), (header::CONTENT_DISPOSITION, disposition)], bytes).into_response()
 }
 
-/// Sends brotli data as it is to browsers that can read it.
-fn packed(visitor: &Visitor, bytes: &[u8], mime: &'static str) -> Response {
-    let headers = [(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, FOREVER), (header::VARY, "accept-encoding")];
+/// Sends brotli data as it is to browsers that can read it. Its name says what is in it, so it can
+/// be kept for good. A page from before an update asks for a name that is gone, and what it gets
+/// instead must not be kept under that one.
+fn packed(visitor: &Visitor, bytes: &[u8], mime: &'static str, current: bool) -> Response {
+    let cache = if current { FOREVER } else { NEVER };
+    let headers = [(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, cache), (header::VARY, "accept-encoding")];
     if visitor.accepts_brotli {
         (headers, [(header::CONTENT_ENCODING, "br")], bytes.to_vec()).into_response()
     } else {
@@ -130,22 +138,28 @@ pub async fn site_card(State(app): State<Arc<App>>) -> Result<Response> {
 pub async fn font(State(app): State<Arc<App>>, visitor: Visitor, Path(name): Path<String>) -> Result<Response> {
     let wanted = name.strip_suffix(".ttf").ok_or_else(Error::not_found)?;
     if wanted.starts_with("all-") {
-        return Ok(packed(&visitor, PACKED, "font/ttf"));
+        return Ok(packed(&visitor, PACKED, "font/ttf", assets::WHOLE_FONT.contains(&name)));
     }
     // Someone with a page from before the last change still asks for the font it names. The
     // current one has the same letters and the new ones, so it does the job.
-    Ok(packed(&visitor, &app.library().font.packed, "font/ttf"))
+    let font = &app.library().font;
+    Ok(packed(&visitor, &font.packed, "font/ttf", wanted == font.hash))
 }
 
 pub async fn app(visitor: Visitor, Path(name): Path<String>) -> Result<Response> {
-    let (bytes, kind) = assets::app_file(&name).ok_or_else(Error::not_found)?;
-    Ok(packed(&visitor, bytes, kind))
+    match assets::app_file(&name) {
+        Some((bytes, kind)) => Ok(packed(&visitor, bytes, kind, true)),
+        None if name.ends_with(".js") => Ok(file(OUTDATED.into(), "text/javascript; charset=utf-8", NEVER)),
+        None => Err(Error::not_found()),
+    }
 }
 
 pub async fn style(State(app): State<Arc<App>>, visitor: Visitor, Path(name): Path<String>) -> Result<Response> {
     let wanted = name.strip_suffix(".css").ok_or_else(Error::not_found)?;
-    let sheet = if wanted.starts_with("desk-") { assets::DESK.1.clone() } else { app.library().styles.1.clone() };
-    Ok(packed(&visitor, &sheet, "text/css; charset=utf-8"))
+    let library = app.library();
+    let desk = wanted.strip_prefix("desk-");
+    let (hash, sheet) = if desk.is_some() { &*assets::DESK } else { &library.styles };
+    Ok(packed(&visitor, sheet, "text/css; charset=utf-8", desk.unwrap_or(wanted) == hash))
 }
 
 pub async fn icon() -> Response {
