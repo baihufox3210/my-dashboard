@@ -1,6 +1,7 @@
 //! Requests against the whole site.
 
 use super::{distance, guess};
+use crate::assets;
 use crate::db::posts::{Fields, Kind};
 use crate::pages::public::encode;
 use crate::testing::{Answer, PASSWORD, Site, USERNAME, site, site_with};
@@ -116,6 +117,29 @@ async fn unchanged_pages_are_not_sent_again() {
     let again =
         site.send(Request::get("/colophon").header("accept", "text/html").header("if-none-match", tag).body(Body::empty()).unwrap()).await;
     assert_eq!((again.status, again.body.len()), (304, 0));
+}
+
+/// Browsers and Cloudflare still have pages and names from before an update.
+#[tokio::test]
+async fn an_update_does_not_mix_with_what_was_there_before() {
+    let site = site();
+    let page = site.get("/friends").await;
+    assert_eq!(page.header("vary"), "*", "nobody shows a copy of it without asking");
+    assert!(page.text().contains(&format!("data-version=\"{}\"", crate::version())));
+
+    let (library, app) = (site.app.library(), assets::app("site").unwrap());
+    let whole_font = assets::WHOLE_FONT.split(['(', ')']).nth(1).unwrap().to_owned();
+    let styles = [format!("/style/{}.css", library.styles.0), format!("/style/desk-{}.css", assets::DESK.0)];
+    for current in [app.script(), app.wasm(), format!("/font/{}.ttf", library.font.hash), whole_font].iter().chain(&styles) {
+        let answer = site.get(current).await;
+        assert_eq!((answer.status, answer.header("cache-control")), (200, "public, max-age=31536000, immutable"), "{current}");
+    }
+    for old in ["style/0.css", "style/desk-0.css", "font/0.ttf", "font/all-0.ttf", "app/site-0.js", "app/eggs-0.js"] {
+        let answer = site.get(&format!("/{old}")).await;
+        assert_eq!((answer.status, answer.header("cache-control")), (200, "no-store"), "{old}");
+        assert_eq!(answer.text().contains("location.reload()"), old.ends_with(".js"), "{old}");
+    }
+    assert_eq!(site.get("/app/site-0.wasm").await.status, 404);
 }
 
 #[tokio::test]

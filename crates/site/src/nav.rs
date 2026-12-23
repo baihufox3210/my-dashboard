@@ -309,18 +309,20 @@ fn read(html: &str) -> Option<Document> {
     (!plain(&page) && page.query_selector("#main").ok()?.is_some()).then_some(page)
 }
 
-/// Whether the programs and the picture behind the pages are still the same.
+/// Whether everything around the pages is still the same: what the site is made of, and the picture
+/// behind it.
 fn same_version(page: &Document) -> bool {
-    let of = |document: &Document, selector: &str, name: &str| {
-        document.query_selector(selector).ok().flatten().and_then(|element| element.attr(name))
+    let around = |document: &Document| {
+        [
+            ("html", "data-version"),
+            ("script[type=module][src]", "src"),
+            (".wall", "style"),
+            (".wall picture>img", "src"),
+            (".wall source", "srcset"),
+        ]
+        .map(|(at, name)| document.query_selector(at).ok().flatten().and_then(|element| element.attr(name)))
     };
-    let script = of(page, "script[type=module][src]", "src");
-    let wall = |document: &Document| {
-        [(".wall", "style"), (".wall picture>img", "src"), (".wall source", "srcset")].map(|(at, name)| of(document, at, name))
-    };
-    wall(page) == wall(&document())
-        && script
-            .is_some_and(|other| document().query_selector_all(&format!("script[src='{other}']")).is_ok_and(|found| found.length() > 0))
+    around(page) == around(&document())
 }
 
 async fn show(page: Document, landed: String, hash: String, how: Move) {

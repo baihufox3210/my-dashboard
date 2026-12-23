@@ -56,15 +56,9 @@ pub fn app(name: &str) -> Option<&'static App> {
     APPS.iter().find(|app| app.name == name)
 }
 
-/// A file of an app. A page that was opened before an update asks for one that no longer
-/// exists; it gets the current one instead.
 pub fn app_file(name: &str) -> Option<(&'static [u8], &'static str)> {
-    let app = app(name.split('-').next()?)?;
-    match name.rsplit_once('.')?.1 {
-        "js" => Some((app.files[0].1, "text/javascript; charset=utf-8")),
-        "wasm" => Some((app.files[1].1, "application/wasm")),
-        _ => None,
-    }
+    let (_, bytes) = APPS.iter().flat_map(|app| &app.files).find(|(known, _)| *known == name)?;
+    Some((bytes, if name.ends_with(".js") { "text/javascript; charset=utf-8" } else { "application/wasm" }))
 }
 
 pub fn unpack(packed: &[u8]) -> Vec<u8> {

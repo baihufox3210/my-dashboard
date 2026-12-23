@@ -170,7 +170,7 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
     html! {
         (DOCTYPE)
         (Raw(SOURCE_NOTE))
-        html lang="zh-Hant-TW" data-sky=(view.sky().key()) data-choice=(view.choice()) data-wall[wall.is_some()] {
+        html lang="zh-Hant-TW" data-sky=(view.sky().key()) data-choice=(view.choice()) data-wall[wall.is_some()] data-version=(crate::version()) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1";

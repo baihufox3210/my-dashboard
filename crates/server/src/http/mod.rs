@@ -150,8 +150,13 @@ async fn around(State(app): State<Arc<App>>, request: Request, next: Next) -> Re
     if app.config.secure() {
         headers.insert(header::STRICT_TRANSPORT_SECURITY, HeaderValue::from_static("max-age=31536000"));
     }
-    // Pages depend on cookies and the time of day, so they are always asked for again.
-    headers.entry(header::CACHE_CONTROL).or_insert(HeaderValue::from_static("private, no-cache"));
+    // Pages depend on cookies and the time of day, so they are always asked for again. Browsers skip
+    // that for a tab that is opened again or on the way back, unless `Vary` rules out the copy they
+    // have: a page from before an update does not fit the styles and programs of today.
+    if !headers.contains_key(header::CACHE_CONTROL) {
+        headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-cache"));
+        headers.append(header::VARY, HeaderValue::from_static("*"));
+    }
     let (status, took) = (response.status().as_u16(), start.elapsed().as_millis());
     if status >= 500 {
         tracing::error!(%method, address, status, took, %ip, "request failed");
