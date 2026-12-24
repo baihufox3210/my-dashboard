@@ -208,7 +208,7 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
             body.april[fools] data-plain[admin || bare] data-eggs=[assets::app("eggs").filter(|_| !admin).map(assets::App::script)] {
                 @if opening { (OPENING) }
                 @if public { (backdrop(view, wall)) }
-                @if public { @if let Some(layer) = season::layer(view.now) { (layer) } }
+                @if let Some(layer) = season::layer(view.now) { (layer) }
                 @if !bare { a.skip href="#main" { "跳到內容" } (header(view, head.section)) }
                 div #frame {
                     main #main tabindex="-1" { (main) }

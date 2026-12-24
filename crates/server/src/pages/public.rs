@@ -1,6 +1,7 @@
 //! The pages everyone can see.
 
 use super::layout::{Fetched, Head, Preview, Raw, Section, View, controls, face, footer, framed, moon_glyph, page};
+use super::season;
 use crate::assets::WHOLE_FONT;
 use crate::db::content::Friend;
 use crate::db::guestbook;
@@ -534,7 +535,7 @@ pub fn passage(view: &View, to: &str) -> Html {
                 (view.colours(false))
                 link rel="stylesheet" href=(format!("/style/{}.css", view.library.styles.0));
             }
-            body.passage { a href=(to) { "登入中" } }
+            body.passage { @if let Some(layer) = season::layer(view.now) { (layer) } a href=(to) { "登入中" } }
         }
     }
 }

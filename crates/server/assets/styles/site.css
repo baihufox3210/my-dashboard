@@ -98,8 +98,8 @@ input:autofill{box-shadow:inset 0 0 0 5em color-mix(in srgb,var(--ink) 14%,var(-
 .own::after{content:none}
 .wall.own img{position:absolute;inset:clamp(20px,7vh,80px) clamp(24px,8vw,170px) auto auto;width:auto;height:min(48vh,46vw);scale:none;filter:none}
 
-.season{position:fixed;z-index:4;inset:var(--bar) 0 auto;height:calc(100vh - var(--bar));height:calc(100lvh - var(--bar));overflow:hidden;contain:strict;pointer-events:none;color:#fff}
-.season i{position:absolute;top:-40px;left:var(--x);width:var(--size);height:var(--size);opacity:var(--clear);animation:fall var(--time) var(--since) linear infinite,sway var(--swing) var(--since) ease-in-out infinite alternate}
+.season{position:fixed;z-index:4;inset:var(--bar) 0 auto;height:calc(100vh - var(--bar));height:calc(100lvh - var(--bar));overflow:hidden;contain:strict;view-transition-name:season;pointer-events:none;color:#fff}
+.season i{--from:calc(var(--since) - var(--clock));position:absolute;top:-40px;left:var(--x);width:var(--size);height:var(--size);opacity:var(--clear);animation:fall var(--time) var(--from) linear infinite,sway var(--swing) var(--from) ease-in-out infinite alternate}
 .season svg{display:block;width:100%;height:100%;fill:currentColor}
 .snow i:not(:has(svg)){border-radius:50%;background:currentColor}
 .snow svg,.fireworks svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
@@ -113,12 +113,12 @@ input:autofill{box-shadow:inset 0 0 0 5em color-mix(in srgb,var(--ink) 14%,var(-
 .bats i{top:calc(var(--y)*.7);left:0;animation-name:cross,flutter}
 .bats i:nth-child(even){animation-direction:reverse,alternate}
 .bats svg{animation:flap .32s ease-in-out infinite alternate}
-.meteors i{top:calc(var(--y)*.6);height:3px;border-radius:3px;background:linear-gradient(90deg,currentColor,transparent);transform:rotate(-32deg);animation:shoot var(--time) var(--since) ease-in infinite backwards}
-.fireworks i{top:calc(var(--y)*.5);margin:calc(var(--size)/-4) 0 0 calc(var(--size)/-2);color:#ffd98a;animation:burst var(--time) var(--since) cubic-bezier(.1,.7,.3,1) infinite backwards}
+.meteors i{top:calc(var(--y)*.6);height:3px;border-radius:3px;background:linear-gradient(90deg,currentColor,transparent);transform:rotate(-32deg);animation:shoot var(--time) var(--from) ease-in infinite backwards}
+.fireworks i{top:calc(var(--y)*.5);margin:calc(var(--size)/-4) 0 0 calc(var(--size)/-2);color:#ffd98a;animation:burst var(--time) var(--from) cubic-bezier(.1,.7,.3,1) infinite backwards}
 .fireworks svg{stroke-width:.22}
 .fireworks i:nth-child(3n){color:#ff9d9d}.fireworks i:nth-child(3n+1){color:#fff}
-body:has(.reading) .season i:nth-child(n+15){display:none}
-body:has(.reading) :is(.fireworks,.bats,.lanterns,.meteors) i:nth-child(n+6){display:none}
+body:not(:has(>.top)) .season{--bar:0px}
+body:has(#menu:popover-open,#menu.held) .season{view-transition-name:none}
 @keyframes fall{to{translate:0 calc(100lvh + 40px)}}
 @keyframes rise{from{translate:0 calc(100lvh + 40px)}}
 @keyframes cross{from{translate:-60px}to{translate:calc(100vw + 60px)}}
@@ -128,7 +128,7 @@ body:has(.reading) :is(.fireworks,.bats,.lanterns,.meteors) i:nth-child(n+6){dis
 @keyframes flap{to{transform:scaleX(.55)}}
 @keyframes shoot{0%,70%{translate:0;opacity:0}76%{opacity:var(--clear)}92%,to{translate:-45vmax 28.1vmax;opacity:0}}
 @keyframes burst{0%,55%{transform:scale(.05);opacity:0}58%{opacity:var(--clear)}80%{transform:scale(1);opacity:var(--clear)}to{transform:scale(1.06) translateY(3%);opacity:0}}
-@media (max-width:759px){.season i:nth-child(n+25),:is(.plum,.bamboo,.hearts,.lanterns) i:nth-child(n+15),.bats i:nth-child(n+8),.meteors i:nth-child(n+13),.fireworks i:nth-child(n+7){display:none}.fireworks i{scale:.7}}
+@media (max-width:759px){.season i:nth-child(n+25),:is(.plum,.bamboo,.hearts,.lanterns) i:nth-child(n+15),.bats i:nth-child(n+8){display:none}.fireworks i{scale:.7}}
 @media (prefers-reduced-motion:reduce){.season{display:none}}
 @media print{.season{display:none}}
 
@@ -965,9 +965,12 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
 ::view-transition-group(portrait),::view-transition-group(owner),::view-transition-group(quote),::view-transition-group(places),::view-transition-group(words){animation-duration:.5s;animation-timing-function:var(--ease)}
 ::view-transition-old(here),::view-transition-new(here){height:100%}
 ::view-transition-group(player){z-index:1}
+/* What falls on holidays goes on while everything else is only a picture. */
+::view-transition-group(season),::view-transition-new(season){animation:none}
+::view-transition-old(season){display:none}
 /* From one sky to the next the page fades as one picture. Working out all of its colours for
    every step in between takes longer than there is time between two frames. */
-html.turning *,html.turning ::before{view-transition-name:none!important}
+html.turning :not(.season),html.turning ::before{view-transition-name:none!important}
 html.turning::view-transition-old(root),html.turning::view-transition-new(root){animation-duration:.9s}
 /* Firefox has no layers. It keeps what it has drawn, in one part for everything that scrolls
    together, and when something moves it draws anew what is around it in the same part. The light on

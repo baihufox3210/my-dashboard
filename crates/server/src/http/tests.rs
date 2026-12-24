@@ -110,12 +110,12 @@ async fn pages_answer() {
 }
 
 #[tokio::test]
-async fn unchanged_pages_are_not_sent_again() {
+async fn unchanged_answers_are_not_sent_again() {
+    // Not a page, because those carry the time while a holiday is on.
     let site = site();
-    let tag = site.get("/colophon").await.header("etag").to_owned();
+    let tag = site.get("/feed.xml").await.header("etag").to_owned();
     assert!(tag.starts_with("W/\""));
-    let again =
-        site.send(Request::get("/colophon").header("accept", "text/html").header("if-none-match", tag).body(Body::empty()).unwrap()).await;
+    let again = site.send(Request::get("/feed.xml").header("if-none-match", tag).body(Body::empty()).unwrap()).await;
     assert_eq!((again.status, again.body.len()), (304, 0));
 }
 
