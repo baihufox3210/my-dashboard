@@ -101,6 +101,16 @@ input:autofill{box-shadow:inset 0 0 0 5em color-mix(in srgb,var(--ink) 14%,var(-
 /* What people see first who come from somewhere else: black, and the moon on its way out of the
    shadow of the earth. The site program lifts it once all of the page is there. Where that does
    not run, or somebody wants less movement, the page is simply there. */
+.snow{position:fixed;z-index:4;inset:var(--bar) 0 auto;height:calc(100vh - var(--bar));height:calc(100lvh - var(--bar));overflow:hidden;contain:strict;pointer-events:none;color:#fff}
+.snow i{position:absolute;top:-24px;left:var(--x);width:var(--size);height:var(--size);border-radius:50%;background:currentColor;opacity:var(--clear);animation:fall var(--fall) var(--since) linear infinite,sway var(--swing) var(--since) ease-in-out infinite alternate}
+.snow i:has(svg){background:none}
+.snow svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+body:has(.reading) .snow i:nth-child(n+15){display:none}
+@keyframes fall{to{translate:0 calc(100lvh + 24px)}}
+@keyframes sway{from{transform:translateX(calc(-1*var(--sway))) rotate(-40deg)}to{transform:translateX(var(--sway)) rotate(40deg)}}
+@media (max-width:759px){.snow i:nth-child(n+25){display:none}}
+@media (prefers-reduced-motion:reduce){.snow{display:none}}
+@media print{.snow{display:none}}
 .opening{display:none}
 @media (scripting:enabled) and (prefers-reduced-motion:no-preference){
   html:has(.opening:not(.over)){background:#000;scrollbar-color:#000 #000}

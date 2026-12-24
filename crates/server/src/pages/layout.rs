@@ -207,6 +207,7 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
             body.april[fools] data-plain[admin || bare] data-eggs=[assets::app("eggs").filter(|_| !admin).map(assets::App::script)] {
                 @if opening { (OPENING) }
                 @if public { (backdrop(view, wall)) }
+                @if public && christmas(view.now) { (snow()) }
                 @if !bare { a.skip href="#main" { "跳到內容" } (header(view, head.section)) }
                 div #frame {
                     main #main tabindex="-1" { (main) }
@@ -246,6 +247,47 @@ fn backdrop(view: &View, wall: Option<&Wall>) -> Html {
 fn april_fools(now: i64) -> bool {
     let today = taipei(now);
     (today.month, today.day) == (4, 1)
+}
+
+/// The days it snows on the site.
+fn christmas(now: i64) -> bool {
+    let today = taipei(now);
+    today.month == 12 && (20..=26).contains(&today.day)
+}
+
+/// Flakes that fall all the time, each at its own pace. Every fifth is a crystal, the others are
+/// too far away to see more than a dot.
+fn snow() -> Html {
+    const FLAKES: u32 = 40;
+    // Spread evenly without looking regular: steps of irrational length around a circle.
+    let spread = |index: u32, step: f64| (f64::from(index) * step).fract();
+    html! {
+        div.snow aria-hidden="true" {
+            @for index in 0..FLAKES {
+                @let crystal = index % 5 == 2;
+                @let near = spread(index, 0.754_877_666);
+                @let size = if crystal { 12.0 + 9.0 * near } else { 3.0 + 5.0 * near };
+                @let fall = 21.0 - 9.0 * near;
+                @let style = format!(
+                    "--x:{:.1}%;--size:{size:.1}px;--fall:{fall:.1}s;--since:-{:.1}s;--sway:{:.0}px;--swing:{:.1}s;--clear:{:.2}",
+                    100.0 * spread(index + 1, 0.618_033_989),
+                    fall * spread(index, 0.569_840_291),
+                    14.0 + 26.0 * spread(index, 0.414_213_562),
+                    3.2 + 2.6 * spread(index, 0.732_050_808),
+                    0.5 + 0.45 * near,
+                );
+                i style=(style) {
+                    @if crystal {
+                        svg viewBox="-12 -12 24 24" {
+                            @for turn in [0, 60, 120] {
+                                path transform=(format!("rotate({turn})")) d="M0-11V11M-3-9.5 0-6.5 3-9.5M-3 9.5 0 6.5 3 9.5" {}
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// The lettering, or plain text when the owner calls the site something else.
@@ -441,6 +483,19 @@ mod tests {
             ("2027-04-01T16:00:00.000Z", false),
         ] {
             assert_eq!(april_fools(parse_iso(moment).unwrap()), expected, "{moment}");
+        }
+    }
+
+    #[test]
+    fn it_snows_around_christmas_in_taiwan() {
+        for (moment, expected) in [
+            ("2026-12-19T15:59:59.000Z", false),
+            ("2026-12-19T16:00:00.000Z", true),
+            ("2026-12-26T15:59:59.000Z", true),
+            ("2026-12-26T16:00:00.000Z", false),
+            ("2026-11-24T04:00:00.000Z", false),
+        ] {
+            assert_eq!(christmas(parse_iso(moment).unwrap()), expected, "{moment}");
         }
     }
 }
