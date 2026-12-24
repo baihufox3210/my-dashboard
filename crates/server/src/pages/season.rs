@@ -158,4 +158,17 @@ mod tests {
             assert_eq!(season(parse_iso(moment).unwrap()), expected, "{moment}");
         }
     }
+
+    /// The eggs add their styles to the page later, and the last animation of a name is the one that plays.
+    #[test]
+    fn no_animation_of_the_eggs_replaces_one_of_the_site() {
+        let names = |css: &'static str| css.split("@keyframes ").skip(1).filter_map(|rest| rest.split('{').next()).collect::<Vec<_>>();
+        let eggs = names(include_str!("../../../eggs/src/eggs.css"));
+        assert!(eggs.contains(&"fall"));
+        for css in [crate::assets::STYLES, include_str!("../../assets/styles/desk.css")] {
+            for name in names(css) {
+                assert!(!eggs.contains(&name), "{name}");
+            }
+        }
+    }
 }

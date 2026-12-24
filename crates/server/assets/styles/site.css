@@ -98,8 +98,9 @@ input:autofill{box-shadow:inset 0 0 0 5em color-mix(in srgb,var(--ink) 14%,var(-
 .own::after{content:none}
 .wall.own img{position:absolute;inset:clamp(20px,7vh,80px) clamp(24px,8vw,170px) auto auto;width:auto;height:min(48vh,46vw);scale:none;filter:none}
 
+/* The eggs bring styles of their own, so the names of these animations must not be used there. */
 .season{position:fixed;z-index:4;inset:var(--bar) 0 auto;height:calc(100vh - var(--bar));height:calc(100lvh - var(--bar));overflow:hidden;contain:strict;view-transition-name:season;pointer-events:none;color:#fff}
-.season i{--from:calc(var(--since) - var(--clock));position:absolute;top:-40px;left:var(--x);width:var(--size);height:var(--size);opacity:var(--clear);animation:fall var(--time) var(--from) linear infinite,sway var(--swing) var(--from) ease-in-out infinite alternate}
+.season i{--from:calc(var(--since) - var(--clock));position:absolute;top:-40px;left:var(--x);width:var(--size);height:var(--size);opacity:var(--clear);animation:season-fall var(--time) var(--from) linear infinite,season-sway var(--swing) var(--from) ease-in-out infinite alternate}
 .season svg{display:block;width:100%;height:100%;fill:currentColor}
 .snow i:not(:has(svg)){border-radius:50%;background:currentColor}
 .snow svg,.fireworks svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
@@ -107,27 +108,27 @@ input:autofill{box-shadow:inset 0 0 0 5em color-mix(in srgb,var(--ink) 14%,var(-
 .osmanthus{color:#f2b544}.osmanthus i:nth-child(3n){color:#fbd98a}
 .bamboo{color:#5f9f74}.bamboo i:nth-child(3n){color:#8cbf8f}
 .hearts{color:#ee7f96}.hearts i:nth-child(3n){color:#f9bcc8}
-.hearts i,.lanterns i{animation-name:rise,drift}
+.hearts i,.lanterns i{animation-name:season-rise,season-drift}
 .lanterns{color:#ee9a4d}.lanterns .heart{fill:#ffe2a0}.lanterns i{animation-duration:var(--time),calc(2*var(--swing))}
 .bats{color:#8776bd}
-.bats i{top:calc(var(--y)*.7);left:0;animation-name:cross,flutter}
+.bats i{top:calc(var(--y)*.7);left:0;animation-name:season-cross,season-flutter}
 .bats i:nth-child(even){animation-direction:reverse,alternate}
-.bats svg{animation:flap .32s ease-in-out infinite alternate}
-.meteors i{top:calc(var(--y)*.6);height:3px;border-radius:3px;background:linear-gradient(90deg,currentColor,transparent);transform:rotate(-32deg);animation:shoot var(--time) var(--from) ease-in infinite backwards}
-.fireworks i{top:calc(var(--y)*.5);margin:calc(var(--size)/-4) 0 0 calc(var(--size)/-2);color:#ffd98a;animation:burst var(--time) var(--from) cubic-bezier(.1,.7,.3,1) infinite backwards}
+.bats svg{animation:season-flap .32s ease-in-out infinite alternate}
+.meteors i{top:calc(var(--y)*.6);height:3px;border-radius:3px;background:linear-gradient(90deg,currentColor,transparent);transform:rotate(-32deg);animation:season-shoot var(--time) var(--from) ease-in infinite backwards}
+.fireworks i{top:calc(var(--y)*.5);margin:calc(var(--size)/-4) 0 0 calc(var(--size)/-2);color:#ffd98a;animation:season-burst var(--time) var(--from) cubic-bezier(.1,.7,.3,1) infinite backwards}
 .fireworks svg{stroke-width:.22}
 .fireworks i:nth-child(3n){color:#ff9d9d}.fireworks i:nth-child(3n+1){color:#fff}
 body:not(:has(>.top)) .season{--bar:0px}
 body:has(#menu:popover-open,#menu.held) .season{view-transition-name:none}
-@keyframes fall{to{translate:0 calc(100lvh + 40px)}}
-@keyframes rise{from{translate:0 calc(100lvh + 40px)}}
-@keyframes cross{from{translate:-60px}to{translate:calc(100vw + 60px)}}
-@keyframes sway{from{transform:translateX(calc(-1*var(--sway))) rotate(-40deg)}to{transform:translateX(var(--sway)) rotate(40deg)}}
-@keyframes drift{from{transform:translateX(calc(-1*var(--sway))) rotate(-5deg)}to{transform:translateX(var(--sway)) rotate(5deg)}}
-@keyframes flutter{from{transform:translateY(calc(-1*var(--sway))) rotate(-6deg)}to{transform:translateY(var(--sway)) rotate(6deg)}}
-@keyframes flap{to{transform:scaleX(.55)}}
-@keyframes shoot{0%,70%{translate:0;opacity:0}76%{opacity:var(--clear)}92%,to{translate:-45vmax 28.1vmax;opacity:0}}
-@keyframes burst{0%,55%{transform:scale(.05);opacity:0}58%{opacity:var(--clear)}80%{transform:scale(1);opacity:var(--clear)}to{transform:scale(1.06) translateY(3%);opacity:0}}
+@keyframes season-fall{to{translate:0 calc(100lvh + 40px)}}
+@keyframes season-rise{from{translate:0 calc(100lvh + 40px)}}
+@keyframes season-cross{from{translate:-60px}to{translate:calc(100vw + 60px)}}
+@keyframes season-sway{from{transform:translateX(calc(-1*var(--sway))) rotate(-40deg)}to{transform:translateX(var(--sway)) rotate(40deg)}}
+@keyframes season-drift{from{transform:translateX(calc(-1*var(--sway))) rotate(-5deg)}to{transform:translateX(var(--sway)) rotate(5deg)}}
+@keyframes season-flutter{from{transform:translateY(calc(-1*var(--sway))) rotate(-6deg)}to{transform:translateY(var(--sway)) rotate(6deg)}}
+@keyframes season-flap{to{transform:scaleX(.55)}}
+@keyframes season-shoot{0%,70%{translate:0;opacity:0}76%{opacity:var(--clear)}92%,to{translate:-45vmax 28.1vmax;opacity:0}}
+@keyframes season-burst{0%,55%{transform:scale(.05);opacity:0}58%{opacity:var(--clear)}80%{transform:scale(1);opacity:var(--clear)}to{transform:scale(1.06) translateY(3%);opacity:0}}
 @media (max-width:759px){.season i:nth-child(n+25),:is(.plum,.bamboo,.hearts,.lanterns) i:nth-child(n+15),.bats i:nth-child(n+8){display:none}.fireworks i{scale:.7}}
 @media (prefers-reduced-motion:reduce){.season{display:none}}
 @media print{.season{display:none}}
@@ -331,8 +332,8 @@ main>.story,.more.story{container:story/inline-size}
 .shell>*{display:block}
 .shell :is(i,b){font-style:normal;font-weight:400}
 .shell b{color:var(--ink)}
-.shell button b{display:inline-block;width:.6em;height:1.2em;vertical-align:-.24em;background:currentColor;animation:blink 1.1s steps(1) 9}
-@keyframes blink{50%{opacity:0}}
+.shell button b{display:inline-block;width:.6em;height:1.2em;vertical-align:-.24em;background:currentColor;animation:caret-blink 1.1s steps(1) 9}
+@keyframes caret-blink{50%{opacity:0}}
 /* The site program says when somebody sees it for the first time, and then it is typed. Until then
    it waits for the first command. */
 @media screen{
