@@ -6,6 +6,7 @@ use crate::error::{Error, Result};
 use crate::faces::Faces;
 use crate::geo::Geo;
 use crate::http::limits::Limits;
+use crate::http::packed::Packed;
 use crate::library::{Library, Signer};
 use crate::media::pictures::Variant;
 use crate::wallpaper;
@@ -26,6 +27,7 @@ pub struct App {
     pub secret: String,
     pub presence: Presence,
     pub views: Views,
+    pub packed: Packed,
     /// When this process started.
     pub awake_since: i64,
     library: RwLock<Arc<Library>>,
@@ -51,6 +53,7 @@ impl App {
             library: RwLock::new(Arc::new(library)),
             limits: Limits::default(),
             presence: Presence::default(),
+            packed: Packed::default(),
             awake_since: crate::now(),
             drawing: Semaphore::new(2),
             config,

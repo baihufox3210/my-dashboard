@@ -5,10 +5,12 @@
 //! the unlit part disappears the way it does outside. Pages show it like any other picture:
 //! browsers do not agree on how to blend one or to cut it out by its brightness.
 
+use crate::app::App;
 use crate::error::Result;
-use crate::media::pictures::encode_webp;
-use image::{DynamicImage, GrayImage, Luma, Rgba, RgbaImage};
+use crate::media::pictures::exactly;
+use image::{GrayImage, Luma, Rgba, RgbaImage};
 use std::f32::consts::{FRAC_PI_2, PI};
+use std::path::PathBuf;
 use std::sync::OnceLock;
 
 pub use baihu_core::astro::{MOON_STEPS as STEPS, MOON_WIDTH as WIDTH, moon_step as step};
@@ -90,7 +92,13 @@ pub fn webp(step: u32, size: u32) -> Result<Vec<u8>> {
         (level * level * 255.0).round() as u8
     });
     let picture = RgbaImage::from_fn(size, size, |x, y| Rgba([255, 255, 255, levels[usize::from(light.get_pixel(x, y).0[0])]]));
-    encode_webp(&DynamicImage::ImageRgba8(picture), 88)
+    exactly(&picture)
+}
+
+/// The picture from the cache. To make one takes a few seconds.
+pub async fn kept(app: &App, step: u32, width: u32) -> Result<Vec<u8>> {
+    let name = PathBuf::from("moons").join(width.to_string()).join(format!("{step}.webp"));
+    app.cached(name, move || webp(step, width)).await
 }
 
 #[cfg(test)]

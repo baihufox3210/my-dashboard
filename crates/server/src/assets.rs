@@ -69,9 +69,18 @@ pub fn unpack(packed: &[u8]) -> Vec<u8> {
     out
 }
 
+/// For what is made while somebody waits.
+pub fn pack_quickly(bytes: &[u8]) -> Vec<u8> {
+    pack_with(bytes, 4, 18)
+}
+
 pub fn pack(bytes: &[u8], quality: i32) -> Vec<u8> {
+    pack_with(bytes, quality, 22)
+}
+
+fn pack_with(bytes: &[u8], quality: i32, lgwin: i32) -> Vec<u8> {
     let mut out = Vec::new();
-    let params = brotli::enc::BrotliEncoderParams { quality, size_hint: bytes.len(), ..Default::default() };
+    let params = brotli::enc::BrotliEncoderParams { quality, lgwin, size_hint: bytes.len(), ..Default::default() };
     if let Err(error) = brotli::BrotliCompress(&mut &bytes[..], &mut out, &params) {
         tracing::error!("compression failed: {error}");
     }

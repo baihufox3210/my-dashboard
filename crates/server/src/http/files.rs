@@ -86,8 +86,7 @@ pub async fn moon_picture(State(app): State<Arc<App>>, Path((width, name)): Path
     let width = [moon::WIDTH / 2, moon::WIDTH].into_iter().find(|known| known.to_string() == width);
     let step = name.strip_suffix(".webp").and_then(|step| step.parse().ok()).filter(|step: &u32| *step < moon::STEPS);
     let (width, step) = width.zip(step).ok_or_else(Error::not_found)?;
-    let made = PathBuf::from("moon").join(width.to_string()).join(format!("{step}.webp"));
-    let bytes = app.cached(made, move || moon::webp(step, width)).await?;
+    let bytes = moon::kept(&app, step, width).await?;
     Ok(file(bytes, "image/webp", FOREVER))
 }
 

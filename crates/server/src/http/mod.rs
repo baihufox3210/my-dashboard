@@ -7,6 +7,7 @@ mod form;
 pub mod github;
 mod leftover;
 pub mod limits;
+pub mod packed;
 mod session;
 mod site;
 #[cfg(test)]
@@ -22,7 +23,7 @@ use axum::Router;
 use axum::body::{Body, HttpBody, to_bytes};
 use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::{HeaderValue, Method, StatusCode, header};
-use axum::middleware::{Next, from_fn, from_fn_with_state};
+use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use sha2::{Digest, Sha256};
@@ -96,7 +97,7 @@ pub fn router(app: Arc<App>) -> Router {
         .fallback(|| async { Error::not_found() })
         .layer(DefaultBodyLimit::max(FORM_BYTES))
         .layer(from_fn_with_state(app.clone(), problems))
-        .layer(from_fn(revalidate))
+        .layer(from_fn_with_state(app.clone(), revalidate))
         .layer(CatchPanicLayer::new())
         .layer(TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, Duration::from_secs(120)))
         .layer(from_fn_with_state(app.clone(), around))
@@ -254,8 +255,9 @@ fn distance(a: &str, b: &str) -> usize {
     row[b.len()]
 }
 
-/// Adds an `ETag` to what is made on request, and answers 304 when the browser already has it.
-async fn revalidate(request: Request, next: Next) -> Response {
+/// Adds an `ETag` to what is made on request, answers 304 when the browser already has it, and
+/// compresses it otherwise.
+async fn revalidate(State(app): State<Arc<App>>, visitor: Visitor, request: Request, next: Next) -> Response {
     let known = request.headers().get(header::IF_NONE_MATCH).cloned();
     let get = request.method() == Method::GET;
     let response = next.run(request).await;
@@ -280,5 +282,6 @@ async fn revalidate(request: Request, next: Next) -> Response {
         parts.headers.remove(header::CONTENT_LENGTH);
         return Response::from_parts(parts, Body::empty());
     }
+    let bytes = if visitor.accepts_brotli { app.packed.pack(&hash, &mut parts.headers, bytes) } else { bytes };
     Response::from_parts(parts, Body::from(bytes))
 }

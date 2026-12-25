@@ -4,7 +4,7 @@ use crate::error::{Error, Result};
 use baihu_core::crop::Crop;
 use image::codecs::{gif::GifDecoder, png::PngDecoder, webp::WebPDecoder};
 use image::metadata::Orientation;
-use image::{AnimationDecoder, DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, RgbImage, imageops::FilterType};
+use image::{AnimationDecoder, DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, RgbImage, RgbaImage, imageops::FilterType};
 use image_webp::{ColorType, EncoderParams, WebPEncoder};
 use std::io::{Cursor, Read};
 use std::path::Path;
@@ -121,7 +121,7 @@ fn says_opaque(start: &[u8]) -> bool {
     }
 }
 
-fn webp(pixels: &[u8], width: u32, height: u32, colours: ColorType, quality: u8) -> Result<Vec<u8>> {
+fn lossy(pixels: &[u8], width: u32, height: u32, colours: ColorType, quality: u8) -> Result<Vec<u8>> {
     let mut out = Vec::new();
     let mut encoder = WebPEncoder::new(&mut out);
     let mut params = EncoderParams::default();
@@ -141,7 +141,7 @@ fn whole_blocks(picture: &RgbImage, quality: u8) -> Result<Vec<u8>> {
     let filled = RgbImage::from_fn(width.next_multiple_of(16), height.next_multiple_of(16), |x, y| {
         *picture.get_pixel(x.min(width - 1), y.min(height - 1))
     });
-    let mut file = webp(filled.as_raw(), filled.width(), filled.height(), ColorType::Rgb8, quality)?;
+    let mut file = lossy(filled.as_raw(), filled.width(), filled.height(), ColorType::Rgb8, quality)?;
     // It stands behind the 12 bytes of the file, 8 of the chunk and 6 of the frame.
     for (at, size) in [(26, width), (28, height)] {
         file[at..at + 2].copy_from_slice(&(size as u16).to_le_bytes());
@@ -155,7 +155,7 @@ pub fn encode_webp(picture: &DynamicImage, quality: u8) -> Result<Vec<u8>> {
         return Ok(colours);
     }
     // What can be seen through has a chunk of its own, in front of the one with the colours.
-    let mut file = webp(picture.to_rgba8().as_raw(), picture.width(), picture.height(), ColorType::Rgba8, quality)?;
+    let mut file = lossy(picture.to_rgba8().as_raw(), picture.width(), picture.height(), ColorType::Rgba8, quality)?;
     let mut at = 12;
     while file.get(at..at + 4).is_some_and(|name| name != b"VP8 ") {
         let size = u32::from_le_bytes([file[at + 4], file[at + 5], file[at + 6], file[at + 7]]);
@@ -166,6 +166,15 @@ pub fn encode_webp(picture: &DynamicImage, quality: u8) -> Result<Vec<u8>> {
     let size = file.len() as u32 - 8;
     file[4..8].copy_from_slice(&size.to_le_bytes());
     Ok(file)
+}
+
+/// Keeps every pixel as it is. For drawings with few colours this is a lot smaller than what the
+/// other encoder makes of them, and takes longer.
+pub fn exactly(picture: &RgbaImage) -> Result<Vec<u8>> {
+    let mut params = webp::WebPConfig::new().map_err(|()| Error::internal("no settings for WebP"))?;
+    (params.lossless, params.exact, params.quality, params.method) = (1, 1, 100.0, 6);
+    let encoder = webp::Encoder::from_rgba(picture.as_raw(), picture.width(), picture.height());
+    encoder.encode_advanced(&params).map(|file| file.to_vec()).map_err(|error| Error::internal(format!("{error:?}")))
 }
 
 pub fn encode_jpeg(picture: &DynamicImage, quality: u8) -> Result<Vec<u8>> {

@@ -68,20 +68,23 @@ fn draw(season: Season, clock: f64) -> Html {
     let turns = matches!(season, Season::Fireworks | Season::Meteors);
     let (across, start) = if turns { (0.414_213_562, 0.618_033_989) } else { (0.618_033_989, 0.569_840_291) };
     html! {
-        div class=(format!("season {name}")) aria-hidden="true" style=(format!("--clock:{clock:.2}s")) {
+        // Tenths of a second, like all the times below: see the styles for Firefox.
+        div class=(format!("season {name}")) aria-hidden="true" style=(format!("--clock:{clock:.1}s")) {
             @for index in 0..count {
                 @let near = spread(index, 0.754_877_666);
                 @let crystal = season == Season::Snow && index % 5 == 2;
                 @let size = if crystal { 12.0 + 9.0 * near } else { small + (large - small) * near };
                 @let time = slow - (slow - quick) * near;
+                @let swing = 3.2 + 0.4 * (7.0 * spread(index, 0.732_050_808)).floor();
                 @let style = format!(
-                    "--x:{:.1}%;--y:{:.1}%;--size:{size:.1}px;--time:{time:.1}s;--since:-{:.1}s;--sway:{:.0}px;--swing:{:.1}s;--clear:{:.2}",
+                    "--x:{:.1}%;--y:{:.1}%;--size:{size:.1}px;--time:{time:.1}s;--since:-{:.1}s;--sway:{:.0}px;--swing:{swing:.1}s;--clear:{:.2};--steps:{:.0};--beats:{:.0}",
                     100.0 * spread(index + 1, across),
                     100.0 * spread(index + 1, 0.569_840_291),
                     time * spread(index, start),
                     14.0 + 26.0 * spread(index, 0.414_213_562),
-                    3.2 + 2.6 * spread(index, 0.732_050_808),
                     0.5 + 0.45 * near,
+                    (time * 10.0).round() * 6.0,
+                    swing * 10.0,
                 );
                 i style=(style) { (shape(season, crystal)) }
             }

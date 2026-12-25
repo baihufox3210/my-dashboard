@@ -119,6 +119,21 @@ async fn unchanged_answers_are_not_sent_again() {
     assert_eq!((again.status, again.body.len()), (304, 0));
 }
 
+#[tokio::test]
+async fn pages_are_compressed_and_stay_the_same() {
+    let site = site();
+    site.publish(Kind::Article, fields("一篇文章", "開頭的第一句話。")).await;
+    let ask = |accepts: &str| site.send(Request::get("/feed.xml").header("accept-encoding", accepts).body(Body::empty()).unwrap());
+    let plain = ask("identity").await;
+    for turn in ["made", "kept"] {
+        let packed = ask("gzip, br").await;
+        assert_eq!(packed.header("content-encoding"), "br", "{turn}");
+        assert_eq!(packed.header("etag"), plain.header("etag"), "{turn}");
+        assert!(packed.body.len() < plain.body.len() && crate::assets::unpack(&packed.body) == plain.body, "{turn}");
+    }
+    assert_eq!(ask("gzip").await.header("content-encoding"), "gzip");
+}
+
 /// Browsers and Cloudflare still have pages and names from before an update.
 #[tokio::test]
 async fn an_update_does_not_mix_with_what_was_there_before() {
