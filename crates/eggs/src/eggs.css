@@ -104,7 +104,7 @@ html:has(main:is(.askew,.rolling,.flipped,.shaking)){background:var(--deep)}
 /* Instead of the page. */
 .life{transition:opacity .7s}
 .life.gone{opacity:0}
-.space,.saver{background:var(--sky);color:var(--ink)}
+.space{background:var(--sky);color:var(--ink)}
 .space{display:grid;place-content:center;text-align:center;animation:pass 6s forwards}
 .space i{position:absolute;border-radius:50%;background:currentColor}
 .space img{position:absolute;width:min(34vw,260px);top:9vh;right:8vw}
@@ -113,10 +113,6 @@ html:has(main:is(.askew,.rolling,.flipped,.shaking)){background:var(--deep)}
 .space small{display:block;color:var(--soft);font-size:17px}
 @keyframes adrift{to{left:110%;rotate:720deg}}
 @keyframes pass{0%{opacity:0}8%,92%{opacity:1}100%{opacity:0}}
-.saver{cursor:none;pointer-events:auto;transition:background-color .15s}
-.disc{position:absolute;left:0;top:0;display:grid;justify-items:center;width:max-content;will-change:translate}
-.disc b{font:400 66px/1 var(--title);letter-spacing:.01em}
-.disc i{margin-top:2px;width:100%;text-align:center;font:700 15px/22px var(--text);letter-spacing:.5em;text-indent:.5em;background:var(--ink);color:var(--sky);border-radius:50%}
 .zerg p{position:absolute;z-index:1;top:18px;left:50%;translate:-50%;width:max-content;max-width:calc(100vw - 40px);background:var(--ink);color:var(--sky);border-radius:3px;padding:6px 18px;font-size:16px}
 .zerg button{position:absolute;left:0;top:0;width:32px;height:32px;text-align:center;font:900 30px/28px var(--text);pointer-events:auto;cursor:crosshair;touch-action:none;-webkit-user-select:none;user-select:none}
 

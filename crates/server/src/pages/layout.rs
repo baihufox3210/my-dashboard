@@ -140,7 +140,7 @@ impl Head {
     pub fn new(view: &View, title: &str, description: &str, path: &str, section: Section) -> Self {
         let site = &view.library.site;
         Self {
-            title: format!("{title} | {}", site.site_name),
+            title: format!("{title} | {}", site.name),
             description: description.to_owned(),
             canonical: Some(path.to_owned()),
             section,

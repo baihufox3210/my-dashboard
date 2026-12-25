@@ -21,7 +21,7 @@ const fn luck(id: &'static str, emoji: &'static str, title: &'static str, how: &
     Achievement { id, emoji, title, how, bonus: true }
 }
 
-pub const ACHIEVEMENTS: [Achievement; 42] = [
+pub const ACHIEVEMENTS: [Achievement; 41] = [
     find("first-visit", "👋", "初次見面", "第一次來到這個網站"),
     find("reader", "📖", "讀者", "讀完第一篇文章"),
     find("bookworm", "📚", "書蟲", "讀了三篇不同的文章"),
@@ -57,7 +57,6 @@ pub const ACHIEVEMENTS: [Achievement; 42] = [
     find("lunar-new-year", "🧧", "恭喜你發財", "收到紅包雨"),
     find("konami", "🎮", "老玩家", "輸入了 Konami Code"),
     find("fox-runner", "🏃", "狐狸快跑", "在鍵盤上打出 fox"),
-    luck("dvd-corner", "📀", "正中角落", "DVD 螢幕保護程式剛好撞進角落"),
     find("console", "⛩️", "文字冒險家", "在 Console 的文字冒險找到 baihu"),
     find("bobby-tables", "💉", "Bobby Tables", "嘗試 SQL 注入登入頁"),
     find("scam-buster", "🚓", "打詐英雄", "闖進了詐騙集團的後台"),

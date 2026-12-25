@@ -559,8 +559,8 @@ main>.story,.more.story{container:story/inline-size}
 .prose li::marker{color:var(--soft)}
 .prose blockquote{margin-inline:0;padding-left:22px;border-left:2px solid var(--line);color:var(--soft)}
 .prose blockquote>*+*{margin-top:.8em}
-.prose hr{border:0;height:1.4em;margin-block:2.4em;text-align:center}
-.prose hr::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;box-shadow:inset 4px -1px 0 0 var(--soft)}
+.prose hr{display:grid;place-items:center;height:1.6em;margin-block:2.4em;border:0;background:linear-gradient(to right,transparent,var(--soft)) left/calc(50% - 26px) 1px no-repeat,linear-gradient(to left,transparent,var(--soft)) right/calc(50% - 26px) 1px no-repeat}
+.prose hr::before{content:"§";font:400 20px/1 Georgia,"Times New Roman",serif;color:var(--ink);transform:rotate(60deg)}
 .prose img{display:block;height:auto;border-radius:3px}
 .prose figure{margin-inline:0}
 .prose figcaption{margin-top:8px;font-size:15px;color:var(--soft)}
