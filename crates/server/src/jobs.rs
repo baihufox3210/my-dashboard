@@ -7,7 +7,9 @@ use crate::db::{content, guestbook, meta, posts, set_meta, visits};
 use crate::error::Result;
 use crate::figures;
 use crate::http::github;
+use crate::media::moon;
 use crate::media::pictures::Variant;
+use baihu_core::astro::moon_phase;
 use baihu_core::time::{DAY, HOUR, day_key, local_day, parse_day_key, taipei};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -18,13 +20,31 @@ const TRASH_DAYS: i64 = 30;
 const LAST_RUN: &str = "cleaned_on";
 
 pub async fn run(app: Arc<App>) {
+    moons(&app).await;
     // Give the first visitors after a restart the whole machine.
     tokio::time::sleep(Duration::from_secs(20)).await;
     loop {
+        moons(&app).await;
         work(&app, "daily job", daily).await;
         work(&app, "pictures of guests", faces).await;
         numbers(&app).await;
         tokio::time::sleep(Duration::from_millis(HOUR as u64)).await;
+    }
+}
+
+/// Makes the moons of the next hours, and those of the posts that have no picture, before somebody
+/// asks for them.
+async fn moons(app: &App) {
+    let now = crate::now();
+    let soon = [now, now + HOUR, now + 2 * HOUR];
+    let library = app.library();
+    let posts = library.entries().filter(|entry| entry.post.fields.cover.is_empty()).map(|entry| entry.post.published_at);
+    for at in soon.into_iter().chain(posts) {
+        for width in [moon::WIDTH / 2, moon::WIDTH] {
+            if let Err(error) = moon::kept(app, moon::step(moon_phase(at)), width).await {
+                tracing::error!("picture of the moon: {error}");
+            }
+        }
     }
 }
 
@@ -147,11 +167,9 @@ fn empty_trash(directory: &Path, today: i64) -> Result<()> {
 /// those that an earlier version of this program made.
 fn clean_cache(app: &App) -> Result<()> {
     let library = app.library();
-    for entry in std::fs::read_dir(app.config.cache().join("moon")).into_iter().flatten() {
-        let path = entry?.path();
-        if path.is_file() {
-            std::fs::remove_file(path)?;
-        }
+    let old_moons = app.config.cache().join("moon");
+    if old_moons.exists() {
+        std::fs::remove_dir_all(old_moons)?;
     }
     let Ok(entries) = std::fs::read_dir(app.config.cache().join("img")) else { return Ok(()) };
     for entry in entries {
@@ -225,8 +243,8 @@ mod tests {
             &current,
             "data/cache/img/used.webp/w640.webp",
             "data/cache/img/gone.webp/w640.webp",
-            "data/cache/moon/110.webp",
             "data/cache/moon/960/110.webp",
+            "data/cache/moons/960/110.webp",
         ] {
             std::fs::create_dir_all(directory.join(path).parent().unwrap()).unwrap();
             std::fs::write(directory.join(path), "x").unwrap();
@@ -234,7 +252,7 @@ mod tests {
         daily(&app, now).unwrap();
         let exists = |path: &str| directory.join(path).exists();
         assert!(exists(&current) && !exists("data/cache/img/used.webp/w640.webp") && !exists("data/cache/img/gone.webp"));
-        assert!(exists("data/cache/moon/960/110.webp") && !exists("data/cache/moon/110.webp"));
+        assert!(exists("data/cache/moons/960/110.webp") && !exists("data/cache/moon"));
         assert!(exists("data/backups/2026-12-22-120000.db"));
         assert!(exists("public/uploads/used.webp") && exists("public/uploads/old.webp"));
         assert!(!exists("public/uploads/unused.webp") && exists("data/trash/2026-12-22/unused.webp"));

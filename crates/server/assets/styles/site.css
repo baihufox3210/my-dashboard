@@ -129,6 +129,19 @@ body:has(#menu:popover-open,#menu.held) .season{view-transition-name:none}
 @keyframes season-flap{to{transform:scaleX(.55)}}
 @keyframes season-shoot{0%,70%{translate:0;opacity:0}76%{opacity:var(--clear)}92%,to{translate:-45vmax 28.1vmax;opacity:0}}
 @keyframes season-burst{0%,55%{transform:scale(.05);opacity:0}58%{opacity:var(--clear)}80%{transform:scale(1);opacity:var(--clear)}to{transform:scale(1.06) translateY(3%);opacity:0}}
+/* Firefox has no layers, so it draws the window several times over whenever one of them moves. On
+   fast screens they all move at the same moments, 60 times a second, and there is nothing to draw
+   for the frames in between. Steps have no easing: six straight pieces make up for it. */
+@supports (-moz-appearance:none){
+  .season i{animation-timing-function:steps(var(--steps)),steps(var(--beats))}
+  .lanterns i{animation-timing-function:steps(var(--steps)),steps(calc(2*var(--beats)))}
+  .bats svg{animation-duration:.3s;animation-timing-function:steps(18)}
+  .meteors i{animation-timing-function:ease-in}
+  .fireworks i{animation-timing-function:cubic-bezier(.1,.7,.3,1)}
+  @keyframes season-sway{0%{transform:translateX(calc(-1*var(--sway))) rotate(-40deg)}16.667%{transform:translateX(calc(-.866*var(--sway))) rotate(-34.6deg)}33.333%{transform:translateX(calc(-.5*var(--sway))) rotate(-20deg)}50%{transform:translateX(calc(0*var(--sway))) rotate(0deg)}66.667%{transform:translateX(calc(.5*var(--sway))) rotate(20deg)}83.333%{transform:translateX(calc(.866*var(--sway))) rotate(34.6deg)}to{transform:translateX(calc(1*var(--sway))) rotate(40deg)}}
+  @keyframes season-drift{0%{transform:translateX(calc(-1*var(--sway))) rotate(-5deg)}16.667%{transform:translateX(calc(-.866*var(--sway))) rotate(-4.3deg)}33.333%{transform:translateX(calc(-.5*var(--sway))) rotate(-2.5deg)}50%{transform:translateX(calc(0*var(--sway))) rotate(0deg)}66.667%{transform:translateX(calc(.5*var(--sway))) rotate(2.5deg)}83.333%{transform:translateX(calc(.866*var(--sway))) rotate(4.3deg)}to{transform:translateX(calc(1*var(--sway))) rotate(5deg)}}
+  @keyframes season-flutter{0%{transform:translateY(calc(-1*var(--sway))) rotate(-6deg)}16.667%{transform:translateY(calc(-.866*var(--sway))) rotate(-5.2deg)}33.333%{transform:translateY(calc(-.5*var(--sway))) rotate(-3deg)}50%{transform:translateY(calc(0*var(--sway))) rotate(0deg)}66.667%{transform:translateY(calc(.5*var(--sway))) rotate(3deg)}83.333%{transform:translateY(calc(.866*var(--sway))) rotate(5.2deg)}to{transform:translateY(calc(1*var(--sway))) rotate(6deg)}}
+}
 @media (max-width:759px){.season i:nth-child(n+25),:is(.plum,.bamboo,.hearts,.lanterns) i:nth-child(n+15),.bats i:nth-child(n+8){display:none}.fireworks i{scale:.7}}
 @media (prefers-reduced-motion:reduce){.season{display:none}}
 @media print{.season{display:none}}
