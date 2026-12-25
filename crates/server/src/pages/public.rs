@@ -96,12 +96,12 @@ pub fn home(view: &View) -> Html {
     let introduced = !library.statement.is_empty() || !site.update_text.is_empty();
     let mut head = Head::new(
         view,
-        "個人介紹、作品集與 Blog",
+        &site.site_name,
         &format!("{} 的個人網站：個人介紹、作品集與 Blog。{}", site.name, shorten(&squeeze(&site.introduction), 80)),
         "/",
         Section::Home,
     );
-    head.preview.title = site.site_name.clone();
+    head.title.clone_from(&site.site_name);
     head.structured = Some(json!({
         "@context": "https://schema.org",
         "@type": "WebSite",
@@ -215,8 +215,8 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
         Kind::Project => ("/projects", Section::Projects, format!("{} 正在進行與完成的作品。", library.site.name)),
     };
     let title = match kind {
-        Kind::Article => "Blog 文章",
-        Kind::Project => "Projects 作品集",
+        Kind::Article => "文章",
+        Kind::Project => "作品",
     };
     let shown: Vec<&Entry> = library
         .list(kind)
@@ -225,7 +225,12 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
         .filter(|entry| filter.tag.is_none_or(|tag| entry.post.fields.tags.iter().any(|other| other == tag)))
         .collect();
     let filtered = filter.category.or(filter.tag);
-    let mut head = Head::new(view, title, &description, path, section);
+    let title = match (filter.tag, filter.category) {
+        (Some(tag), _) => format!("{title}：#{tag}"),
+        (None, Some(category)) => format!("{title}：{category}"),
+        (None, None) => title.to_owned(),
+    };
+    let mut head = Head::new(view, &title, &description, path, section);
     if filtered.is_some() {
         head.canonical = None;
     }
@@ -400,7 +405,7 @@ pub fn reaction_form(entry: &Entry, reactions: &Reactions) -> Html {
 }
 
 pub fn friends(view: &View) -> Html {
-    let head = Head::new(view, "Friends 友站", "喜歡的創作者與朋友的網站。", "/friends", Section::Friends);
+    let head = Head::new(view, "朋友", "喜歡的創作者與朋友的網站。", "/friends", Section::Friends);
     let list = &view.library.friends;
     page(
         view,
@@ -436,8 +441,8 @@ pub fn about(view: &View) -> Html {
     let site = &library.site;
     let story = &library.story;
     let description = if story.statement.is_empty() { format!("關於 {}。", site.name) } else { shorten(&story.statement, 120) };
-    let mut head = Head::new(view, "個人介紹 About", &description, "/about", Section::About);
-    head.preview.title = format!("關於 {}", site.name);
+    let mut head = Head::new(view, &format!("關於 {}", site.name), &description, "/about", Section::About);
+    head.title = format!("關於 {} | {}", site.name, site.site_name);
     page(
         view,
         &head,
@@ -469,7 +474,7 @@ pub fn guestbook(
     guest: Option<&guestbook::Guest>,
     typed: &Typed,
 ) -> Html {
-    let mut head = Head::new(view, "留言", &format!("留一句話給 {}。", view.library.site.name), "/guestbook", Section::Guestbook);
+    let mut head = Head::new(view, "留言板", &format!("留一句話給 {}。", view.library.site.name), "/guestbook", Section::Guestbook);
     if page_number > 1 {
         head.canonical = None;
     }

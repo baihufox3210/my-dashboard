@@ -7,7 +7,6 @@ mod certificate;
 mod console;
 mod effects;
 mod fountain;
-mod idle;
 mod keys;
 mod life;
 mod panel;
@@ -40,7 +39,6 @@ fn start() {
     }
     achievements::start();
     keys::start();
-    idle::start();
     effects::start();
     adventure::start();
     on(&document(), "baihu", |_: Event| hear()).forever();
