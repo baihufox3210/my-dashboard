@@ -481,7 +481,7 @@ main>.story,.more.story{container:story/inline-size}
 .cover.night{background:#0e1630}
 .cover.night img{position:absolute;top:-38%;right:7%;width:auto;height:176%;max-width:none}
 
-.posts.index{grid-template-columns:repeat(auto-fit,minmax(min(100%,540px),1fr))}
+.posts.index{grid-template-columns:repeat(auto-fill,minmax(min(100%,540px),1fr))}
 .posts.index>.post{padding-bottom:clamp(16px,2vw,26px);border:1px solid var(--frame);border-radius:3px}
 .posts.index>.post:has(:focus-visible){border-color:var(--soft)}
 @media (hover:hover){.posts.index>.post:hover{border-color:var(--soft)}}

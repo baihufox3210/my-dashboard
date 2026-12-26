@@ -38,7 +38,7 @@ const LIST: Sizes = Sizes {
     cover: "(min-width: 2800px) 23vw, (min-width: 2208px) 28vw, (min-width: 1524px) 38vw, (min-width: 760px) 74vw, calc(100vw - 34px)",
     moon: "(min-width: 2208px) 12vw, (min-width: 1524px) 17vw, (min-width: 760px) 33vw, 36vw",
 };
-/// From one side of the wide plane to the other, also for the only one in a list.
+/// From one side of the wide plane to the other.
 const WIDE: Sizes = Sizes { cover: "(min-width: 760px) 80vw, 100vw", moon: "36vw" };
 
 /// Shapes of the places people can be found at, on a grid of 24.
@@ -264,7 +264,7 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
                 }
                 div.posts.index {
                     @for (index, entry) in shown.iter().enumerate() {
-                        (post(view, entry, if shown.len() == 1 { &WIDE } else { &LIST }, if index < 2 { Fetched::First } else { Fetched::Near }))
+                        (post(view, entry, &LIST, if index < 2 { Fetched::First } else { Fetched::Near }))
                     }
                 }
             }
