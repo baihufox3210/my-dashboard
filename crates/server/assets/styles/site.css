@@ -223,7 +223,7 @@ main{flex:1 0 auto;outline:0;display:grid;grid-template-columns:var(--left) minm
 
 .top a{text-decoration:none}
 .mark{display:flex;align-items:center;font:400 20px/1 var(--title);letter-spacing:.02em;white-space:nowrap}
-.mark svg{display:block;width:auto;height:calc(var(--bar)*.36);aspect-ratio:4038/319}
+.mark svg{display:block;width:auto;height:calc(var(--bar)*.324);aspect-ratio:4038/319}
 .menu,.menu-close{display:none}
 .top nav .disc{display:none}
 .top nav{position:static;inset:auto;display:flex;gap:clamp(20px,2.6vw,44px);width:auto;height:auto;margin:0;padding:0;letter-spacing:.1em;border:0;background:none;color:inherit;overflow:visible}
@@ -918,7 +918,7 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
 /* The narrowest phones have no room for the moon in the bar. */
 @media (max-width:349px){
   .mark{font-size:16.5px}
-  .mark svg{height:16px}
+  .mark svg{height:14.4px}
   .progress{display:none}
 }
 /* Seen only where no program runs. */
