@@ -26,6 +26,7 @@
         document.querySelector('.controls .name')?.textContent.trim() || '',
         this.currentTime * 1000,
         Number.isFinite(this.duration) ? this.duration * 1000 : -1,
+        !!document.querySelector('.controls [data-do=next]'),
       );
       for (const kind of ['play', 'pause', 'seeked', 'durationchange']) this.addEventListener(kind, () => setTimeout(tell));
       window.baihuSeek = at => { this.currentTime = at / 1000; };

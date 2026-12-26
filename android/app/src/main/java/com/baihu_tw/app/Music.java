@@ -35,6 +35,8 @@ public final class Music extends Service {
     private static String title = "";
     private static long at;
     private static long length;
+    /** Whether there is another song to go to. */
+    private static boolean more;
     @SuppressLint("StaticFieldLeak")
     private static Music running;
 
@@ -48,11 +50,12 @@ public final class Music extends Service {
         }
     };
 
-    static void report(Context context, boolean nowPlaying, String nowTitle, long nowAt, long nowLength) {
+    static void report(Context context, boolean nowPlaying, String nowTitle, long nowAt, long nowLength, boolean nowMore) {
         playing = nowPlaying;
         title = nowTitle;
         at = nowAt;
         length = nowLength;
+        more = nowMore;
         if (running != null) {
             running.show();
         } else if (playing) {
@@ -129,23 +132,23 @@ public final class Music extends Service {
                 .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, BitmapFactory.decodeResource(getResources(), R.mipmap.icon_picture))
                 .build());
         session.setPlaybackState(new PlaybackState.Builder()
-                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
-                        | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SEEK_TO)
+                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SEEK_TO
+                        | (more ? PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS : 0))
                 .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, at, playing ? 1 : 0)
                 .build());
-        Notification note = new Notification.Builder(this, "music")
+        Notification.MediaStyle style = new Notification.MediaStyle().setMediaSession(session.getSessionToken());
+        Notification.Builder note = new Notification.Builder(this, "music")
                 .setSmallIcon(R.drawable.note)
                 .setContentTitle(title)
                 .setContentText(getString(R.string.app_name))
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setShowWhen(false)
-                .addAction(action("previous", R.drawable.previous, R.string.previous))
-                .addAction(action("toggle", playing ? R.drawable.pause : R.drawable.play, playing ? R.string.pause : R.string.play))
-                .addAction(action("next", R.drawable.next, R.string.next))
-                .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0, 1, 2))
-                .build();
-        startForeground(NOTE, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                .setShowWhen(false);
+        if (more) note.addAction(action("previous", R.drawable.previous, R.string.previous));
+        note.addAction(action("toggle", playing ? R.drawable.pause : R.drawable.play, playing ? R.string.pause : R.string.play));
+        if (more) note.addAction(action("next", R.drawable.next, R.string.next));
+        note.setStyle(more ? style.setShowActionsInCompactView(0, 1, 2) : style.setShowActionsInCompactView(0));
+        startForeground(NOTE, note.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
         later.removeCallbacks(giveUp);
         if (!playing) later.postDelayed(giveUp, PATIENCE);
     }

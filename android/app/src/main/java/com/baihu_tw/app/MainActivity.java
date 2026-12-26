@@ -16,6 +16,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.SystemClock;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.View;
@@ -49,14 +50,18 @@ public final class MainActivity extends Activity {
     private WebView web;
     private LinearLayout offline;
     private TextView offlineText;
+    private Button again;
     private String script;
+    /** When the program that draws the pages last stopped. */
+    private static long stopped = -Long.MAX_VALUE / 2;
     private boolean failed;
+    private boolean broken;
     private ValueCallback<Uri[]> chosen;
     private final ConnectivityManager.NetworkCallback back = new ConnectivityManager.NetworkCallback() {
         @Override
         public void onAvailable(Network network) {
             runOnUiThread(() -> {
-                if (offline.getVisibility() == View.VISIBLE) web.reload();
+                if (offline.getVisibility() == View.VISIBLE && !broken) web.reload();
             });
         }
     };
@@ -155,12 +160,18 @@ public final class MainActivity extends Activity {
         offlineText.setTextSize(17);
         offlineText.setLetterSpacing(.08f);
         offlineText.setGravity(Gravity.CENTER);
-        Button again = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        again = new Button(this, null, android.R.attr.borderlessButtonStyle);
         again.setText(R.string.again);
-        again.setOnClickListener(button -> web.reload());
+        again.setOnClickListener(button -> tryAgain());
         note.addView(offlineText);
         note.addView(again, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         return note;
+    }
+
+    /** A web view whose program stopped cannot be used any more. */
+    private void tryAgain() {
+        if (broken) recreate();
+        else web.reload();
     }
 
     /** Gives the bars of the phone the colour of the bar at the top of the site. */
@@ -168,7 +179,9 @@ public final class MainActivity extends Activity {
         frame.setBackgroundColor(colour);
         offline.setBackgroundColor(colour);
         boolean light = Color.luminance(colour) > .4;
-        offlineText.setTextColor(light ? Color.BLACK : Color.WHITE);
+        int ink = light ? Color.BLACK : Color.WHITE;
+        offlineText.setTextColor(ink);
+        again.setTextColor(ink);
         int dark = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
         WindowInsetsController bars = getWindow().getInsetsController();
         if (bars != null) bars.setSystemBarsAppearance(light ? dark : 0, dark);
@@ -244,7 +257,15 @@ public final class MainActivity extends Activity {
         @Override
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
             stopService(new Intent(MainActivity.this, Music.class));
-            recreate();
+            boolean again = SystemClock.elapsedRealtime() - stopped < 60_000;
+            stopped = SystemClock.elapsedRealtime();
+            if (again) {
+                broken = true;
+                Music.site = null;
+                offline.setVisibility(View.VISIBLE);
+            } else {
+                recreate();
+            }
             return true;
         }
 
@@ -267,8 +288,8 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void song(boolean playing, String title, double at, double length) {
-            onSite(() -> Music.report(MainActivity.this, playing, title, (long) at, (long) length));
+        public void song(boolean playing, String title, double at, double length, boolean more) {
+            onSite(() -> Music.report(MainActivity.this, playing, title, (long) at, (long) length, more));
         }
 
         private void onSite(Runnable work) {
@@ -296,33 +317,34 @@ public final class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (intent.getData() != null) web.loadUrl(address(intent));
+        if (broken) recreate();
+        else if (intent.getData() != null) web.loadUrl(address(intent));
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
+        if (!broken && web.canGoBack()) web.goBack();
         else moveTaskToBack(true);
     }
 
     @Override
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
-        web.saveState(state);
+        if (!broken) web.saveState(state);
     }
 
     @Override
     protected void onStart() {
         super.onStart();
-        web.onResume();
+        if (!broken) web.onResume();
     }
 
     @Override
     protected void onStop() {
         super.onStop();
         CookieManager.getInstance().flush();
-        if (!Music.playing) web.onPause();
+        if (!broken && !Music.playing) web.onPause();
     }
 
     @Override
