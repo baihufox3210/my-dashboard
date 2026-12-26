@@ -35,8 +35,8 @@ const HOME: Sizes = Sizes {
 const WORKS: Sizes = Sizes { cover: "(min-width: 1080px) 21vw, (min-width: 760px) 27vw, 100vw", moon: "(min-width: 760px) 10vw, 36vw" };
 /// In the list of articles and projects.
 const LIST: Sizes = Sizes {
-    cover: "(min-width: 2800px) 23vw, (min-width: 2208px) 28vw, (min-width: 1524px) 38vw, (min-width: 760px) min(72vw, 900px), calc(100vw - 34px)",
-    moon: "(min-width: 2208px) 12vw, (min-width: 1524px) 17vw, (min-width: 760px) min(32vw, 396px), 36vw",
+    cover: "(min-width: 2800px) 23vw, (min-width: 2208px) 28vw, (min-width: 1524px) 38vw, (min-width: 760px) 74vw, calc(100vw - 34px)",
+    moon: "(min-width: 2208px) 12vw, (min-width: 1524px) 17vw, (min-width: 760px) 33vw, 36vw",
 };
 /// From one side of the wide plane to the other.
 const WIDE: Sizes = Sizes { cover: "(min-width: 760px) 80vw, 100vw", moon: "36vw" };
