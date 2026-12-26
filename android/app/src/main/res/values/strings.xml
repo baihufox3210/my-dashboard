@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">baihu</string>
+    <string name="offline">現在連不上網站</string>
+    <string name="again">再試一次</string>
+    <string name="music">音樂</string>
+    <string name="news">新文章</string>
+    <string name="play">播放</string>
+    <string name="pause">暫停</string>
+    <string name="previous">上一首</string>
+    <string name="next">下一首</string>
+    <string name="articles">記事</string>
+    <string name="projects">作品</string>
+    <string name="guestbook">伝言板</string>
+    <string name="search">検索</string>
+</resources>

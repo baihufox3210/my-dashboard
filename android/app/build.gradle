@@ -1,0 +1,49 @@
+plugins { id 'com.android.application' }
+
+// The key stays with its owner: storeFile, storePassword, keyAlias and keyPassword.
+def signing = new Properties()
+def signingFile = rootProject.file('signing.properties')
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
+android {
+    namespace 'com.baihu_tw.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.baihu_tw.app'
+        minSdk 30
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+        buildConfigField 'String', 'SITE', '"https://baihu-tw.com"'
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    signingConfigs {
+        if (signingFile.exists()) {
+            release {
+                storeFile rootProject.file(signing.storeFile)
+                storePassword signing.storePassword
+                keyAlias signing.keyAlias
+                keyPassword signing.keyPassword
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            // Another server to try things with: -Psite=http://10.0.2.2:3000
+            if (project.hasProperty('site')) buildConfigField 'String', 'SITE', "\"${project.site}\""
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (signingFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+    lint { warningsAsErrors true; disable 'GradleDependency', 'AndroidGradlePluginVersion', 'OldTargetApi', 'SetJavaScriptEnabled' }
+}

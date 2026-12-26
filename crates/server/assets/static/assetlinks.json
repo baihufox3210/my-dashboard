@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.baihu_tw.app",
+      "sha256_cert_fingerprints": ["18:10:77:A2:71:EA:81:61:AF:BC:B9:19:72:CB:A6:7A:17:1C:EF:BF:35:8F:71:D2:09:3F:22:15:24:64:C5:BB"]
+    }
+  }
+]

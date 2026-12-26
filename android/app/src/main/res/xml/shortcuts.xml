@@ -1,0 +1,14 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="articles" android:icon="@drawable/shortcut" android:shortcutShortLabel="@string/articles">
+        <intent android:action="android.intent.action.VIEW" android:data="https://baihu-tw.com/blog" android:targetClass="com.baihu_tw.app.MainActivity" android:targetPackage="com.baihu_tw.app" />
+    </shortcut>
+    <shortcut android:shortcutId="projects" android:icon="@drawable/shortcut" android:shortcutShortLabel="@string/projects">
+        <intent android:action="android.intent.action.VIEW" android:data="https://baihu-tw.com/projects" android:targetClass="com.baihu_tw.app.MainActivity" android:targetPackage="com.baihu_tw.app" />
+    </shortcut>
+    <shortcut android:shortcutId="guestbook" android:icon="@drawable/shortcut" android:shortcutShortLabel="@string/guestbook">
+        <intent android:action="android.intent.action.VIEW" android:data="https://baihu-tw.com/guestbook" android:targetClass="com.baihu_tw.app.MainActivity" android:targetPackage="com.baihu_tw.app" />
+    </shortcut>
+    <shortcut android:shortcutId="search" android:icon="@drawable/shortcut" android:shortcutShortLabel="@string/search">
+        <intent android:action="android.intent.action.VIEW" android:data="https://baihu-tw.com/search" android:targetClass="com.baihu_tw.app.MainActivity" android:targetPackage="com.baihu_tw.app" />
+    </shortcut>
+</shortcuts>
