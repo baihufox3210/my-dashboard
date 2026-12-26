@@ -206,7 +206,6 @@ body:has(.editor) .bottom{display:none}
 .editor .summary{font-size:18px;color:var(--soft);margin-top:10px}
 .editor .hint{padding:18px 0 26px}
 .editor .more{display:block;max-width:none;padding:var(--air) var(--edge) 40vh}
-.editor .more>*{max-width:41em}
 .editor .more:empty::before{content:"寫的東西會出現在這裡。";color:var(--soft)}
 
 .source{position:relative;background:var(--wash);border-radius:3px;min-width:0}

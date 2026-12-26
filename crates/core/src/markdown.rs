@@ -481,7 +481,10 @@ impl<'a> Writer<'a> {
             tag.push_str(&format!(" width=\"{}\" height=\"{}\"", picture.width, picture.height));
         }
         if !picture.srcset.is_empty() {
-            tag.push_str(&format!(" srcset=\"{}\" sizes=\"(min-width: 60em) 46em, 94vw\"", escape(&picture.srcset)));
+            tag.push_str(&format!(
+                " srcset=\"{}\" sizes=\"(min-width: 1810px) calc(100vw - 484px), (min-width: 760px) 74vw, 94vw\"",
+                escape(&picture.srcset)
+            ));
         }
         tag.push('>');
         self.push(&tag);

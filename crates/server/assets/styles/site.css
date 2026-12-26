@@ -470,19 +470,19 @@ main>.story,.more.story{container:story/inline-size}
 .moonlight .moon{display:block;width:min(100%,100vh - var(--bar) - var(--foot) - 2*var(--air) - 2px);height:auto;view-transition-name:moon}
 .posts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:clamp(34px,4vw,56px) var(--edge)}
 .post{position:relative;min-width:0}
-.post h3{font-size:clamp(23px,2.1vw,31px);line-height:1.45;margin-top:18px}
+.post h3{font-size:clamp(23px,2.1vw,31px);line-height:1.45;margin-top:18px;text-wrap:wrap}
 .post h3 a{text-decoration:none}
 .post h3 a::after{content:"";position:absolute;inset:0}
 .post:hover h3 a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
 .post .meta{margin-top:6px}
-.excerpt{margin-top:11px;max-width:42em}
+.excerpt{margin-top:11px}
 .cover{display:block;position:relative;aspect-ratio:4;overflow:hidden;border-radius:3px;background:var(--wash)}
 .cover img{display:block;width:100%;height:100%;object-fit:cover}
 .cover.night{background:#0e1630}
 .cover.night img{position:absolute;top:-38%;right:7%;width:auto;height:176%;max-width:none}
 
-.posts.index{grid-template-columns:repeat(auto-fill,minmax(min(100%,540px),1fr))}
-.posts.index>.post{width:100%;max-width:900px;padding-bottom:clamp(16px,2vw,26px);border:1px solid var(--frame);border-radius:3px}
+.posts.index{grid-template-columns:repeat(auto-fit,minmax(min(100%,540px),1fr))}
+.posts.index>.post{padding-bottom:clamp(16px,2vw,26px);border:1px solid var(--frame);border-radius:3px}
 .posts.index>.post:has(:focus-visible){border-color:var(--soft)}
 @media (hover:hover){.posts.index>.post:hover{border-color:var(--soft)}}
 .posts.index>.post>.cover{border-radius:2px 2px 0 0;border-bottom:1px solid var(--rim)}
@@ -533,17 +533,19 @@ main>.story,.more.story{container:story/inline-size}
 .controls input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;margin-top:-5.5px;border-radius:50%;background:currentColor;box-shadow:none}
 .controls input::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:currentColor}
 
-/* One article, or one work. Next to so much text the picture is no more than a breath. */
+/* One article, or one work. Next to so much text the picture is no more than a breath. The text
+   takes all of the plane, and headings only break where it ends. */
 [data-wall] main:has(>.reading){
   --sky-veil:color-mix(in srgb,var(--sky) calc(60% + .4*var(--sky-over)),transparent);
 }
 .reading{padding-top:0}
 .reading>.cover{margin-inline:calc(-1*var(--edge));border-radius:0}
-.reading>header{padding-top:clamp(28px,3.6vw,54px);max-width:50em}
+.reading :is(h1,h2,h3,h4,h5,h6){text-wrap:wrap}
+.reading>header{padding-top:clamp(28px,3.6vw,54px)}
 .reading>header h1{font-size:clamp(30px,3.7vw,58px)}
 .reading>header .lead{margin-top:12px}
-.reading>.prose{margin-top:clamp(26px,3vw,44px);font-size:clamp(17px,.98vw,20px)}
-.reading>footer{margin-top:clamp(44px,5.4vw,76px);max-width:50em}
+.reading>.prose{max-width:none;margin-top:clamp(26px,3vw,44px);font-size:clamp(17px,.98vw,20px)}
+.reading>footer{margin-top:clamp(44px,5.4vw,76px)}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
 .back{color:var(--soft)}
 .progress{flex:none;margin-top:clamp(14px,2.4vh,26px);line-height:0}
