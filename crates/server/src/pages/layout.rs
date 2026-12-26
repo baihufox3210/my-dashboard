@@ -278,7 +278,7 @@ fn header(view: &View, current: Section) -> Html {
                 @for (index, (section, path, name, meaning)) in places.into_iter().enumerate() {
                     a href=(path) title=[(name != meaning).then_some(meaning)] style=(format!("--nth:{index}")) aria-current=[(section == current).then_some("page")] { (name) }
                 }
-                @if !admin { div lang="zh-Hant-TW" { (corner(view, true)) } }
+                @if !admin { (whispers(view)) }
             }
         }
     }
@@ -310,17 +310,25 @@ pub(super) fn footer(view: &View, section: Section) -> Html {
         footer.bottom role="contentinfo" {
             p.views { "今天 " span data-today { (thousands(today)) } " 次瀏覽" @if fools { "，今天寫的都是真的 🤥" } }
             p.copyright { a href="/colophon" { "© " (taipei(view.now).year) " " (view.library.site.site_name) } }
-            (corner(view, !admin))
+            div.corner {
+                (sky_form(view))
+                @if !admin { button.terminal type="button" hidden aria-label="開啟終端機" title="終端機（按 ` 也可以）" { ">_" } }
+            }
         }
     }
 }
 
-/// At the end of the page on computers, and in the menu on phones.
-fn corner(view: &View, terminal: bool) -> Html {
+/// What computers have at the end of the page, in the words of the menu.
+fn whispers(view: &View) -> Html {
+    let chosen = view.choice();
     html! {
-        div.corner {
-            (sky_form(view))
-            @if terminal { button.terminal type="button" hidden aria-label="開啟終端機" title="終端機（按 ` 也可以）" { ">_" } }
+        div.whispers {
+            form.sky method="post" action="/sky" aria-label="空" {
+                @for (key, word) in [("auto", "自動"), ("day", "昼"), ("night", "夜")] {
+                    button name="sky" value=(key) aria-pressed=(if key == chosen { "true" } else { "false" }) { span { (word) } }
+                }
+            }
+            button.terminal type="button" hidden { span { "端末" } }
         }
     }
 }
