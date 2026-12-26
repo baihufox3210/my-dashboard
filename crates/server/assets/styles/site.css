@@ -225,7 +225,7 @@ main{flex:1 0 auto;outline:0;display:grid;grid-template-columns:var(--left) minm
 .mark{display:flex;align-items:center;font:400 20px/1 var(--title);letter-spacing:.02em;white-space:nowrap}
 .mark svg{display:block;width:auto;height:calc(var(--bar)*.324);aspect-ratio:4038/319}
 .menu,.menu-close{display:none}
-.top nav :is(.disc,.whispers){display:none}
+.top nav .disc,.top nav>.terminal{display:none}
 .top nav{position:static;inset:auto;display:flex;gap:clamp(20px,2.6vw,44px);width:auto;height:auto;margin:0;padding:0;letter-spacing:.1em;border:0;background:none;color:inherit;overflow:visible}
 /* The line under the bar is thicker where you are, and goes along when you go somewhere else. */
 .top nav a{display:flex;align-items:center;margin:0 -.1em -1px 0;padding-top:2px;border-bottom:2px solid transparent;color:var(--soft)}
@@ -803,6 +803,7 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
      goes up and down. */
   html{--late:cubic-bezier(.8,0,.3,1)}
   .top nav{--r:min(80vw,62svh - 90px);--limb:41vw;--turn:46deg;--low:34svh;position:fixed;inset:var(--bar) 0 0;display:none;overflow:hidden;background:none;color:var(--ink);font:400 min(31px,7svh)/1.4 var(--title);pointer-events:none;transition:display .68s,overlay .68s;transition-behavior:allow-discrete}
+  .top nav>.terminal{display:block}
   .top nav.held{display:block;transition:none}
   .top nav.gone{display:none;transition:none}
   .top nav:popover-open{--turn:0deg;--low:0px;display:block;pointer-events:auto}
@@ -811,22 +812,21 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   .disc .moon{display:block;width:100%;height:100%;transform:rotate(calc(-1*var(--turn)));transition:inherit;will-change:transform}
   #menu::after{content:"";position:absolute;inset:0;z-index:-1;background:var(--sky-veil);transition:opacity .66s var(--late)}
   #menu a{--at:calc((var(--nth)/var(--last) - .5)*108deg + var(--turn));position:absolute;right:calc(100% - var(--limb) - var(--r));top:calc(50% - .7em - 5px);height:calc(1.4em + 10px);margin:0;padding:8px 0 0;color:var(--ink);white-space:nowrap;transform-origin:100% 50%;transform:translateY(var(--low)) rotate(calc(-1*var(--at))) translateX(calc(-1*var(--r) - 26px)) rotate(var(--at));transition:transform .68s cubic-bezier(.32,.12,.66,.62),opacity calc(.15s + .05s*(var(--last) - var(--nth))) var(--late)}
-  /* Where neither the moon nor a link ever is. */
-  #menu .whispers{position:absolute;left:calc(var(--edge) - 7px);bottom:10px;display:flex;font-size:15px;letter-spacing:.1em;transition:opacity .3s}
-  #menu .sky{gap:0;margin:0 clamp(0px,24vw - 87px,14px) 0 0}
-  #menu .whispers button{height:44px;padding:0 7px;font:inherit;letter-spacing:inherit;color:var(--soft)}
-  #menu .whispers span{display:block;margin-right:-.1em;padding:3px 0 4px;border-bottom:1px solid transparent;transition:border-color .3s}
-  #menu .whispers [aria-pressed=true]{color:var(--ink)}
-  #menu .whispers [aria-pressed=true] span{border-color:currentColor}
-  #menu .disc,#menu a,#menu .whispers,#menu::after{opacity:.001}
-  #menu:popover-open .disc,#menu:popover-open a,#menu:popover-open .whispers,#menu:popover-open::after{opacity:1}
+  /* The moon is a switch. It steps back while it says what it did. */
+  #menu .disc{cursor:default;touch-action:manipulation}
+  #menu .disc:focus-visible{outline-offset:-4px}
+  #menu:popover-open .moon{transition:transform .85s cubic-bezier(.16,.84,.26,1),opacity .4s}
+  #menu .telling .moon{opacity:.22}
+  .disc .word{position:absolute;left:min(var(--r),(100vw - var(--limb))/2);top:50%;transform:translate(-50%,-50%);letter-spacing:.14em;margin-right:-.14em;white-space:nowrap;opacity:0;transition:opacity .4s;pointer-events:none}
+  .telling .word{opacity:1}
+  #menu .disc,#menu a,#menu::after{opacity:.001}
+  #menu:popover-open .disc,#menu:popover-open a,#menu:popover-open::after{opacity:1}
   #menu:popover-open .disc{transition:transform .85s cubic-bezier(.16,.84,.26,1),opacity .26s}
   #menu:popover-open a{transition:transform .85s cubic-bezier(.16,.84,.26,1),opacity .5s calc(.1s + .05s*var(--nth)) ease-out}
   #menu:popover-open::after{transition:opacity .26s}
-  #menu:popover-open .whispers{transition:opacity .5s .4s ease-out}
   #menu:popover-open a:active{opacity:.7;transition-duration:.1s;transition-delay:0s}
   @starting-style{
-    #menu:popover-open .disc,#menu:popover-open a,#menu:popover-open .whispers,#menu:popover-open::after{--turn:46deg;--low:34svh;opacity:0}
+    #menu:popover-open .disc,#menu:popover-open a,#menu:popover-open::after{--turn:46deg;--low:34svh;opacity:0}
     #menu:popover-open .moon{--turn:46deg}
   }
   @supports (-moz-appearance:none){
@@ -1021,7 +1021,7 @@ html.turning::view-transition-old(root),html.turning::view-transition-new(root){
   *,::before,::after{transition:none!important;animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important}
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;mix-blend-mode:normal!important}
   /* The menu does not move, but it does not vanish at once either. */
-  #menu,#menu .disc,#menu a,#menu .whispers,#menu::after{--turn:0deg;--low:0px;transition:opacity .25s,background-color .25s,display .25s,overlay .25s!important;transition-behavior:allow-discrete!important}
+  #menu,#menu .disc,#menu a,#menu::after{--turn:0deg;--low:0px;transition:opacity .25s,background-color .25s,display .25s,overlay .25s!important;transition-behavior:allow-discrete!important}
 }
 
 @media print{

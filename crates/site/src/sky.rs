@@ -43,6 +43,21 @@ pub fn choose(choice: &str) {
     show(chosen);
 }
 
+/// The next choice, for a switch with only one button. The first is one that looks different from
+/// what the time of day gives, so that it can be seen to do something. Returns what it is called.
+pub fn turn() -> &'static str {
+    const DAY: (&str, &str) = ("day", "昼");
+    const NIGHT: (&str, &str) = ("night", "夜");
+    let (first, second) = if Sky::at(now()) == Sky::Day { (NIGHT, DAY) } else { (DAY, NIGHT) };
+    let (key, word) = match SHOWN.get()[1].map(Sky::key) {
+        None => first,
+        Some(chosen) if chosen == first.0 => second,
+        Some(_) => ("auto", "自動"),
+    };
+    choose(key);
+    word
+}
+
 fn set_cookie(document: &Document, cookie: &str) {
     let _ = Reflect::set(document.unchecked_ref(), &"cookie".into(), &cookie.into());
 }
