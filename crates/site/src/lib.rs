@@ -90,6 +90,9 @@ fn later() {
     after(1_800, fetch_eggs).forever();
     on(&document(), "click", |event: MouseEvent| {
         if within(&event, ".terminal").is_some() {
+            if let Some(menu) = find("#menu:popover-open") {
+                let _ = menu.html().hide_popover();
+            }
             announce("terminal");
             fetch_eggs();
         }

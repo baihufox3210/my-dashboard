@@ -278,6 +278,7 @@ fn header(view: &View, current: Section) -> Html {
                 @for (index, (section, path, name, meaning)) in places.into_iter().enumerate() {
                     a href=(path) title=[(name != meaning).then_some(meaning)] style=(format!("--nth:{index}")) aria-current=[(section == current).then_some("page")] { (name) }
                 }
+                @if !admin { div lang="zh-Hant-TW" { (corner(view, true)) } }
             }
         }
     }
@@ -309,10 +310,17 @@ pub(super) fn footer(view: &View, section: Section) -> Html {
         footer.bottom role="contentinfo" {
             p.views { "今天 " span data-today { (thousands(today)) } " 次瀏覽" @if fools { "，今天寫的都是真的 🤥" } }
             p.copyright { a href="/colophon" { "© " (taipei(view.now).year) " " (view.library.site.site_name) } }
-            div.corner {
-                (sky_form(view))
-                @if !admin { button.terminal type="button" hidden aria-label="開啟終端機" title="終端機（按 ` 也可以）" { ">_" } }
-            }
+            (corner(view, !admin))
+        }
+    }
+}
+
+/// At the end of the page on computers, and in the menu on phones.
+fn corner(view: &View, terminal: bool) -> Html {
+    html! {
+        div.corner {
+            (sky_form(view))
+            @if terminal { button.terminal type="button" hidden aria-label="開啟終端機" title="終端機（按 ` 也可以）" { ">_" } }
         }
     }
 }
