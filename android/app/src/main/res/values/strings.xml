@@ -11,5 +11,5 @@
     <string name="articles">記事</string>
     <string name="projects">作品</string>
     <string name="guestbook">伝言板</string>
-    <string name="search">検索</string>
+    <string name="admin">管理</string>
 </resources>

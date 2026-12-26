@@ -7,7 +7,7 @@ What it adds to the site:
 - Music goes on when the app is left, with controls on the lock screen.
 - A notification for new articles. `feed.xml` is read about every six hours.
 - Links to baihu-tw.com open here, once the server answers `/.well-known/assetlinks.json`.
-- Holding the icon offers 記事, 作品, 伝言板 and 検索.
+- Holding the icon offers 記事, 作品, 伝言板 and 管理, which asks to sign in.
 - The bars of the phone take the colour of the site, and the screen runs at its highest rate.
 
 Everything else is the site itself, so the app needs no update when the site changes.
