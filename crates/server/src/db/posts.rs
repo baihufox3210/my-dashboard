@@ -1,4 +1,4 @@
-//! Articles and projects: published posts, drafts and earlier versions.
+//! Articles, projects and collections of articles: published posts, drafts and earlier versions.
 
 use super::record;
 use crate::error::{Error, Result};
@@ -6,6 +6,7 @@ use baihu_core::crop::Crop;
 use baihu_core::limits;
 use rusqlite::{Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 
 const REVISIONS_KEPT: i64 = 30;
 
@@ -14,6 +15,8 @@ const REVISIONS_KEPT: i64 = 30;
 pub enum Kind {
     Article,
     Project,
+    /// Several articles under one cover.
+    Collection,
 }
 
 impl Kind {
@@ -21,6 +24,7 @@ impl Kind {
         match self {
             Self::Article => "article",
             Self::Project => "project",
+            Self::Collection => "collection",
         }
     }
 
@@ -28,6 +32,7 @@ impl Kind {
         match key {
             "article" => Some(Self::Article),
             "project" => Some(Self::Project),
+            "collection" => Some(Self::Collection),
             _ => None,
         }
     }
@@ -36,6 +41,7 @@ impl Kind {
         match self {
             Self::Article => "文章",
             Self::Project => "作品",
+            Self::Collection => "書籤",
         }
     }
 
@@ -43,6 +49,24 @@ impl Kind {
         match self {
             Self::Article => "/blog/post",
             Self::Project => "/projects",
+            Self::Collection => "/blog/collections",
+        }
+    }
+
+    /// Where all of them are listed.
+    pub fn list_path(self) -> &'static str {
+        match self {
+            Self::Article => "/blog",
+            other => other.path(),
+        }
+    }
+
+    /// The first letter of its short links.
+    pub fn short(self) -> char {
+        match self {
+            Self::Article => 'b',
+            Self::Project => 'p',
+            Self::Collection => 'c',
         }
     }
 }
@@ -65,6 +89,9 @@ pub struct Fields {
     pub document_name: String,
     pub seo_title: String,
     pub seo_description: String,
+    /// Ids of the articles in a collection, in their order. Some may not be published.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub members: Vec<String>,
     /// When a post that was taken offline had been published, so it can return to its place.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub published_at: Option<i64>,
@@ -88,6 +115,7 @@ impl Default for Fields {
             document_name: text(),
             seo_title: text(),
             seo_description: text(),
+            members: Vec::new(),
             published_at: None,
         }
     }
@@ -153,6 +181,14 @@ impl Fields {
         if self.tags.len() > limits::TAGS {
             return Err(Error::invalid(format!("標籤最多 {} 個。", limits::TAGS)));
         }
+        let mut seen = HashSet::new();
+        self.members.retain(|id| seen.insert(id.clone()));
+        if self.members.len() > limits::MEMBERS {
+            return Err(Error::invalid(format!("一個書籤最多放 {} 篇文章。", limits::MEMBERS)));
+        }
+        if self.members.iter().any(|id| id.is_empty() || id.len() > limits::ID) {
+            return Err(Error::invalid("書籤裡有認不出來的文章。"));
+        }
         for file in [&self.cover, &self.document] {
             if !file.is_empty() && !super::content::is_upload(file) {
                 return Err(Error::invalid("檔案必須先上傳到這個網站。"));
@@ -161,11 +197,15 @@ impl Fields {
         Ok(self)
     }
 
-    pub fn check_publishable(&self) -> Result<()> {
+    pub fn check_publishable(&self, kind: Kind) -> Result<()> {
         if self.title.is_empty() {
             return Err(Error::invalid("發布前要先寫標題。"));
         }
-        if self.body.is_empty() && self.summary.is_empty() {
+        if kind == Kind::Collection {
+            if self.members.is_empty() {
+                return Err(Error::invalid("發布前要先放進至少一篇文章。"));
+            }
+        } else if self.body.is_empty() && self.summary.is_empty() {
             return Err(Error::invalid("發布前要先寫內文。"));
         }
         if !self.link.is_empty() && !web_address(&self.link) {
@@ -187,6 +227,7 @@ pub struct Post {
 fn read_post(row: &Row) -> rusqlite::Result<Post> {
     let kind: String = row.get("kind")?;
     let tags: String = row.get("tags")?;
+    let members: String = row.get("members")?;
     Ok(Post {
         id: row.get("id")?,
         kind: Kind::from_key(&kind).unwrap_or(Kind::Article),
@@ -205,6 +246,7 @@ fn read_post(row: &Row) -> rusqlite::Result<Post> {
             document_name: row.get("document_name")?,
             seo_title: row.get("seo_title")?,
             seo_description: row.get("seo_description")?,
+            members: serde_json::from_str(&members).unwrap_or_default(),
             published_at: None,
         },
         published_at: row.get("published_at")?,
@@ -226,13 +268,14 @@ pub fn insert(connection: &Connection, post: &Post) -> rusqlite::Result<()> {
     connection
         .prepare_cached(
             "INSERT INTO posts (id, kind, title, summary, body, category, tags, cover, cover_x, cover_y, cover_scale, link, document,
-               document_name, seo_title, seo_description, published_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
+               document_name, seo_title, seo_description, published_at, updated_at, members)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
              ON CONFLICT (id) DO UPDATE SET title = excluded.title, summary = excluded.summary, body = excluded.body,
                category = excluded.category, tags = excluded.tags, cover = excluded.cover, cover_x = excluded.cover_x,
                cover_y = excluded.cover_y, cover_scale = excluded.cover_scale, link = excluded.link, document = excluded.document,
                document_name = excluded.document_name, seo_title = excluded.seo_title, seo_description = excluded.seo_description,
-               published_at = excluded.published_at, updated_at = excluded.updated_at",
+               published_at = excluded.published_at, updated_at = excluded.updated_at,
+               members = excluded.members",
         )?
         .execute(rusqlite::params![
             post.id,
@@ -253,6 +296,7 @@ pub fn insert(connection: &Connection, post: &Post) -> rusqlite::Result<()> {
             f.seo_description,
             post.published_at,
             post.updated_at,
+            json(&f.members),
         ])
         .map(drop)
 }
@@ -486,8 +530,14 @@ mod tests {
         assert!(Fields { title: "字".repeat(201), ..Fields::default() }.clean().is_err());
         assert!(Fields { cover: "https://example.com/x.png".into(), ..Fields::default() }.clean().is_err());
         assert!(Fields { cover: "/uploads/../secret".into(), ..Fields::default() }.clean().is_err());
-        assert!(Fields::default().check_publishable().is_err());
-        assert!(Fields { link: "javascript:alert(1)".into(), ..fields("x") }.check_publishable().is_err());
+        assert!(Fields::default().check_publishable(Kind::Article).is_err());
+        assert!(Fields { link: "javascript:alert(1)".into(), ..fields("x") }.check_publishable(Kind::Article).is_err());
+        let members =
+            |ids: &[&str]| Fields { title: "集".into(), members: ids.iter().map(|id| (*id).into()).collect(), ..Fields::default() };
+        assert!(members(&[]).check_publishable(Kind::Collection).is_err());
+        assert!(members(&["a"]).check_publishable(Kind::Collection).is_ok(), "the articles are enough");
+        assert_eq!(members(&["b", "a", "b"]).clean().unwrap().members, ["b", "a"]);
+        assert!(members(&[""]).clean().is_err());
         assert_eq!(split_tags("Rust， #rust,特選、 ,FRC"), ["Rust", "特選", "FRC"]);
     }
 }

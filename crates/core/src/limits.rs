@@ -6,6 +6,9 @@ pub const BODY: usize = 500_000;
 pub const CATEGORY: usize = 100;
 pub const TAG: usize = 80;
 pub const TAGS: usize = 50;
+/// Articles in a collection, and the length of what they are called by.
+pub const MEMBERS: usize = 200;
+pub const ID: usize = 64;
 pub const SEO_TITLE: usize = 100;
 pub const SEO_DESCRIPTION: usize = 200;
 pub const URL: usize = 2048;

@@ -93,6 +93,7 @@ pub struct Library {
     pub site: Site,
     pub articles: Vec<Entry>,
     pub projects: Vec<Entry>,
+    pub collections: Vec<Entry>,
     pub friends: Vec<Friend>,
     pub tracks: Vec<Track>,
     pub uploads: HashMap<String, Upload>,
@@ -131,7 +132,7 @@ impl Library {
         let options = Options { site: &config.site_url, picture: &picture };
         let story =
             Story::read(site.story(), &story::Options { page: Options { ..options }, github: &|login| figures_of(&accounts, login) });
-        let (mut articles, mut projects) = (Vec::new(), Vec::new());
+        let (mut articles, mut projects, mut collections) = (Vec::new(), Vec::new(), Vec::new());
         for post in posts {
             let page = markdown::render(&post.fields.body, &options);
             let plain = markdown::plain(&post.fields.body);
@@ -146,7 +147,11 @@ impl Library {
                 headings: page.headings,
                 post,
             };
-            if entry.post.kind == Kind::Article { articles.push(entry) } else { projects.push(entry) }
+            match entry.post.kind {
+                Kind::Article => articles.push(entry),
+                Kind::Project => projects.push(entry),
+                Kind::Collection => collections.push(entry),
+            }
         }
         let statement = text::shorten(&text::squeeze(&site.introduction), STATEMENT);
         let update = markdown::render(&site.update_text, &options);
@@ -154,7 +159,7 @@ impl Library {
         let mut titles: Vec<&str> = vec![FIXED_TITLES, BIG_WORDS, &site.site_name, &site.name, &site.quote, &site.update_title, &statement];
         titles.extend(own.iter().map(String::as_str).chain(update.headings.iter().map(|heading| heading.text.as_str())));
         titles.extend(figures.values().flat_map(|figures| &figures.numbers).map(|(_, number)| number.as_str()));
-        for entry in articles.iter().chain(&projects) {
+        for entry in articles.iter().chain(&projects).chain(&collections) {
             let f = &entry.post.fields;
             titles.extend([&f.title, &f.category].into_iter().chain(&f.tags).map(String::as_str));
             titles.extend(entry.headings.iter().map(|heading| heading.text.as_str()));
@@ -167,6 +172,7 @@ impl Library {
         Ok(Self {
             articles,
             projects,
+            collections,
             friends,
             tracks,
             statement,
@@ -184,11 +190,25 @@ impl Library {
     }
 
     pub fn entries(&self) -> impl Iterator<Item = &Entry> {
-        self.articles.iter().chain(&self.projects)
+        self.articles.iter().chain(&self.projects).chain(&self.collections)
     }
 
     pub fn list(&self, kind: Kind) -> &[Entry] {
-        if kind == Kind::Article { &self.articles } else { &self.projects }
+        match kind {
+            Kind::Article => &self.articles,
+            Kind::Project => &self.projects,
+            Kind::Collection => &self.collections,
+        }
+    }
+
+    /// The published articles in a collection, in the order of the owner.
+    pub fn members(&self, collection: &Entry) -> Vec<&Entry> {
+        collection.post.fields.members.iter().filter_map(|id| self.find(Kind::Article, id)).collect()
+    }
+
+    /// The collections an article is in.
+    pub fn collected_in(&self, id: &str) -> impl Iterator<Item = &Entry> {
+        self.collections.iter().filter(move |entry| entry.post.fields.members.iter().any(|member| member == id))
     }
 
     pub fn find(&self, kind: Kind, id: &str) -> Option<&Entry> {

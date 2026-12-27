@@ -68,7 +68,7 @@ fn uncover(spoiler: &Element) {
 }
 
 fn follow() {
-    let Some(text) = find("article.reading .prose") else { return };
+    let Some(text) = find("article.reading:not(.collection) .prose") else { return };
     let height = window().inner_height().ok().and_then(|height| height.as_f64()).unwrap_or(800.0);
     let place = text.get_bounding_client_rect();
     // Full when the end of the text comes into view, not when it leaves the top.

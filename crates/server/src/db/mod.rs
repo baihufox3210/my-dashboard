@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tokio::sync::Semaphore;
 
 /// Each entry moves the database one version up. Entries are never edited once released.
-const MIGRATIONS: &[&str] = &[include_str!("schema.sql"), include_str!("guests.sql")];
+const MIGRATIONS: &[&str] = &[include_str!("schema.sql"), include_str!("guests.sql"), include_str!("collections.sql")];
 const READERS: usize = 4;
 
 #[derive(Clone)]
@@ -219,6 +219,32 @@ mod tests {
         assert_eq!(db.read_now(|c| c.query_row("SELECT x FROM older", [], |row| row.get::<_, i64>(0))).unwrap(), 7);
         assert!(db.read_now(|c| meta(c, "x")).unwrap().is_none(), "the copy is upgraded when it is opened");
         assert!(copy(&directory.join("missing.db"), &target).is_err() && !directory.join("missing.db").exists());
+    }
+
+    #[test]
+    fn posts_and_drafts_survive_the_tables_made_anew() {
+        let directory = crate::testing::directory();
+        let path = directory.join("a.db");
+        let old = Connection::open(&path).unwrap();
+        old.execute_batch(MIGRATIONS[0]).unwrap();
+        old.execute_batch(MIGRATIONS[1]).unwrap();
+        old.execute_batch(
+            "INSERT INTO posts (id, kind, title, body, tags, cover, cover_y, seo_title, published_at, updated_at)
+               VALUES ('a', 'article', '題', '文', '[\"x\"]', '/uploads/a.png', 20, 'seo', 5, 6);
+             INSERT INTO drafts VALUES ('d', 'project', '{\"title\":\"稿\"}', 7);
+             PRAGMA user_version = 2;",
+        )
+        .unwrap();
+        drop(old);
+        let db = Db::open(&path).unwrap();
+        let (post, draft) = db.read_now(|c| Ok((posts::find(c, "a")?.unwrap(), posts::draft(c, "d")?.unwrap()))).unwrap();
+        let f = &post.fields;
+        assert_eq!(
+            (f.title.as_str(), f.body.as_str(), f.cover.as_str(), f.cover_y, f.seo_title.as_str()),
+            ("題", "文", "/uploads/a.png", 20.0, "seo")
+        );
+        assert_eq!((post.published_at, post.updated_at, f.tags.as_slice(), f.members.len()), (5, 6, &["x".to_owned()][..], 0));
+        assert_eq!((draft.kind, draft.fields.title.as_str(), draft.saved_at), (posts::Kind::Project, "稿", 7));
     }
 
     #[test]

@@ -70,6 +70,7 @@ fn describe(activity: &Activity) -> String {
     let subject = match activity.subject.as_str() {
         "article" => "文章",
         "project" => "作品",
+        "collection" => "書籤",
         "guestbook" => "留言",
         "friend" => "朋友",
         "track" => "音樂",

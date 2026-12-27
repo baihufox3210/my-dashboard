@@ -2,11 +2,11 @@
 
 use baihu_dom::wasm_bindgen::JsCast;
 use baihu_dom::web_sys::{
-    DomParser, Element, FocusOptions, FormData, HtmlElement, HtmlInputElement, KeyboardEvent, MouseEvent, PointerEvent, SubmitEvent,
-    SupportedType, UrlSearchParams,
+    DomParser, Element, Event, EventInit, FocusOptions, FormData, HtmlElement, HtmlInputElement, KeyboardEvent, MouseEvent, PointerEvent,
+    SubmitEvent, SupportedType, UrlSearchParams,
 };
 use baihu_dom::{
-    Body, Ext, Timer, after, calm, fetch, find, find_all, frames, from_html, get, member, on, parse, say, send_files, spawn, window,
+    Body, Ext, Timer, after, calm, fetch, find, find_all, frames, from_html, get, member, on, parse, say, send_files, spawn, window, within,
 };
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -18,6 +18,9 @@ const GRIP: &str = "<button type=\"button\" class=\"grip\"><svg viewBox=\"0 0 14
 pub fn start() {
     for list in find_all("[data-order]") {
         sort(list);
+    }
+    if let Some(picker) = find("[data-picker]") {
+        pick(&picker);
     }
     if let Some(form) = find("form[data-songs]") {
         send_songs(form);
@@ -45,8 +48,36 @@ fn sort(list: Element) {
     if rows.len() < 2 {
         return;
     }
+    add_grips(&rows);
+    watch(list);
+}
+
+/// Lets the rows of a list be moved by their grips.
+fn watch(list: Element) {
     list.class("sortable", true);
-    for row in &rows {
+    let order = Rc::new(Order { saved: RefCell::new(String::new()), held: RefCell::default(), timer: RefCell::default(), list });
+    order.saved.replace(order.now());
+    order.listen();
+}
+
+/// The articles of a collection: ticking one puts it at the end of the chosen ones, which can be
+/// sorted.
+fn pick(picker: &Element) {
+    let (Some(chosen), Some(others)) = (picker.one(".chosen"), picker.one(".others")) else { return };
+    add_grips(&picker.all(".row-item"));
+    watch(chosen.clone());
+    on(picker, "change", move |event: Event| {
+        let Some(tick) = within(&event, "[name=members]").and_then(|tick| tick.dyn_into::<HtmlInputElement>().ok()) else { return };
+        let Some(row) = tick.closest(".row-item").ok().flatten() else { return };
+        let _ = if tick.checked() { chosen.append_with_node_1(&row) } else { others.prepend_with_node_1(&row) };
+        // Moving it took the focus away.
+        let _ = tick.focus();
+    })
+    .forever();
+}
+
+fn add_grips(rows: &[Element]) {
+    for row in rows {
         let Some(grip) = from_html(GRIP) else { continue };
         let name = row.one(".row-name").map(|name| name.words()).or_else(|| row.one("[name=title]").map(|field| field.value()));
         grip.set("aria-label", &format!("移動「{}」，可以拖，也可以按上下鍵", name.unwrap_or_default()));
@@ -54,9 +85,6 @@ fn sort(list: Element) {
         let place = row.one(":scope > summary").unwrap_or_else(|| row.clone());
         let _ = place.prepend_with_node_1(&grip);
     }
-    let order = Rc::new(Order { saved: RefCell::new(String::new()), held: RefCell::default(), timer: RefCell::default(), list });
-    order.saved.replace(order.now());
-    order.listen();
 }
 
 impl Order {
@@ -202,7 +230,15 @@ impl Order {
             return;
         }
         self.saved.replace(ids.clone());
-        let address = self.list.attr("data-order").unwrap_or_default();
+        let Some(address) = self.list.attr("data-order") else {
+            // Part of a form, which goes to the server as a whole.
+            let how = EventInit::new();
+            how.set_bubbles(true);
+            if let Ok(event) = Event::new_with_event_init_dict("change", &how) {
+                let _ = self.list.dispatch_event(&event);
+            }
+            return;
+        };
         spawn(async move {
             let form = UrlSearchParams::new().expect("an empty form is valid");
             form.set("ids", &ids);

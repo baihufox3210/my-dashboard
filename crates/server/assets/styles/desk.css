@@ -158,6 +158,16 @@ body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Son
 .track .confirm[open]{grid-column:1/-1}
 .track:has(.grip) .confirm[open]{grid-column:2/-1}
 
+.picker{border:0;margin:26px 0 0;padding:0;min-width:0}
+.picker legend{font:400 21px/1.6 var(--title);padding:0}
+.picker .row-item{display:flex;align-items:center;gap:8px}
+.picker label{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:5px 0;cursor:pointer}
+.picker input{flex:none;width:16px;height:16px;padding:0;margin:0;accent-color:var(--ink)}
+.picker .row-name{font-size:18px}
+.picker .others .grip,.picker .meta:has(+.others:empty){display:none}
+.picker .others{max-height:300px;overflow-y:auto;scrollbar-width:thin}
+.picker>.meta{margin-top:12px}
+
 .bench .write{max-width:640px}
 .write .actions{align-items:center;margin-top:2px}
 :is(.pairs,.group){border:0;margin:0;padding:0;min-width:0;display:grid;gap:8px}

@@ -1,4 +1,4 @@
-//! Writing, publishing and taking back articles and projects.
+//! Writing, publishing and taking back articles, projects and collections.
 
 use super::super::form::Sent;
 use super::super::site::view;
@@ -8,7 +8,7 @@ use crate::app::App;
 use crate::db::posts::{self, Draft, Fields, Kind, Post, split_tags};
 use crate::db::visits::views_of_posts;
 use crate::error::{Error, Result};
-use crate::pages::admin::editor::{Editing, editor};
+use crate::pages::admin::editor::{Choice, Editing, editor};
 use crate::pages::admin::posts as pages;
 use crate::uploads::{Expected, keep};
 use axum::Json;
@@ -72,6 +72,7 @@ impl Known {
             drafted: self.draft.as_ref().map(|draft| draft.saved_at),
             version: self.version(),
             revisions: self.revisions,
+            choices: Vec::new(),
             problem: String::new(),
             conflict: false,
         }
@@ -88,10 +89,31 @@ pub async fn edit(State(app): State<Arc<App>>, visitor: Visitor, Path(id): Path<
     let fresh = query.new.as_deref().and_then(Kind::from_key).filter(|_| uuid::Uuid::parse_str(&id).is_ok());
     let kind = known.kind().or(fresh).ok_or_else(Error::not_found)?;
     let fields = known.draft.as_ref().map(|draft| &draft.fields).or(known.post.as_ref().map(|post| &post.fields)).cloned();
-    Ok(editor(&view(app, visitor).await?, &known.editing(id, kind, fields.unwrap_or_default())))
+    let fields = fields.unwrap_or_default();
+    let choices = choices(&app, kind, &fields.members).await?;
+    Ok(editor(&view(app, visitor).await?, &Editing { choices, ..known.editing(id, kind, fields) }))
 }
 
-fn read_fields(sent: &Sent) -> Fields {
+/// The articles a collection can have: first the ones in it, in their order, then the others.
+async fn choices(app: &App, kind: Kind, members: &[String]) -> Result<Vec<Choice>> {
+    if kind != Kind::Collection {
+        return Ok(Vec::new());
+    }
+    let choice = |id: &str, title: &str, published| Choice {
+        id: id.to_owned(),
+        title: title.to_owned(),
+        published,
+        chosen: members.iter().any(|member| member == id),
+    };
+    let drafts = app.db.read(posts::drafts).await?;
+    let unpublished = drafts.iter().filter(|draft| draft.kind == Kind::Article && !draft.published);
+    let mut choices: Vec<Choice> = unpublished.map(|draft| choice(&draft.id, &draft.fields.title, false)).collect();
+    choices.extend(app.library().articles.iter().map(|entry| choice(&entry.post.id, &entry.post.fields.title, true)));
+    choices.sort_by_key(|choice| members.iter().position(|member| *member == choice.id).unwrap_or(usize::MAX));
+    Ok(choices)
+}
+
+fn read_fields(sent: &Sent, kind: Kind) -> Fields {
     let number = |name: &str, other: f64| sent.get(name).and_then(|value| value.parse().ok()).unwrap_or(other);
     let gone = |name: &str| sent.get(name) == Some("1");
     let file = |name: &str| if gone(&format!("{name}_remove")) { String::new() } else { sent.text(name) };
@@ -110,6 +132,7 @@ fn read_fields(sent: &Sent) -> Fields {
         document_name: sent.text("document_name"),
         seo_title: sent.text("seo_title"),
         seo_description: sent.text("seo_description"),
+        members: if kind == Kind::Collection { sent.all("members") } else { Vec::new() },
         published_at: None,
     }
 }
@@ -147,7 +170,7 @@ pub async fn save(State(app): State<Arc<App>>, visitor: Visitor, Path(id): Path<
     }
     let named = Kind::from_key(&sent.text("kind")).filter(|_| uuid::Uuid::parse_str(&id).is_ok());
     let kind = known.kind().or(named).ok_or_else(Error::not_found)?;
-    let mut fields = read_fields(&sent);
+    let mut fields = read_fields(&sent, kind);
     let publish = sent.get("do") == Some("publish");
     let conflict = sent.get("force") != Some("1") && sent.get("version") != Some(&known.version());
     let checked = async {
@@ -159,14 +182,15 @@ pub async fn save(State(app): State<Arc<App>>, visitor: Visitor, Path(id): Path<
         }
         keep_files(&app, &mut sent, &mut fields).await?;
         fields = fields.clone().clean()?;
-        if publish { fields.check_publishable() } else { Ok(()) }
+        if publish { fields.check_publishable(kind) } else { Ok(()) }
     }
     .await;
     if let Err(error) = checked {
         if !visitor.wants_page || error.status.is_server_error() {
             return Err(error);
         }
-        let editing = Editing { problem: error.message, conflict, ..known.editing(id, kind, fields) };
+        let choices = choices(&app, kind, &fields.members).await?;
+        let editing = Editing { choices, problem: error.message, conflict, ..known.editing(id, kind, fields) };
         return Ok((error.status, editor(&view(app, visitor).await?, &editing)).into_response());
     }
     fields.published_at = known.draft.as_ref().and_then(|draft| draft.fields.published_at);
