@@ -5,6 +5,7 @@ mod forms;
 mod fps;
 mod here;
 mod menu;
+mod moon;
 mod motion;
 mod nav;
 mod opening;
@@ -27,6 +28,7 @@ fn start() {
     forms::start();
     reading::start();
     menu::start();
+    moon::start();
     motion::start();
     nav::start();
     pages::start();
@@ -90,11 +92,18 @@ fn later() {
     after(1_800, fetch_eggs).forever();
     on(&document(), "click", |event: MouseEvent| {
         if within(&event, ".terminal").is_some() {
-            announce("terminal");
-            fetch_eggs();
+            terminal();
         }
     })
     .forever();
+}
+
+fn terminal() {
+    if let Some(menu) = find("#menu:popover-open") {
+        let _ = menu.html().hide_popover();
+    }
+    announce("terminal");
+    fetch_eggs();
 }
 
 fn fetch_eggs() {

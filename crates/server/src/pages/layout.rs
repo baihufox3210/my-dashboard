@@ -256,7 +256,7 @@ fn name(site: &str) -> Html {
 }
 
 /// On phones the links are a menu: they stand along the edge of the moon of tonight, each at its
-/// own angle. The owner's pages have a plain list there instead, see `admin::tabs`.
+/// own angle. The moon itself changes the sky and opens the terminal. The owner's pages have a plain list there instead, see `admin::tabs`.
 fn header(view: &View, current: Section) -> Html {
     let admin = current == Section::Admin;
     let places: Vec<_> = NAVIGATION.into_iter().filter(|(section, ..)| view.admin || *section != Section::Admin).collect();
@@ -274,10 +274,14 @@ fn header(view: &View, current: Section) -> Html {
                 @if admin { span.menu-close { "關閉" } } @else { span.menu-close lang="ja" { "閉じる" } }
             }
             nav #menu popover=[(!admin).then_some("auto")] lang="ja" aria-label="メニュー" style=(format!("--last:{}", places.len() - 1)) {
-                span.disc { img.moon src=(moon) width="960" height="960" alt="" loading="lazy"; }
+                button.disc type="button" aria-label="空を変える" {
+                    img.moon src=(moon) width="960" height="960" alt="" loading="lazy" draggable="false";
+                    span.word role="status" {}
+                }
                 @for (index, (section, path, name, meaning)) in places.into_iter().enumerate() {
                     a href=(path) title=[(name != meaning).then_some(meaning)] style=(format!("--nth:{index}")) aria-current=[(section == current).then_some("page")] { (name) }
                 }
+                @if !admin { button.terminal.quiet type="button" hidden { "端末" } }
             }
         }
     }

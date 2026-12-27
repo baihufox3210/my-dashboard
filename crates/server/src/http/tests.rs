@@ -120,6 +120,16 @@ async fn unchanged_answers_are_not_sent_again() {
 }
 
 #[tokio::test]
+async fn links_open_in_the_app() {
+    let answer = site().get("/.well-known/assetlinks.json").await;
+    assert_eq!((answer.status, answer.header("content-type")), (200, "application/json"));
+    let said: serde_json::Value = serde_json::from_str(&answer.text()).unwrap();
+    let build = include_str!("../../../../android/app/build.gradle");
+    let name = said[0]["target"]["package_name"].as_str().unwrap();
+    assert!(build.contains(&format!("applicationId '{name}'")));
+}
+
+#[tokio::test]
 async fn pages_are_compressed_and_stay_the_same() {
     let site = site();
     site.publish(Kind::Article, fields("一篇文章", "開頭的第一句話。")).await;

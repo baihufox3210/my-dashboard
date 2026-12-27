@@ -177,6 +177,10 @@ pub async fn padoru() -> Response {
     file(assets::PADORU.to_vec(), "image/webp", A_DAY)
 }
 
+pub async fn asset_links() -> Response {
+    file(assets::ASSET_LINKS.to_vec(), "application/json", A_DAY)
+}
+
 pub async fn google_verification() -> Response {
     file(assets::GOOGLE.to_vec(), "text/html; charset=utf-8", A_DAY)
 }
