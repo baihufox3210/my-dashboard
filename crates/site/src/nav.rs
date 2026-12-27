@@ -199,9 +199,10 @@ fn link(event: &Event) -> Option<String> {
     }
     let path = link.pathname();
     let section = path.trim_start_matches('/').split('/').next().unwrap_or_default();
-    let page =
-        matches!(section, "" | "blog" | "b" | "projects" | "p" | "friends" | "about" | "guestbook" | "search" | "colophon" | "certificate")
-            && !matches!(path.as_str(), "/blog/new");
+    let page = matches!(
+        section,
+        "" | "blog" | "b" | "c" | "projects" | "p" | "friends" | "about" | "guestbook" | "search" | "colophon" | "certificate"
+    ) && !matches!(path.as_str(), "/blog/new");
     // The browser scrolls to a place on the same page by itself.
     let here = !link.hash().is_empty() && SHOWN.with_borrow(|shown| link.href().split('#').next() == Some(shown.as_str()));
     (page && !here).then(|| link.href())

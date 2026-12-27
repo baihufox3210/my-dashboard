@@ -1,4 +1,4 @@
-//! The editor for articles and projects: the settings on the left plane, the text in the middle
+//! The editor for articles, projects and collections: the settings on the left plane, the text in the middle
 //! and how it will look on the right. Without scripts it is a long form; `studio` adds line
 //! numbers, the menus, the live preview and saving while writing.
 
@@ -8,6 +8,14 @@ use crate::pages::layout::{Head, Raw, Section, View, page};
 use baihu_core::limits;
 use baihu_core::text::stats;
 use maud::{Html, html};
+
+/// An article that can be put into a collection.
+pub struct Choice {
+    pub id: String,
+    pub title: String,
+    pub published: bool,
+    pub chosen: bool,
+}
 
 pub struct Editing {
     pub id: String,
@@ -21,6 +29,8 @@ pub struct Editing {
     /// work of a newer one.
     pub version: String,
     pub revisions: usize,
+    /// Only for collections. The chosen ones come first, in their order.
+    pub choices: Vec<Choice>,
     pub problem: String,
     /// Set when the text was changed somewhere else while this page was open.
     pub conflict: bool,
@@ -37,10 +47,45 @@ fn state(editing: &Editing, now: i64) -> Html {
     }
 }
 
+/// The articles of a collection. The form sends them in the order they stand in; `studio` moves
+/// a row to the other list when it is ticked and lets the chosen ones be dragged.
+fn picker(choices: &[Choice]) -> Html {
+    let rows = |chosen: bool| {
+        html! {
+            @for choice in choices.iter().filter(|choice| choice.chosen == chosen) {
+                div.row-item data-id=(choice.id) {
+                    label {
+                        input type="checkbox" name="members" value=(choice.id) checked[chosen];
+                        span.row-name { (if choice.title.is_empty() { "還沒有標題" } else { &choice.title }) }
+                        @if !choice.published { small.meta { "草稿，發布後才會出現" } }
+                    }
+                }
+            }
+        }
+    };
+    html! {
+        fieldset.picker data-picker {
+            legend { "放進來的文章" }
+            @if choices.is_empty() { p.meta { "還沒有文章可以放。" a href="/admin/new/article" { "寫一篇" } } }
+            div.chosen { (rows(true)) }
+            p.meta { "還沒放進來的" }
+            div.others { (rows(false)) }
+        }
+    }
+}
+
 pub fn editor(view: &View, editing: &Editing) -> Html {
     let f = &editing.fields;
     let library = &view.library;
     let article = editing.kind == Kind::Article;
+    let collection = editing.kind == Kind::Collection;
+    let summary_hint = match editing.kind {
+        Kind::Article => "摘要，會出現在列表和搜尋結果。不寫就用開頭那段。",
+        Kind::Project => "一句話介紹這個作品",
+        Kind::Collection => "一句話介紹這個書籤，可以不寫",
+    };
+    // Collections stand among the articles, so they share the categories.
+    let labels = if collection { Kind::Article } else { editing.kind };
     let title = format!("{}{}", if f.title.is_empty() { "新的" } else { "編輯" }, editing.kind.label());
     let mut head = Head::hidden(view, &title, Section::Admin);
     if !f.title.is_empty() {
@@ -70,8 +115,9 @@ pub fn editor(view: &View, editing: &Editing) -> Html {
                     div.particulars {
                         div.write {
                             label { "分類" input name="category" value=(f.category) maxlength=(limits::CATEGORY) list="categories"; }
-                            datalist #categories { @for (name, _) in library.categories(editing.kind) { option value=(name) {} } }
+                            datalist #categories { @for (name, _) in library.categories(labels) { option value=(name) {} } }
                             label { "標籤，用逗號或頓號分開" input name="tags" value=(f.tags.join("、")) list="tags"; }
+                            @if !collection {
                             label { (if article { "相關連結" } else { "作品的網址" }) input type="url" name="link" value=(f.link) maxlength=(limits::URL) placeholder="https://"; }
                             div.document data-document {
                                 input type="hidden" name="document" value=(f.document);
@@ -82,7 +128,8 @@ pub fn editor(view: &View, editing: &Editing) -> Html {
                                 }
                             }
                             label { "PDF 的名稱" input name="document_name" value=(f.document_name) maxlength=(limits::TITLE); }
-                            label { "搜尋結果的標題，不寫就用文章標題" input name="seo_title" value=(f.seo_title) maxlength=(limits::SEO_TITLE); }
+                            }
+                            label { "搜尋結果的標題，不寫就用上面的標題" input name="seo_title" value=(f.seo_title) maxlength=(limits::SEO_TITLE); }
                             label { "搜尋結果的描述，不寫就用摘要" textarea name="seo_description" rows="3" maxlength=(limits::SEO_DESCRIPTION) { (f.seo_description) } }
                         }
                         div.endings {
@@ -100,9 +147,10 @@ pub fn editor(view: &View, editing: &Editing) -> Html {
                     label.quiet for="title" { "標題" }
                     textarea.title #title name="title" rows="1" maxlength=(limits::TITLE) placeholder="標題" { (f.title) }
                     label.quiet for="summary" { "摘要" }
-                    textarea.summary #summary name="summary" rows="1" maxlength=(limits::SUMMARY) placeholder=(if article { "摘要，會出現在列表和搜尋結果。不寫就用開頭那段。" } else { "一句話介紹這個作品" }) { (f.summary) }
+                    textarea.summary #summary name="summary" rows="1" maxlength=(limits::SUMMARY) placeholder=(summary_hint) { (f.summary) }
+                    @if collection { (picker(&editing.choices)) }
                     div.source data-markdown {
-                        textarea name="body" aria-label="內文" rows="24" spellcheck="false" placeholder="開始寫，或輸入 / 叫出選單" { (f.body) }
+                        textarea name="body" aria-label="內文" rows="24" spellcheck="false" placeholder=(if collection { "想先說的話，會放在文章上面，可以不寫" } else { "開始寫，或輸入 / 叫出選單" }) { (f.body) }
                     }
                     p.hint.meta { "用 Markdown 寫。" code { "||文字||" } " 是暴雷，圖片可以直接拖進來或貼上。" }
                 }

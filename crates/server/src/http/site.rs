@@ -56,12 +56,17 @@ pub async fn projects(State(app): State<Arc<App>>, visitor: Visitor, Query(query
     list(app, visitor, Kind::Project, query).await
 }
 
+pub async fn collections(State(app): State<Arc<App>>, visitor: Visitor, Query(query): Query<FilterQuery>) -> Result<Html> {
+    list(app, visitor, Kind::Collection, query).await
+}
+
 async fn reading(app: Arc<App>, visitor: Visitor, kind: Kind, id: &str, short: bool) -> Result<Html> {
     let library = app.library();
     let entry = if short { library.find_short(kind, id) } else { library.find(kind, id) }.ok_or_else(Error::not_found)?;
     let (post, voter) = (entry.post.id.clone(), voter(&app.secret, &visitor.ip.to_string()));
     let reactions = app.db.read(move |c| visits::reactions(c, &post, &voter)).await?;
-    Ok(public::reading(&view(app, visitor).await?, entry, &reactions))
+    let view = view(app, visitor).await?;
+    Ok(if kind == Kind::Collection { public::collection(&view, entry, &reactions) } else { public::reading(&view, entry, &reactions) })
 }
 
 pub async fn article(State(app): State<Arc<App>>, visitor: Visitor, Path(id): Path<String>) -> Result<Html> {
@@ -72,6 +77,10 @@ pub async fn project(State(app): State<Arc<App>>, visitor: Visitor, Path(id): Pa
     reading(app, visitor, Kind::Project, &id, false).await
 }
 
+pub async fn collection(State(app): State<Arc<App>>, visitor: Visitor, Path(id): Path<String>) -> Result<Html> {
+    reading(app, visitor, Kind::Collection, &id, false).await
+}
+
 /// Shared links show the page itself instead of redirecting: chat apps then read the preview
 /// from an address they have never seen, so they cannot show an old one.
 pub async fn short_article(State(app): State<Arc<App>>, visitor: Visitor, Path(code): Path<String>) -> Result<Html> {
@@ -80,6 +89,10 @@ pub async fn short_article(State(app): State<Arc<App>>, visitor: Visitor, Path(c
 
 pub async fn short_project(State(app): State<Arc<App>>, visitor: Visitor, Path(code): Path<String>) -> Result<Html> {
     reading(app, visitor, Kind::Project, &code, true).await
+}
+
+pub async fn short_collection(State(app): State<Arc<App>>, visitor: Visitor, Path(code): Path<String>) -> Result<Html> {
+    reading(app, visitor, Kind::Collection, &code, true).await
 }
 
 pub async fn friends(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Html> {
@@ -257,6 +270,7 @@ fn page_name(app: &App, path: &str) -> Option<(&'static str, String)> {
         "/about" => ("about", String::new()),
         "/projects" => ("projects", String::new()),
         "/blog" => ("blog", String::new()),
+        "/blog/collections" => ("collections", String::new()),
         "/friends" => ("friends", String::new()),
         "/guestbook" => ("guestbook", String::new()),
         "/colophon" => ("colophon", String::new()),
@@ -264,6 +278,8 @@ fn page_name(app: &App, path: &str) -> Option<(&'static str, String)> {
         _ => {
             if let Some(id) = path.strip_prefix("/blog/post/").or_else(|| path.strip_prefix("/b/")) {
                 ("article", post(Kind::Article, id)?)
+            } else if let Some(id) = path.strip_prefix("/blog/collections/").or_else(|| path.strip_prefix("/c/")) {
+                ("collection", post(Kind::Collection, id)?)
             } else {
                 ("project", post(Kind::Project, path.strip_prefix("/projects/").or_else(|| path.strip_prefix("/p/"))?)?)
             }

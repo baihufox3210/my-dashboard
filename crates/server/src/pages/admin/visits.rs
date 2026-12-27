@@ -18,6 +18,8 @@ fn page_name(key: &str) -> &str {
         "about" => "關於",
         "blog" => "文章列表",
         "article" => "文章",
+        "collections" => "書籤列表",
+        "collection" => "書籤",
         "projects" => "作品列表",
         "project" => "作品",
         "friends" => "朋友",

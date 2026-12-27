@@ -3,6 +3,7 @@
 use crate::app::App;
 use crate::assets;
 use crate::db::content::Track;
+use crate::db::posts::Kind;
 use crate::faces::Faces;
 use crate::http::visitor::{Visitor, describe_agent};
 use crate::library::{Framed, Library};
@@ -376,6 +377,18 @@ fn player(view: &View) -> Html {
                 button.note type="button" aria-label="音樂" aria-controls="music" aria-expanded="false" {
                     svg viewBox="0 0 24 24" aria-hidden="true" { path d="M19.6 3.2v12.5a3 2.5 0 1 1-1.7-2.2V8.3l-8 1.8v7.7a3 2.5 0 1 1-1.7-2.2V5.8Z" {} }
                 }
+            }
+        }
+    }
+}
+
+/// Starts something new without the way through the admin pages. The first is what people most
+/// likely want on this page.
+pub fn create_buttons(kinds: &[Kind]) -> Html {
+    html! {
+        @for (index, kind) in kinds.iter().enumerate() {
+            a.button.quietly[index > 0] href=(format!("/admin/new/{}", kind.key())) {
+                (match kind { Kind::Article => "寫文章", Kind::Project => "新的作品", Kind::Collection => "新的書籤" })
             }
         }
     }

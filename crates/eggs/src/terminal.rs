@@ -464,7 +464,7 @@ async fn who(console: &'static Console) {
 /// Title and address of the newest articles.
 async fn articles() -> Vec<(String, String)> {
     let Some(page) = page("/blog").await else { return Vec::new() };
-    let Ok(links) = page.query_selector_all(".post h3 a") else { return Vec::new() };
+    let Ok(links) = page.query_selector_all(".post:not(.collection) h3 a") else { return Vec::new() };
     (0..links.length().min(8))
         .filter_map(|index| {
             let link: baihu_dom::web_sys::Element = baihu_dom::wasm_bindgen::JsCast::dyn_into(links.get(index)?).ok()?;

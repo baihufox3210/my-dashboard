@@ -78,8 +78,20 @@ async fn titles_have_their_font() {
     assert!(checked > 30, "{checked}");
 }
 
-const PAGES: &[&str] =
-    &["/", "/blog", "/projects", "/friends", "/about", "/guestbook", "/search", "/colophon", "/login", "/certificate", "/panel"];
+const PAGES: &[&str] = &[
+    "/",
+    "/blog",
+    "/blog/collections",
+    "/projects",
+    "/friends",
+    "/about",
+    "/guestbook",
+    "/search",
+    "/colophon",
+    "/login",
+    "/certificate",
+    "/panel",
+];
 const ADMIN_PAGES: &[&str] = &[
     "/admin",
     "/admin/posts",
@@ -93,6 +105,7 @@ const ADMIN_PAGES: &[&str] = &[
     "/admin/system",
     "/admin/edit/7d9f0c3e-9a3c-4a53-8f0e-0d6b8a1c2e3f?new=article",
     "/admin/edit/7d9f0c3e-9a3c-4a53-8f0e-0d6b8a1c2e3f?new=project",
+    "/admin/edit/7d9f0c3e-9a3c-4a53-8f0e-0d6b8a1c2e3f?new=collection",
 ];
 
 #[tokio::test]
@@ -678,6 +691,73 @@ async fn writing_and_publishing() {
     let restore = Regex::new(r"/admin/system/restore/\d+").unwrap().find(&page).unwrap().as_str().to_owned();
     assert_eq!(site.post_as(&restore, "", &cookie).await.header("location"), format!("{path}?done=restored"));
     assert!(site.get_as(&path, &cookie).await.text().contains("回來了</textarea>"));
+}
+
+#[tokio::test]
+async fn articles_in_a_collection() {
+    let site = site();
+    let cookie = site.sign_in().await;
+    let [first, second, other] = ["第一章", "第二章", "不相關"].map(|title| site.publish(Kind::Article, fields(title, "內文")));
+    let (first, second, other) = (first.await, second.await, other.await);
+    let draft = "7d9f0c3e-9a3c-4a53-8f0e-0d6b8a1c2e3f";
+    let saving = [("kind", "article"), ("version", "0-0"), ("title", "還在寫的一章"), ("body", "x")];
+    assert_eq!(send_form(&site, &format!("/admin/edit/{draft}"), &cookie, SCRIPT, &saving, &[]).await.status, 200);
+
+    let address = site.get_as("/admin/new/collection", &cookie).await.header("location").to_owned();
+    let path = address.split('?').next().unwrap().to_owned();
+    let id = path.rsplit('/').next().unwrap().to_owned();
+    let page = site.get_as(&address, &cookie).await.text();
+    assert!(page.contains("第一章") && page.contains("還在寫的一章") && !page.contains("name=\"document\""), "{page}");
+    let open = version(&page);
+    let base = [("kind", "collection"), ("version", open.as_str()), ("do", "publish"), ("title", "一套書")];
+    let empty = send_form(&site, &path, &cookie, PAGE, &base, &[]).await;
+    assert!(empty.status == 400 && empty.text().contains("至少一篇文章"));
+
+    let picture = png(40, 30);
+    let mut form = base.to_vec();
+    form.extend([("members", second.as_str()), ("members", draft), ("members", first.as_str())]);
+    let published = send_form(&site, &path, &cookie, PAGE, &form, &[("cover_file", "a.png", &picture)]).await;
+    let public = format!("/blog/collections/{id}");
+    assert_eq!((published.status, published.header("location")), (303, public.as_str()));
+
+    let page = site.get(&public).await.text();
+    let at = |page: &str, id: &str| page.find(&format!("href=\"/blog/post/{id}\""));
+    assert!(at(&page, &second).unwrap() < at(&page, &first).unwrap(), "in the order of the owner");
+    assert!(at(&page, &other).is_none() && !page.contains("還在寫的一章") && !page.contains(draft), "drafts stay hidden: {page}");
+    assert!(page.contains("<span class=\"cover\"><img src=\"/img/") && page.contains("2 篇文章"), "{page}");
+    assert_eq!(site.get(&format!("/c/{}x7k", &id[..8])).await.status, 200);
+    assert_eq!(site.get(&format!("/blog/post/{id}")).await.status, 404);
+    assert!(site.get("/sitemap.xml").await.text().contains(&public));
+    assert!(!site.get("/feed.xml").await.text().contains("一套書"));
+    let link = format!("href=\"{public}\"");
+    for list in ["/blog", "/blog/collections", "/search?q=一套書", &format!("/blog/post/{first}")] {
+        assert!(site.get(&list.replace("一套書", &encode("一套書"))).await.text().contains(&link), "{list}");
+    }
+    assert!(!site.get(&format!("/blog/post/{other}")).await.text().contains(&link));
+
+    let page = site.get_as(&path, &cookie).await.text();
+    let ticked = Regex::new("value=\"([^\"]+)\" checked").unwrap();
+    assert_eq!(ticked.captures_iter(&page).map(|found| found[1].to_owned()).collect::<Vec<_>>(), [second.as_str(), draft, &first]);
+
+    // What happens to an article shows in the collection at once.
+    send_form(&site, &format!("/admin/edit/{second}"), &cookie, PAGE, &[("do", "delete")], &[]).await;
+    let page = site.get(&public).await.text();
+    assert!(at(&page, &second).is_none() && at(&page, &first).is_some());
+}
+
+#[tokio::test]
+async fn the_owner_starts_from_the_lists() {
+    let site = site();
+    let cookie = site.sign_in().await;
+    for (path, kinds) in
+        [("/blog", &["article", "collection"][..]), ("/blog/collections", &["collection", "article"]), ("/projects", &["project"])]
+    {
+        let (theirs, own) = (site.get(path).await.text(), site.get_as(path, &cookie).await.text());
+        assert!(!theirs.contains("/admin/new/"), "{path}");
+        for kind in kinds {
+            assert!(own.contains(&format!("href=\"/admin/new/{kind}\"")), "{path} {kind}");
+        }
+    }
 }
 
 #[tokio::test]

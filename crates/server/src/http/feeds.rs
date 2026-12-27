@@ -3,6 +3,7 @@
 use super::visitor::Visitor;
 use crate::app::App;
 use crate::assets;
+use crate::db::posts::Kind;
 use crate::library::Entry;
 use axum::extract::State;
 use axum::http::header;
@@ -29,6 +30,9 @@ pub async fn sitemap(State(app): State<Arc<App>>, visitor: Visitor) -> Response 
     let latest = |entries: &[Entry]| entries.iter().map(|entry| entry.post.updated_at).max();
     add("/", library.changed());
     add("/blog", latest(&library.articles));
+    if !library.collections.is_empty() {
+        add(Kind::Collection.path(), latest(&library.collections));
+    }
     add("/projects", latest(&library.projects));
     for page in ["/about", "/friends", "/guestbook", "/colophon"] {
         add(page, None);

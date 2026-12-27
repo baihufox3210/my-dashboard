@@ -1,6 +1,6 @@
 //! The pages everyone can see.
 
-use super::layout::{Fetched, Head, Preview, Raw, Section, View, controls, face, footer, framed, moon_glyph, page};
+use super::layout::{Fetched, Head, Preview, Raw, Section, View, controls, create_buttons, face, footer, framed, moon_glyph, page};
 use super::season;
 use crate::assets::WHOLE_FONT;
 use crate::db::content::Friend;
@@ -174,7 +174,8 @@ fn meta(view: &View, entry: &Entry) -> Html {
     html! {
         p.meta {
             (moon_glyph(entry.post.published_at))
-            time datetime=(to_iso(entry.post.published_at)) title=(full_date(entry.post.published_at)) { (date_label(entry.post.published_at, view.now)) }
+            @if entry.post.kind == Kind::Collection { "書籤，" (view.library.members(entry).len()) " 篇文章" }
+            @else { time datetime=(to_iso(entry.post.published_at)) title=(full_date(entry.post.published_at)) { (date_label(entry.post.published_at, view.now)) } }
             @if !f.category.is_empty() { "，" (f.category) }
         }
     }
@@ -198,7 +199,7 @@ fn cover(view: &View, entry: &Entry, class: &str, sizes: &Sizes, when: Fetched) 
 /// One post in a list. The link covers all of it.
 fn post(view: &View, entry: &Entry, sizes: &Sizes, when: Fetched) -> Html {
     html! {
-        article.post {
+        article.post.collection[entry.post.kind == Kind::Collection] {
             (cover(view, entry, "cover", sizes, when))
             h3 { a href=(entry.path()) { (entry.post.fields.title) } }
             (meta(view, entry))
@@ -214,17 +215,24 @@ pub struct Filter<'a> {
 
 pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
     let library = &view.library;
-    let (path, section, description) = match kind {
-        Kind::Article => ("/blog", Section::Articles, format!("{} 寫的文章。", library.site.name)),
-        Kind::Project => ("/projects", Section::Projects, format!("{} 正在進行與完成的作品。", library.site.name)),
+    let (section, description) = match kind {
+        Kind::Article => (Section::Articles, format!("{} 寫的文章。", library.site.name)),
+        Kind::Project => (Section::Projects, format!("{} 正在進行與完成的作品。", library.site.name)),
+        Kind::Collection => (Section::Articles, format!("{} 整理在一起的文章。", library.site.name)),
     };
-    let title = match kind {
-        Kind::Article => "文章",
-        Kind::Project => "作品",
+    let title = kind.label();
+    // Collections stand before the articles, and share their categories and tags.
+    let first: &[Entry] = if kind == Kind::Article { &library.collections } else { &[] };
+    let labels = if kind == Kind::Collection { Kind::Article } else { kind };
+    let path = labels.list_path();
+    let new: &[Kind] = match kind {
+        Kind::Article => &[Kind::Article, Kind::Collection],
+        Kind::Project => &[Kind::Project],
+        Kind::Collection => &[Kind::Collection, Kind::Article],
     };
-    let shown: Vec<&Entry> = library
-        .list(kind)
+    let shown: Vec<&Entry> = first
         .iter()
+        .chain(library.list(kind))
         .filter(|entry| filter.category.is_none_or(|category| entry.post.fields.category == category))
         .filter(|entry| filter.tag.is_none_or(|tag| entry.post.fields.tags.iter().any(|other| other == tag)))
         .collect();
@@ -234,7 +242,7 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
         (None, Some(category)) => format!("{title}：{category}"),
         (None, None) => title.to_owned(),
     };
-    let mut head = Head::new(view, &title, &description, path, section);
+    let mut head = Head::new(view, &title, &description, kind.list_path(), section);
     if filtered.is_some() {
         head.canonical = None;
     }
@@ -245,17 +253,21 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
         html! {
             aside.side {
                 h1 { @match filter.tag { Some(tag) => { "#" (tag) } None => (filter.category.unwrap_or(kind.label())) } }
+                @if view.admin { p.actions.create { (create_buttons(new)) } }
                 nav.filters aria-label="分類" {
-                    a href=(path) aria-current=[filtered.is_none().then_some("true")] { "全部" }
-                    @for (name, _) in library.categories(kind) {
+                    a href=(path) aria-current=[(filtered.is_none() && kind == labels).then_some("true")] { "全部" }
+                    @if labels == Kind::Article && !library.collections.is_empty() {
+                        a href=(Kind::Collection.path()) aria-current=[(filtered.is_none() && kind == Kind::Collection).then_some("true")] { (Kind::Collection.label()) }
+                    }
+                    @for (name, _) in library.categories(labels) {
                         a href=(link("category", name)) aria-current=[(filter.category == Some(name)).then_some("true")] { (name) }
                     }
                 }
-                @if !library.tags(kind).is_empty() {
+                @if !library.tags(labels).is_empty() {
                     details.fold open[filter.tag.is_some()] {
                         summary { "標籤" }
                         nav.filters.tags aria-label="標籤" {
-                            @for (name, _) in library.tags(kind).into_iter().take(24) {
+                            @for (name, _) in library.tags(labels).into_iter().take(24) {
                                 a href=(link("tag", name)) aria-current=[(filter.tag == Some(name)).then_some("true")] { "#" (name) }
                             }
                         }
@@ -264,7 +276,7 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
             }
             div.stage {
                 @if shown.is_empty() {
-                    p.empty { @if filtered.is_some() { "這裡還沒有東西。" a href=(path) { "看全部" (kind.label()) } } @else { "還沒有" (kind.label()) "，晚點再來看看。" } }
+                    p.empty { @if filtered.is_some() { "這裡還沒有東西。" a href=(path) { "看全部" (labels.label()) } } @else { "還沒有" (kind.label()) "，晚點再來看看。" } }
                 }
                 div.posts.index {
                     @for (index, entry) in shown.iter().enumerate() {
@@ -304,7 +316,7 @@ pub fn reading(view: &View, entry: &Entry, reactions: &Reactions) -> Html {
     let on_phone = describe_agent(&view.visitor.agent).2 == "mobile";
     let (post, f) = (&entry.post, &entry.post.fields);
     let article = post.kind == Kind::Article;
-    let (path, list_path) = (entry.path(), if article { "/blog" } else { "/projects" });
+    let (path, list_path) = (entry.path(), post.kind.list_path());
     let summary = if f.seo_description.is_empty() { &entry.excerpt } else { &f.seo_description };
     let card = library.card_address(entry);
     let mut head = Head::new(view, &f.title, summary, &path, if article { Section::Articles } else { Section::Projects });
@@ -356,6 +368,7 @@ pub fn reading(view: &View, entry: &Entry, reactions: &Reactions) -> Html {
                     @if post.updated_at > post.published_at + DAY { p.meta { (date_label(post.updated_at, view.now)) "更新過" } }
                     @if !f.category.is_empty() { p.meta { a href=(format!("{list_path}?category={}", encode(&f.category))) { (f.category) } } }
                     @if article { p.meta { "約 " (entry.stats.minutes) " 分鐘" } }
+                    @for collection in library.collected_in(&post.id) { p.meta { "收在 " a href=(collection.path()) { (collection.post.fields.title) } } }
                     @if view.admin { p.meta { a href=(format!("/admin/edit/{}", post.id)) { "編輯" } } }
                 }
                 @if entry.headings.len() > 1 {
@@ -381,7 +394,7 @@ pub fn reading(view: &View, entry: &Entry, reactions: &Reactions) -> Html {
                 footer {
                     (reaction_form(entry, reactions))
                     p.share {
-                        button type="button" hidden data-share=(format!("/{}/{}", if article { "b" } else { "p" }, entry.short_id())) { "複製分享連結" }
+                        button type="button" hidden data-share=(format!("/{}/{}", post.kind.short(), entry.short_id())) { "複製分享連結" }
                         @for tag in &f.tags { a href=(format!("{list_path}?tag={}", encode(tag))) { "#" (tag) } }
                     }
                     @if newer.is_some() || older.is_some() {
@@ -389,6 +402,70 @@ pub fn reading(view: &View, entry: &Entry, reactions: &Reactions) -> Html {
                             @if let Some(other) = older { a href=(other.path()) rel="prev" { small { "上一篇" } (other.post.fields.title) } }
                             @if let Some(other) = newer { a href=(other.path()) rel="next" { small { "下一篇" } (other.post.fields.title) } }
                         }
+                    }
+                }
+            }
+        },
+    )
+}
+
+/// Several articles under one cover, with a few words before them if there are any.
+pub fn collection(view: &View, entry: &Entry, reactions: &Reactions) -> Html {
+    let library = &view.library;
+    let (post, f) = (&entry.post, &entry.post.fields);
+    let members = library.members(entry);
+    let (path, list_path) = (entry.path(), Kind::Article.list_path());
+    let count = format!("{} 篇文章", members.len());
+    let words = if entry.excerpt.is_empty() { &count } else { &entry.excerpt };
+    let summary = if f.seo_description.is_empty() { words } else { &f.seo_description };
+    let mut head = Head::new(view, &f.title, summary, &path, Section::Articles);
+    if !f.seo_title.is_empty() {
+        head.title.clone_from(&f.seo_title);
+    }
+    head.preview = Preview {
+        title: f.title.clone(),
+        description: shorten(&squeeze(words), 200),
+        image: library.card_address(entry),
+        large: true,
+        article: false,
+    };
+    head.structured = Some(json!({
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": f.title,
+        "description": summary,
+        "url": view.absolute(&path),
+        "inLanguage": "zh-TW",
+        "hasPart": members.iter().map(|member| json!({
+            "@type": "BlogPosting", "headline": member.post.fields.title, "url": view.absolute(&member.path()),
+        })).collect::<Vec<_>>(),
+    }));
+    page(
+        view,
+        &head,
+        html! {
+            aside.side {
+                a.back href=(list_path) { "回文章列表" }
+                div.facts {
+                    p.meta { "書籤，" (count) }
+                    @if !f.category.is_empty() { p.meta { a href=(format!("{list_path}?category={}", encode(&f.category))) { (f.category) } } }
+                    @if view.admin { p.meta { a href=(format!("/admin/edit/{}", post.id)) { "編輯" } } }
+                }
+            }
+            article.stage.reading.collection data-post=(post.id) data-kind=(post.kind.key()) data-path=(path) {
+                (cover(view, entry, "cover", &WIDE, Fetched::First))
+                header {
+                    h1 { (f.title) }
+                    @if !f.summary.is_empty() { p.lead { (f.summary) } }
+                }
+                @if !entry.html.is_empty() { div.prose { (Raw(&entry.html)) } }
+                @if members.is_empty() { p.empty { "裡面還沒有文章，晚點再來看看。" } }
+                div.posts.index { @for member in members { (self::post(view, member, &LIST, Fetched::Near)) } }
+                footer {
+                    (reaction_form(entry, reactions))
+                    p.share {
+                        button type="button" hidden data-share=(format!("/{}/{}", post.kind.short(), entry.short_id())) { "複製分享連結" }
+                        @for tag in &f.tags { a href=(format!("{list_path}?tag={}", encode(tag))) { "#" (tag) } }
                     }
                 }
             }
