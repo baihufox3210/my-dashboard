@@ -38,6 +38,8 @@ const LIST: Sizes = Sizes {
     cover: "(min-width: 2800px) 23vw, (min-width: 2208px) 28vw, (min-width: 1524px) 38vw, (min-width: 760px) 74vw, calc(100vw - 34px)",
     moon: "(min-width: 2208px) 12vw, (min-width: 1524px) 17vw, (min-width: 760px) 33vw, 36vw",
 };
+/// In a row of the editor, which shows only the middle of it.
+const THUMB: Sizes = Sizes { cover: "260px", moon: "116px" };
 /// From one side of the wide plane to the other.
 const WIDE: Sizes = Sizes { cover: "(min-width: 760px) 80vw, 100vw", moon: "36vw" };
 
@@ -194,6 +196,11 @@ fn cover(view: &View, entry: &Entry, class: &str, sizes: &Sizes, when: Fetched) 
             }
         }
     }
+}
+
+/// The same, small enough for a row in the admin pages.
+pub fn thumbnail(view: &View, entry: &Entry) -> Html {
+    cover(view, entry, "cover thumb", &THUMB, Fetched::Near)
 }
 
 /// One post in a list. The link covers all of it.

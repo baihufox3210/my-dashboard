@@ -5,8 +5,10 @@
 use super::{Tab, confirm, moment, picture_field, tabs};
 use crate::db::posts::{Fields, Kind};
 use crate::pages::layout::{Head, Raw, Section, View, page};
+use crate::pages::public::thumbnail;
 use baihu_core::limits;
 use baihu_core::text::stats;
+use baihu_core::time::date_label;
 use maud::{Html, html};
 
 /// An article that can be put into a collection.
@@ -47,29 +49,29 @@ fn state(editing: &Editing, now: i64) -> Html {
     }
 }
 
-/// The articles of a collection. The form sends them in the order they stand in; `studio` moves
-/// a row to the other list when it is ticked and lets the chosen ones be dragged.
-fn picker(choices: &[Choice]) -> Html {
-    let rows = |chosen: bool| {
-        html! {
-            @for choice in choices.iter().filter(|choice| choice.chosen == chosen) {
-                div.row-item data-id=(choice.id) {
-                    label {
-                        input type="checkbox" name="members" value=(choice.id) checked[chosen];
+/// Articles as rows with their covers. The form sends the ticked ones in the order they stand in;
+/// `studio` moves a row between the two planes when it is ticked and lets the chosen ones be
+/// dragged.
+fn rows(view: &View, choices: &[Choice], chosen: bool) -> Html {
+    html! {
+        @for choice in choices.iter().filter(|choice| choice.chosen == chosen) {
+            @let entry = view.library.find(Kind::Article, &choice.id);
+            div.row-item data-id=(choice.id) {
+                label {
+                    @match entry { Some(entry) => (thumbnail(view, entry)), None => span.cover.thumb {} }
+                    span.row-words {
                         span.row-name { (if choice.title.is_empty() { "還沒有標題" } else { &choice.title }) }
-                        @if !choice.published { small.meta { "草稿，發布後才會出現" } }
+                        small.meta {
+                            @if let Some(entry) = entry {
+                                (date_label(entry.post.published_at, view.now))
+                                @if !entry.post.fields.category.is_empty() { "，" (entry.post.fields.category) }
+                            }
+                            @if !choice.published { "草稿，發布後才會出現" }
+                        }
                     }
+                    input type="checkbox" name="members" value=(choice.id) checked[chosen];
                 }
             }
-        }
-    };
-    html! {
-        fieldset.picker data-picker {
-            legend { "放進來的文章" }
-            @if choices.is_empty() { p.meta { "還沒有文章可以放。" a href="/admin/new/article" { "寫一篇" } } }
-            div.chosen { (rows(true)) }
-            p.meta { "還沒放進來的" }
-            div.others { (rows(false)) }
         }
     }
 }
@@ -99,7 +101,7 @@ pub fn editor(view: &View, editing: &Editing) -> Html {
         html! {
             // The plane on the left is for the settings of the text here.
             (tabs(Tab::Posts, false))
-            form.editor method="post" action=(format!("/admin/edit/{}", editing.id)) enctype="multipart/form-data" data-editor=(editing.id) data-published[editing.published] autocomplete="off" {
+            form.editor.collects[collection] data-picker[collection] method="post" action=(format!("/admin/edit/{}", editing.id)) enctype="multipart/form-data" data-editor=(editing.id) data-published[editing.published] autocomplete="off" {
                 aside.side {
                     input type="hidden" name="kind" value=(editing.kind.key());
                     input type="hidden" name="version" value=(editing.version);
@@ -107,8 +109,10 @@ pub fn editor(view: &View, editing: &Editing) -> Html {
                     div.commands {
                         a.back href="/admin/posts" { "回" (Tab::Posts.label()) }
                         p.state role="status" { (state(editing, view.now)) }
+                        @if !collection {
                         p.meta data-words { (words.words) " 字，約 " (words.minutes) " 分鐘" }
                         span.views hidden { button type="button" data-show="write" aria-pressed="true" { "寫" } button type="button" data-show="read" aria-pressed="false" { "看" } }
+                        }
                         button.button name="do" value="publish" { (if editing.published { "更新" } else { "發布" }) }
                         button name="do" value="save" { "存草稿" }
                     }
@@ -148,13 +152,24 @@ pub fn editor(view: &View, editing: &Editing) -> Html {
                     textarea.title #title name="title" rows="1" maxlength=(limits::TITLE) placeholder="標題" { (f.title) }
                     label.quiet for="summary" { "摘要" }
                     textarea.summary #summary name="summary" rows="1" maxlength=(limits::SUMMARY) placeholder=(summary_hint) { (f.summary) }
-                    @if collection { (picker(&editing.choices)) }
                     div.source data-markdown {
-                        textarea name="body" aria-label="內文" rows="24" spellcheck="false" placeholder=(if collection { "想先說的話，會放在文章上面，可以不寫" } else { "開始寫，或輸入 / 叫出選單" }) { (f.body) }
+                        textarea name="body" aria-label="內文" rows=(if collection { "3" } else { "24" }) spellcheck="false" placeholder=(if collection { "前言，會放在文章上面，可以不寫" } else { "開始寫，或輸入 / 叫出選單" }) { (f.body) }
                     }
-                    p.hint.meta { "用 Markdown 寫。" code { "||文字||" } " 是暴雷，圖片可以直接拖進來或貼上。" }
+                    @if collection {
+                        div.prose.foreword data-preview { (Raw(&rendered)) }
+                        section.picked {
+                            h2 { "放進來的文章" }
+                            div.chosen { (rows(view, &editing.choices, true)) }
+                        }
+                    } @else { p.hint.meta { "用 Markdown 寫。" code { "||文字||" } " 是暴雷，圖片可以直接拖進來或貼上。" } }
                 }
-                div.more.prose data-preview { (Raw(&rendered)) }
+                @if collection {
+                    div.more.offered {
+                        h2 { "還沒放進來的" }
+                        @if editing.choices.is_empty() { p.meta { "還沒有文章可以放。" a href="/admin/new/article" { "寫一篇" } } }
+                        @else { div.others { (rows(view, &editing.choices, false)) } }
+                    }
+                } @else { div.more.prose data-preview { (Raw(&rendered)) } }
             }
         },
     )

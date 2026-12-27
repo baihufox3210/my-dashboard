@@ -158,16 +158,6 @@ body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Son
 .track .confirm[open]{grid-column:1/-1}
 .track:has(.grip) .confirm[open]{grid-column:2/-1}
 
-.picker{border:0;margin:26px 0 0;padding:0;min-width:0}
-.picker legend{font:400 21px/1.6 var(--title);padding:0}
-.picker .row-item{display:flex;align-items:center;gap:8px}
-.picker label{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:5px 0;cursor:pointer}
-.picker input{flex:none;width:16px;height:16px;padding:0;margin:0;accent-color:var(--ink)}
-.picker .row-name{font-size:18px}
-.picker .others .grip,.picker .meta:has(+.others:empty){display:none}
-.picker .others{max-height:300px;overflow-y:auto;scrollbar-width:thin}
-.picker>.meta{margin-top:12px}
-
 .bench .write{max-width:640px}
 .write .actions{align-items:center;margin-top:2px}
 :is(.pairs,.group){border:0;margin:0;padding:0;min-width:0;display:grid;gap:8px}
@@ -261,6 +251,45 @@ body:has(.editor) .bottom{display:none}
 .format i{width:1px;margin:6px 4px;background:color-mix(in srgb,var(--sky) 35%,var(--ink))}
 .format .veil{filter:blur(2px)}
 
+/* A collection: what is in it stands in the middle, and what could be on the right, like a shelf. */
+.collects h2{font-size:23px}
+.collects .row-item{--gap:14px;display:flex;align-items:center;border:1px solid var(--frame);border-radius:3px;background:var(--sky);transition:border-color .2s}
+.collects .row-item+.row-item{margin-top:10px}
+.collects .row-item label{flex:1;min-width:0;display:flex;align-items:center;gap:var(--gap);padding:10px 14px 10px 10px;cursor:pointer}
+.collects .thumb{flex:none;width:104px;aspect-ratio:16/9;margin:0}
+.row-words{flex:1;min-width:0;display:grid;gap:2px}
+.collects .row-name{font-size:18px;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.collects .row-words .meta{font-size:14px;line-height:1.6}
+/* The tick is a button that puts an article in, or takes it out again. */
+.collects .row-item input{appearance:none;flex:none;position:relative;width:30px;height:30px;margin:0;padding:0;border:0;border-radius:50%;background:var(--wash);color:var(--ink);cursor:pointer;transition:background-color .2s,color .2s}
+.collects .row-item input::before,.collects .row-item input::after{content:"";position:absolute;inset:calc(50% - .75px) 9px;height:1.5px;background:currentColor}
+.collects .row-item input::after{rotate:90deg}
+.collects .row-item input:checked{rotate:45deg;background:none;color:var(--soft)}
+@media (hover:hover){
+  .collects .row-item:hover{border-color:var(--soft)}
+  .collects .row-item:hover input:not(:checked){background:var(--ink);color:var(--sky)}
+  .collects .row-item input:checked:hover{background:var(--wash);color:var(--ink)}
+}
+.chosen{counter-reset:place;margin-top:14px}
+.chosen .row-item{counter-increment:place}
+.chosen .row-item label::before{content:counter(place);flex:none;min-width:1.1em;text-align:center;font:400 20px/1 var(--title);color:var(--soft)}
+.chosen .grip{height:56px;margin:0 -10px 0 2px}
+.others .grip{display:none}
+.others{margin-top:14px}
+.chosen:empty,.others:empty{display:grid;place-items:center;min-height:112px;padding:16px;border:1px dashed var(--line);border-radius:3px;color:var(--soft);text-align:center}
+.chosen:empty::before{content:"挑幾篇文章放進來，放好之後可以拖動排順序"}
+.others:empty::before{content:"文章都放進來了"}
+.editor.collects .offered{padding-bottom:var(--air)}
+.picked{margin-top:34px;padding-bottom:40px}
+.editor.collects .source{--numbers:16px;margin:22px 0 0;background:var(--wash);border-radius:3px}
+.editor.collects .source.lined{flex:none;min-height:0}
+.editor.collects .source.lined :where(textarea,.lines>div){padding-right:16px}
+.editor.collects .source:not(.lined) textarea{min-height:0;padding-inline:16px}
+.collects .lines>div::before{content:none}
+.collects .lines>div.here{background:none}
+.foreword{margin-top:18px;padding-left:16px;border-left:2px solid var(--line)}
+.foreword:empty{display:none}
+
 /* Framing a picture. */
 .framing{display:none}
 .moving .framing{display:flex;align-items:center}
@@ -339,5 +368,7 @@ body:has(.editor) .bottom{display:none}
   .editor>.more{order:2;padding:22px 22px 50px;background:var(--sky)}
   .editor .source{--numbers:34px;margin-inline:-22px}
   .editor .source.lined :where(textarea,.lines>div){padding-right:22px}
+  .collects .thumb{width:76px}
+  .collects .row-item{--gap:10px}
   .particulars{order:3;flex:none;width:auto;margin:0;padding:30px var(--edge) 60px;overflow:visible}
 }
