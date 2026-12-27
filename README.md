@@ -162,3 +162,7 @@ bash deploy/update.sh
 - 台灣鄉鎮市區界線來自內政部，經 [taiwan-atlas](https://github.com/dkaoster/taiwan-atlas) 整理，MIT。
 - xkcd 327 [Exploits of a Mom](https://xkcd.com/327/)，CC BY-NC 2.5。
 - padoru 的圖由 ManaAlchemist 繪製，角色是 Fate 系列的 Nero Claudius。
+
+## 授權
+
+程式碼以 [MIT](LICENSE) 授權。上面列的字型、影像和資料不在其內，各自照原本的授權使用。
