@@ -60,8 +60,8 @@ fn watch(list: Element) {
     order.listen();
 }
 
-/// The articles of a collection: ticking one puts it at the end of the chosen ones, which can be
-/// sorted.
+/// The articles of a collection: ticking one moves it from the plane on the right to the end of
+/// the chosen ones, which can be sorted.
 fn pick(picker: &Element) {
     let (Some(chosen), Some(others)) = (picker.one(".chosen"), picker.one(".others")) else { return };
     add_grips(&picker.all(".row-item"));
@@ -71,7 +71,7 @@ fn pick(picker: &Element) {
         let Some(row) = tick.closest(".row-item").ok().flatten() else { return };
         let _ = if tick.checked() { chosen.append_with_node_1(&row) } else { others.prepend_with_node_1(&row) };
         // Moving it took the focus away.
-        let _ = tick.focus();
+        Ext::focus(tick.unchecked_ref::<Element>());
     })
     .forever();
 }
