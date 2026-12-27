@@ -42,10 +42,14 @@ const LIST: Sizes = Sizes {
 const WIDE: Sizes = Sizes { cover: "(min-width: 760px) 80vw, 100vw", moon: "36vw" };
 
 /// Shapes of the places people can be found at, on a grid of 24.
-const PLACES: [(&str, &str); 3] = [
+const PLACES: [(&str, &str); 4] = [
     (
         "instagram",
         "M8 2h8a6 6 0 0 1 6 6v8a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V8a6 6 0 0 1 6-6Zm0 2a4 4 0 0 0-4 4v8a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4V8a4 4 0 0 0-4-4H8Zm4 3.1a4.9 4.9 0 1 1 0 9.8 4.9 4.9 0 0 1 0-9.8Zm0 2a2.9 2.9 0 1 0 0 5.8 2.9 2.9 0 0 0 0-5.8ZM17.3 5.5a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z",
+    ),
+    (
+        "linkedin",
+        "M8 2h8a6 6 0 0 1 6 6v8a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V8a6 6 0 0 1 6-6Zm0 2a4 4 0 0 0-4 4v8a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4V8a4 4 0 0 0-4-4H8Zm-.1 2.2a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4ZM6.9 9.9h2V17h-2ZM10.6 9.9h1.9v.95c.5-.72 1.3-1.12 2.3-1.12 1.9 0 2.9 1.2 2.9 3.25V17h-2v-3.65c0-1.1-.5-1.75-1.42-1.75-1 0-1.68.7-1.68 1.9V17h-2Z",
     ),
     (
         "discord",
