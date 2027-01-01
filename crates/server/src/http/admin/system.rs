@@ -1,5 +1,3 @@
-//! Backups, sessions and deleted posts.
-
 use super::super::files::attachment;
 use super::super::form::Sent;
 use super::super::session::Admin;

@@ -1,5 +1,3 @@
-//! Anything that can go wrong in a request. `http::problems` turns it into a page or JSON.
-
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 
@@ -8,7 +6,6 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 #[derive(Clone, Debug)]
 pub struct Error {
     pub status: StatusCode,
-    /// Shown to the visitor.
     pub message: String,
 }
 
@@ -29,7 +26,6 @@ impl Error {
         Self::new(StatusCode::TOO_MANY_REQUESTS, message)
     }
 
-    /// The details go to the log only.
     pub fn internal(cause: impl std::fmt::Display) -> Self {
         tracing::error!("{cause}");
         Self::new(StatusCode::INTERNAL_SERVER_ERROR, "伺服器出了點問題，請稍後再試一次。")

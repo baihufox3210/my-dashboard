@@ -1,5 +1,3 @@
-//! Messages, friends, songs, the profile and the wallpaper.
-
 use super::super::form::{Sent, SentFile};
 use super::super::site::view;
 use super::super::visitor::Visitor;
@@ -71,7 +69,6 @@ pub async fn answer(
     }
 }
 
-/// The address in a picture field: the new file, nothing when it was taken away, or what it was.
 async fn picture(app: &Arc<App>, sent: &mut Sent, name: &str) -> Result<String> {
     if let Some(file) = sent.take_file(&format!("{name}_file")) {
         let upload = keep(app, Expected::Picture, &file.name, file.bytes).await?;
@@ -80,7 +77,6 @@ async fn picture(app: &Arc<App>, sent: &mut Sent, name: &str) -> Result<String> 
     Ok(if sent.get(&format!("{name}_remove")) == Some("1") { String::new() } else { sent.text(name) })
 }
 
-/// The part of the picture that shows. A picture that came with the form starts in the middle.
 fn crop(sent: &Sent, name: &str) -> Crop {
     let new = sent.files.iter().any(|file| file.field == format!("{name}_file"));
     let number = |part: &str, other: f64| sent.get(&format!("{name}_{part}")).and_then(|value| value.parse().ok()).unwrap_or(other);
@@ -161,7 +157,6 @@ fn list_path(list: List) -> &'static str {
     }
 }
 
-/// Moves one row past its neighbour.
 async fn shift(app: &Arc<App>, visitor: &Visitor, list: List, mut ids: Vec<String>, id: &str, up: bool) -> Result<Response> {
     if let Some(at) = ids.iter().position(|other| other == id) {
         let other = if up { at.checked_sub(1) } else { Some(at + 1).filter(|next| *next < ids.len()) };
@@ -193,7 +188,6 @@ pub async fn music(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Html
     Ok(lists::music(&view(app, visitor).await?, ""))
 }
 
-/// Adds one song, unless it is there already.
 async fn add_song(app: &Arc<App>, file: SentFile) -> Result<Option<Track>> {
     let fingerprint: String = Sha256::digest(&file.bytes).iter().map(|byte| format!("{byte:02x}")).collect();
     let known = fingerprint.clone();
@@ -277,7 +271,6 @@ pub async fn profile(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Ht
     Ok(profile_page::profile(&view(app, visitor).await?, &library.site, ""))
 }
 
-/// How long saving may wait for GitHub.
 const PATIENCE: Duration = Duration::from_secs(8);
 
 pub async fn save_profile(State(app): State<Arc<App>>, visitor: Visitor, mut sent: Sent) -> Result<Response> {
@@ -306,7 +299,6 @@ pub async fn save_profile(State(app): State<Arc<App>>, visitor: Visitor, mut sen
         Ok(site) => {
             app.db.write(move |c| content::save_site(c, &site, crate::now()).and_then(|()| record(c, "updated", "site", ""))).await?;
             app.refresh().await?;
-            // Somebody who wrote about another account would like to see it.
             let new = app.library().story.accounts.iter().any(|login| !app.library().accounts.contains_key(&login.to_ascii_lowercase()));
             let shared = app.clone();
             let numbers = tokio::spawn(async move { jobs::numbers(&shared).await });

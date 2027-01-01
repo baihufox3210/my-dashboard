@@ -1,5 +1,3 @@
-//! SQLite in WAL mode: one connection writes, a few read at the same time.
-
 pub mod content;
 pub mod guestbook;
 pub mod posts;
@@ -11,7 +9,6 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tokio::sync::Semaphore;
 
-/// Each entry moves the database one version up. Entries are never edited once released.
 const MIGRATIONS: &[&str] = &[include_str!("schema.sql"), include_str!("guests.sql"), include_str!("collections.sql")];
 const READERS: usize = 4;
 
@@ -68,7 +65,6 @@ impl Db {
         Ok(result?)
     }
 
-    /// Runs `work` in a transaction that is rolled back when it fails.
     pub fn write_now<T>(&self, work: impl FnOnce(&Transaction) -> rusqlite::Result<T>) -> Result<T> {
         let mut connection = lock(&self.0.writer);
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -93,8 +89,6 @@ impl Db {
     }
 }
 
-/// Writes a consistent, compacted copy of a database that may be in use. Unlike `Db::open`, this
-/// leaves a database of an older version as it is.
 pub fn copy(source: &Path, target: &Path) -> Result<()> {
     if let Some(directory) = target.parent() {
         std::fs::create_dir_all(directory)?;
@@ -108,7 +102,6 @@ pub fn copy(source: &Path, target: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The database holds visitors' addresses, so only its owner may read it.
 #[cfg(unix)]
 fn restrict(path: &Path) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
@@ -147,7 +140,6 @@ pub fn set_meta(connection: &Connection, key: &str, value: &str) -> rusqlite::Re
         .map(drop)
 }
 
-/// A random value made when the database was created. It signs picture addresses.
 pub fn secret(connection: &Connection) -> rusqlite::Result<String> {
     if let Some(secret) = meta(connection, "secret")? {
         return Ok(secret);
@@ -157,7 +149,6 @@ pub fn secret(connection: &Connection) -> rusqlite::Result<String> {
     Ok(secret)
 }
 
-/// 256 random bits in hexadecimal.
 pub fn random_token() -> String {
     rand::random::<[u8; 32]>().iter().map(|byte| format!("{byte:02x}")).collect()
 }
@@ -179,7 +170,6 @@ pub struct Activity {
     pub title: String,
 }
 
-/// What was changed lately, newest first.
 pub fn activity(connection: &Connection, most: i64) -> rusqlite::Result<Vec<Activity>> {
     connection
         .prepare("SELECT at, action, subject, title FROM activity ORDER BY id DESC LIMIT ?1")?
@@ -202,7 +192,6 @@ mod tests {
         db.copy_to(&directory.join("copy/b.db")).unwrap();
         let copy = Db::open(&directory.join("copy/b.db")).unwrap();
         assert_eq!(copy.read_now(|c| meta(c, "x")).unwrap().as_deref(), Some("1"));
-        // Opening again does not migrate again.
         drop(db);
         Db::open(&directory.join("a.db")).unwrap();
     }

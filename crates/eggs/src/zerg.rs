@@ -1,5 +1,3 @@
-//! A swarm of small o's that eats the page. Each one takes three clicks.
-
 use crate::achievements::unlock;
 use crate::effects::{screen, things};
 use baihu_dom::web_sys::{Element, KeyboardEvent, PointerEvent};
@@ -14,7 +12,6 @@ struct Zergling {
     element: Element,
     at: (f64, f64),
     life: u8,
-    /// Which part of the page it is after.
     target: usize,
 }
 
@@ -104,7 +101,6 @@ fn strike(hit: &Element) {
 }
 
 impl Game {
-    /// Whether it was won, once it is over.
     fn step(&mut self, passed: f64) -> Option<bool> {
         self.since += passed;
         if self.spawned < SWARM && self.since > 0.38 {

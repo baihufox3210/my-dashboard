@@ -41,7 +41,6 @@ import android.widget.TextView;
 import java.io.IOException;
 import java.util.Scanner;
 
-/** The site, with what a browser does around it: links, uploads, downloads and the bars. */
 public final class MainActivity extends Activity {
     private static final int CHOOSE_FILE = 1;
     private static final Uri SITE = Uri.parse(BuildConfig.SITE);
@@ -52,7 +51,6 @@ public final class MainActivity extends Activity {
     private TextView offlineText;
     private Button again;
     private String script;
-    /** When the program that draws the pages last stopped. */
     private static long stopped = -Long.MAX_VALUE / 2;
     private boolean failed;
     private boolean broken;
@@ -102,7 +100,6 @@ public final class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
-        // Playing from the lock screen is not a touch on the page.
         settings.setMediaPlaybackRequiresUserGesture(false);
         web.setBackgroundColor(Color.BLACK);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -135,7 +132,6 @@ public final class MainActivity extends Activity {
         });
     }
 
-    /** The highest rate the screen has at its current size. */
     private void smooth() {
         Display display = getDisplay();
         if (display == null) return;
@@ -168,13 +164,11 @@ public final class MainActivity extends Activity {
         return note;
     }
 
-    /** A web view whose program stopped cannot be used any more. */
     private void tryAgain() {
         if (broken) recreate();
         else web.reload();
     }
 
-    /** Gives the bars of the phone the colour of the bar at the top of the site. */
     private void paint(int colour) {
         frame.setBackgroundColor(colour);
         offline.setBackgroundColor(colour);
@@ -187,7 +181,6 @@ public final class MainActivity extends Activity {
         if (bars != null) bars.setSystemBarsAppearance(light ? dark : 0, dark);
     }
 
-    /** Asked for the second time the app is opened, when it is clear that somebody wants to keep it. */
     private void askForNotifications(boolean opened) {
         SharedPreferences kept = getSharedPreferences("app", MODE_PRIVATE);
         int times = kept.getInt("opened", 0) + (opened ? 1 : 0);
@@ -202,7 +195,6 @@ public final class MainActivity extends Activity {
         return SITE.getScheme().equals(address.getScheme()) && SITE.getAuthority().equals(address.getAuthority());
     }
 
-    /** Signing in to the guestbook has to happen where the cookies of the site are. */
     private static boolean signIn(Uri address) {
         String path = address.getPath();
         return "https".equals(address.getScheme()) && "github.com".equals(address.getAuthority()) && path != null
@@ -224,7 +216,6 @@ public final class MainActivity extends Activity {
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, address).addCategory(Intent.CATEGORY_BROWSABLE));
                 } catch (ActivityNotFoundException ignored) {
-                    // Nothing on this phone opens it.
                 }
             }
             return true;
@@ -274,7 +265,6 @@ public final class MainActivity extends Activity {
         }
     }
 
-    /** What `site.js` reports. Other pages could call this too, so they are not listened to. */
     private final class Reports {
         @JavascriptInterface
         public void colour(String colour) {
@@ -282,7 +272,6 @@ public final class MainActivity extends Activity {
                 try {
                     paint(Color.parseColor(colour.length() == 4 ? colour.replaceAll("([0-9a-fA-F])", "$1$1") : colour));
                 } catch (IllegalArgumentException ignored) {
-                    // Not one that Android can read, so the bars stay as they are.
                 }
             });
         }

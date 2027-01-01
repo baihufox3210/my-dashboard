@@ -1,5 +1,3 @@
-//! Requests against the whole site.
-
 use super::{distance, guess};
 use crate::assets;
 use crate::db::posts::{Fields, Kind};
@@ -26,7 +24,6 @@ fn guesses_pages() {
     assert_eq!(distance("kitten", "sitting"), 3);
 }
 
-/// Characters missing from the title font would show up in another typeface, one by one.
 #[tokio::test]
 async fn titles_have_their_font() {
     let site = site();
@@ -124,7 +121,6 @@ async fn pages_answer() {
 
 #[tokio::test]
 async fn unchanged_answers_are_not_sent_again() {
-    // Not a page, because those carry the time while a holiday is on.
     let site = site();
     let tag = site.get("/feed.xml").await.header("etag").to_owned();
     assert!(tag.starts_with("W/\""));
@@ -157,7 +153,6 @@ async fn pages_are_compressed_and_stay_the_same() {
     assert_eq!(ask("gzip").await.header("content-encoding"), "gzip");
 }
 
-/// Browsers and Cloudflare still have pages and names from before an update.
 #[tokio::test]
 async fn an_update_does_not_mix_with_what_was_there_before() {
     let site = site();
@@ -455,8 +450,6 @@ async fn the_sky_is_remembered() {
     assert!(site.get("/").await.text().contains("data-choice=\"auto\""));
 }
 
-/// Between GitHub and the guestbook people see a page that must not be the only light one, and the
-/// browser shows a white one as long as nothing says that a dark one is coming.
 #[tokio::test]
 async fn a_dark_site_is_dark_from_the_first_moment() {
     let site = site_with(&[("GITHUB_CLIENT_ID", "Iv1.test"), ("GITHUB_CLIENT_SECRET", "secret")]);
@@ -519,7 +512,6 @@ async fn files() {
     }
 }
 
-/// The body of a form with files, and its content type.
 fn multipart(values: &[(&str, &str)], files: &[(&str, &str, &[u8])]) -> (String, Vec<u8>) {
     let mark = "----------------------------baihu-test";
     let mut body = Vec::new();
@@ -619,7 +611,6 @@ async fn writing_and_publishing() {
     let open = version(&site.get_as(&address, &cookie).await.text());
     assert_eq!(site.get_as(&path, &cookie).await.status, 404, "nothing is saved by looking");
 
-    // Saving while writing.
     let first = [
         ("kind", "article"),
         ("version", open.as_str()),
@@ -635,13 +626,11 @@ async fn writing_and_publishing() {
     assert!(!site.get("/blog").await.text().contains("草稿"));
     assert_eq!(site.get(&format!("/blog/post/{id}")).await.status, 404);
 
-    // An old tab cannot overwrite it.
     let stale = send_form(&site, &path, &cookie, SCRIPT, &[("kind", "article"), ("version", "0-0"), ("title", "舊的分頁")], &[]).await;
     assert_eq!(stale.status, 409);
     let stale = send_form(&site, &path, &cookie, PAGE, &[("kind", "article"), ("version", "0-0"), ("title", "舊的分頁")], &[]).await;
     assert!(stale.status == 409 && stale.text().contains("舊的分頁</textarea>") && stale.text().contains("name=\"force\""));
 
-    // Publishing.
     let current = version(&page);
     let empty = send_form(
         &site,
@@ -661,7 +650,6 @@ async fn writing_and_publishing() {
     let page = site.get(&format!("/blog/post/{id}")).await.text();
     assert!(page.contains("第一篇") && page.contains("<span class=\"cover\"><img src=\"/img/"), "{page}");
 
-    // Changes to something published wait as a draft, and going back to the same text drops it.
     let current = version(&site.get_as(&path, &cookie).await.text());
     let changed =
         send_form(&site, &path, &cookie, SCRIPT, &[("version", &current), ("title", "改過的"), ("body", "內文")], &[]).await.json();
@@ -672,7 +660,6 @@ async fn writing_and_publishing() {
     assert_eq!(discarded.header("location"), format!("{path}?done=discarded"));
     assert!(site.get_as(&path, &cookie).await.text().contains("第一篇</textarea>"));
 
-    // Taking it offline keeps the text and the date.
     let date = site.app.library().articles[0].post.published_at;
     let current = version(&site.get_as(&path, &cookie).await.text());
     let form = [("version", current.as_str()), ("do", "unpublish"), ("title", "下架前改的"), ("body", "內文")];
@@ -684,7 +671,6 @@ async fn writing_and_publishing() {
         .await;
     assert_eq!(site.app.library().articles[0].post.published_at, date);
 
-    // Deleting, and changing one's mind.
     assert_eq!(send_form(&site, &path, &cookie, PAGE, &[("do", "delete")], &[]).await.header("location"), "/admin/posts?done=deleted");
     assert!(site.app.library().articles.is_empty());
     let page = site.get_as("/admin/system", &cookie).await.text();
@@ -739,7 +725,6 @@ async fn articles_in_a_collection() {
     let ticked = Regex::new("value=\"([^\"]+)\" checked").unwrap();
     assert_eq!(ticked.captures_iter(&page).map(|found| found[1].to_owned()).collect::<Vec<_>>(), [second.as_str(), draft, &first]);
 
-    // What happens to an article shows in the collection at once.
     send_form(&site, &format!("/admin/edit/{second}"), &cookie, PAGE, &[("do", "delete")], &[]).await;
     let page = site.get(&public).await.text();
     assert!(at(&page, &second).is_none() && at(&page, &first).is_some());
@@ -941,7 +926,6 @@ async fn the_page_about_the_owner() {
     assert!(about.contains("還沒寫。") && !about.contains("statement"));
 }
 
-/// The program next to the code saves in place, and is told what there is to show from GitHub.
 #[tokio::test]
 async fn numbers_from_github() {
     let site = site();

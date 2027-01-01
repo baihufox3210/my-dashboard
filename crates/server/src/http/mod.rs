@@ -1,5 +1,3 @@
-//! Routes, and what happens around every request.
-
 mod admin;
 mod feeds;
 mod files;
@@ -39,7 +37,6 @@ const SECURITY_POLICY: &str = "default-src 'none'; script-src 'self' 'wasm-unsaf
     img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; form-action 'self'; \
     base-uri 'none'; frame-ancestors 'none'";
 
-/// Long articles in a form are larger than axum's default of 2 MB allows for.
 const FORM_BYTES: usize = 4 * 1024 * 1024;
 
 pub fn router(app: Arc<App>) -> Router {
@@ -109,13 +106,11 @@ pub fn router(app: Arc<App>) -> Router {
         .with_state(app)
 }
 
-/// For `deploy/update.sh`, which has to know whether the new program is the one that answers.
 async fn health(State(app): State<Arc<App>>) -> Result<String, Error> {
     app.db.read(|c| c.query_row("SELECT 1", [], |_| Ok(()))).await?;
     Ok(format!("ok {}\n", crate::version()))
 }
 
-/// Browsers say where a form was sent from. Anything but this site is refused.
 fn foreign(request: &Request, visitor: &Visitor) -> bool {
     if matches!(*request.method(), Method::GET | Method::HEAD | Method::OPTIONS) {
         return false;
@@ -128,7 +123,6 @@ fn foreign(request: &Request, visitor: &Visitor) -> bool {
     }
 }
 
-/// Finds out who is asking, refuses forms from other sites, logs, and adds security headers.
 async fn around(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
     let start = Instant::now();
     let mut request = leftover::read_to_the_end(request);
@@ -155,9 +149,6 @@ async fn around(State(app): State<Arc<App>>, request: Request, next: Next) -> Re
     if app.config.secure() {
         headers.insert(header::STRICT_TRANSPORT_SECURITY, HeaderValue::from_static("max-age=31536000"));
     }
-    // Pages depend on cookies and the time of day, so they are always asked for again. Browsers skip
-    // that for a tab that is opened again or on the way back, unless `Vary` rules out the copy they
-    // have: a page from before an update does not fit the styles and programs of today.
     if !headers.contains_key(header::CACHE_CONTROL) {
         headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-cache"));
         headers.append(header::VARY, HeaderValue::from_static("*"));
@@ -171,7 +162,6 @@ async fn around(State(app): State<Arc<App>>, request: Request, next: Next) -> Re
     response
 }
 
-/// Turns errors into a page for people and into JSON for scripts.
 async fn problems(State(app): State<Arc<App>>, visitor: Visitor, request: Request, next: Next) -> Response {
     let path = request.uri().path().to_owned();
     let get = matches!(*request.method(), Method::GET | Method::HEAD);
@@ -186,7 +176,6 @@ async fn problems(State(app): State<Arc<App>>, visitor: Visitor, request: Reques
     }
     let message = match response.extensions().get::<Error>() {
         Some(error) => error.message.clone(),
-        // Pages that answer with an error status on purpose, such as a failed sign-in.
         None if is_html(&response) => return response,
         None => match status {
             StatusCode::PAYLOAD_TOO_LARGE => "檔案或內容太大了。".to_owned(),
@@ -215,7 +204,6 @@ fn is_html(response: &Response) -> bool {
     response.headers().get(header::CONTENT_TYPE).is_some_and(|value| value.as_bytes().starts_with(b"text/html"))
 }
 
-/// The page someone probably meant.
 fn guess(path: &str) -> Option<(&'static str, &'static str)> {
     const KNOWN: [(&str, &str); 17] = [
         ("blog", "/blog"),
@@ -244,7 +232,6 @@ fn guess(path: &str) -> Option<(&'static str, &'static str)> {
     (distance <= 2 && distance < found.0.len()).then_some((found.1, name_of(found.1)))
 }
 
-/// How many letters have to be changed, added or removed to get from one word to the other.
 fn distance(a: &str, b: &str) -> usize {
     let b: Vec<char> = b.chars().collect();
     let mut row: Vec<usize> = (0..=b.len()).collect();
@@ -259,8 +246,6 @@ fn distance(a: &str, b: &str) -> usize {
     row[b.len()]
 }
 
-/// Adds an `ETag` to what is made on request, answers 304 when the browser already has it, and
-/// compresses it otherwise.
 async fn revalidate(State(app): State<Arc<App>>, visitor: Visitor, request: Request, next: Next) -> Response {
     let known = request.headers().get(header::IF_NONE_MATCH).cloned();
     let get = request.method() == Method::GET;
@@ -275,7 +260,6 @@ async fn revalidate(State(app): State<Arc<App>>, visitor: Visitor, request: Requ
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
     let hash: String = Sha256::digest(&bytes).iter().take(12).map(|byte| format!("{byte:02x}")).collect();
-    // Weak, because compression changes the bytes but not what they mean.
     let tag = format!("W/\"{hash}\"");
     let matches = known.is_some_and(|known| known.to_str().is_ok_and(|known| known.split(',').any(|other| other.trim() == tag)));
     if let Ok(value) = HeaderValue::from_str(&tag) {

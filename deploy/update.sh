@@ -1,17 +1,4 @@
 #!/usr/bin/env bash
-# Brings the server to the newest version on GitHub:
-#
-#   bash deploy/update.sh            update
-#   bash deploy/update.sh --back     go back to what ran before the last update
-#   bash deploy/update.sh --restart  only restart, and give nginx its settings again
-#
-# Run it as the user that owns the project. It asks for sudo only to change the systemd service.
-# The new program is fetched and rehearsed on a copy of the data while the site keeps running.
-# If the site does not answer as it should after the switch, everything is put back as it was.
-#
-#   SERVICE=baihu-blog-api   systemd unit that runs the site
-#   CONTAINER=my-dashboard   nginx container in front of it, or `none`
-#   BUILD=1                  compile here instead of downloading what GitHub has built
 set -euo pipefail
 
 SERVICE="${SERVICE:-baihu-blog-api}"
@@ -29,7 +16,6 @@ stop() {
 }
 as_root() { if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi; }
 
-# A setting as the service sees it: from its own environment, else from .env.
 setting() {
   local value
   value="$(systemctl show "$SERVICE" --property=Environment --value 2>/dev/null | tr ' ' '\n' | sed -n "s/^$1=//p" | tail -n 1)"
@@ -37,9 +23,6 @@ setting() {
   printf '%s' "${value:-$2}"
 }
 
-# The page is read to its end before it is searched. With `curl | grep -q` grep leaves early, and
-# pipefail then reports that curl could not write the rest. It gets a few chances, since a part of
-# nginx goes on with its former settings for a moment.
 page_has() {
   local page
   for _ in 1 2 3 4; do
@@ -49,7 +32,6 @@ page_has() {
   return 1
 }
 
-# Waits up to 30 seconds for an answer that contains $2.
 answers() {
   local reply until=$((SECONDS + 30))
   while [ "$SECONDS" -lt "$until" ]; do
@@ -85,7 +67,6 @@ put_nginx() {
   fi
 }
 
-# Where nginx can be reached from this machine, if it has a published port.
 nginx_address() { docker port "$CONTAINER" 80/tcp 2>/dev/null | sed -nE '1s#^(0\.0\.0\.0|\[::\])#127.0.0.1#;1s#^#http://#p' || true; }
 
 prepare() {
@@ -112,7 +93,6 @@ prepare() {
   api="http://$host:$(setting PORT 3001)"
 }
 
-# What the service runs now: `program <file in bin>`, `node <commit>` or `none`.
 running() {
   local start
   start="$(systemctl show "$SERVICE" --property=ExecStart --value)"
@@ -123,7 +103,6 @@ running() {
   esac
 }
 
-# The newest commit that has the site as it was on Node.
 node_commit() {
   if git cat-file -e HEAD:server/index.ts 2>/dev/null; then
     git rev-parse HEAD
@@ -160,8 +139,6 @@ set_database_aside() {
   done
 }
 
-# Puts back what ran when the backup in $1 was made. With `all` the database too: that is for an
-# update that failed, where the new one has only been in use for seconds.
 put_back() {
   local kind what
   read -r kind what <"$1/before"
@@ -189,7 +166,7 @@ put_back() {
   esac
 }
 
-# shellcheck disable=SC2317,SC2329 # The trap calls it.
+# shellcheck disable=SC2317,SC2329
 at_the_end() {
   local code=$?
   trap - EXIT
@@ -255,7 +232,6 @@ obtain() {
   mv "$program.part" "$program"
 }
 
-# Tells which city a visitor is from. The site also works without it.
 fetch_locations() {
   local target old=node_modules/@ip-location-db/dbip-city-mmdb file
   target="$(setting GEOIP_DIR "$data/geoip")"
@@ -273,10 +249,8 @@ fetch_locations() {
   done
 }
 
-# Brings the files of the project to the new version. The program itself does not need them.
 follow() {
   local file
-  # `npm install` on the server tends to change these two, and the new version has neither.
   for file in package.json package-lock.json; do
     if git cat-file -e "HEAD:$file" 2>/dev/null && ! git diff --quiet HEAD -- "$file"; then
       cp "$file" "${backup:-bin}/"
@@ -296,7 +270,6 @@ update() {
   short="${commit:0:12}"
   git show "$commit:deploy/update.sh" >"$work/update.sh"
   if [ -z "${NEWEST:-}" ] && ! cmp -s "$work/update.sh" "$script"; then
-    # The new version may need other steps than the one that is installed.
     mv "$work/update.sh" bin/update.sh
     NEWEST=1 exec bash bin/update.sh
   fi
@@ -327,7 +300,6 @@ update() {
   if [ -f "$data/baihu.db" ]; then "$program" backup "$PWD/$backup/baihu.db" >/dev/null; fi
   if [[ "$before" == node* ]]; then
     find "$data" -maxdepth 1 -type f ! -name 'baihu.db*' -exec cp -p {} "$backup/" \;
-    # What the old site has now is what counts, not an import from an earlier attempt.
     set_database_aside "$backup"
   fi
   use_program "baihu-$short"
@@ -425,6 +397,5 @@ main() {
   esac
 }
 
-# All of it has been read by now, so replacing this file while it runs does no harm.
 main "$@"
 exit

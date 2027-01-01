@@ -1,6 +1,3 @@
-//! The fox that runs when there is no connection, after the dinosaur in Chrome. Space, ↑ or a
-//! tap makes it start and jump.
-
 use crate::achievements::unlock;
 use crate::effects::{canvas, colours, screen};
 use crate::pixels::{BUMPED, CACTUS, CLOUD, Drawing, GALLOP, LAND, MUSHROOM, ROCK, SITTING, STRETCH, TALL_CACTUS};
@@ -12,23 +9,15 @@ use std::cell::{Cell, RefCell};
 use std::f64::consts::TAU;
 
 const WIDTH: f64 = 720.0;
-/// On a phone the whole width would make everything tiny.
 const NARROW: f64 = 460.0;
 const HEIGHT: f64 = 200.0;
 const GROUND: f64 = 176.0;
-/// The size of one square of a drawing.
 const SQUARE: f64 = 2.0;
-/// Where the tail of the fox is.
 const FOX: f64 = 34.0;
-/// What can run into something, the body and the head: from and to, to the right of the tail,
-/// and how far above the ground.
 const PARTS: [(f64, f64, f64); 2] = [(20.0, 58.0, 4.0), (46.0, 68.0, 24.0)];
-/// Steps a second. The game runs at the same speed on every screen.
 const RATE: f64 = 60.0;
-/// A jump takes 31 steps, so there is always time to land and jump again.
 const SHORTEST_GAP: usize = 43;
 const BEST: &str = "fox-runner-best";
-/// Pebbles in the ground: where, how deep and how long.
 const PEBBLES: [(f64, f64, f64); 14] = [
     (12.0, 4.0, 3.0),
     (58.0, 8.0, 1.0),
@@ -45,13 +34,11 @@ const PEBBLES: [(f64, f64, f64); 14] = [
     (618.0, 4.0, 4.0),
     (677.0, 7.0, 1.0),
 ];
-/// How far to the right they start, as a part of the width, and how high.
 const CLOUDS: [(f64, f64); 3] = [(0.24, 62.0), (0.56, 38.0), (0.92, 74.0)];
 
 struct Thing {
     x: f64,
     drawing: &'static Drawing,
-    /// How many of them stand next to each other.
     count: usize,
 }
 
@@ -91,12 +78,10 @@ impl Run {
         (self.distance / 40.0) as u32
     }
 
-    /// Someone with a narrow screen sees less of what is coming.
     fn speed(&self) -> f64 {
         (6.0 + self.distance / 2_500.0).min(self.width / 52.0)
     }
 
-    /// One step. `false` when the fox ran into something.
     pub fn step(&mut self, mut random: impl FnMut(usize) -> usize) -> bool {
         self.rising -= 0.9;
         self.fox = (self.fox + self.rising).max(0.0);
@@ -135,7 +120,6 @@ impl Run {
 enum Stage {
     Waiting,
     Running,
-    /// Since a moment.
     Over(i64),
 }
 
@@ -146,7 +130,6 @@ struct Game {
     hint: Element,
     run: Run,
     stage: Stage,
-    /// Tells the drawing loop of an earlier round to stop.
     round: u32,
     _parts: [Listener; 4],
 }
@@ -157,7 +140,6 @@ thread_local! {
 }
 
 pub fn open(offline: bool) {
-    // Losing the connection for a moment is no reason to interrupt someone.
     if offline && (typing() || calm()) || GAME.with_borrow(Option::is_some) {
         return;
     }
@@ -210,7 +192,6 @@ fn close() {
     }
 }
 
-/// What to do to start and to jump.
 fn how() -> &'static str {
     if media("(pointer:coarse)") { "點一下畫面" } else { "按空白鍵、↑ 或點畫面" }
 }
@@ -218,7 +199,6 @@ fn how() -> &'static str {
 fn press() {
     let again = GAME.with_borrow_mut(|game| {
         let Some(game) = game else { return false };
-        // The key that came a moment too late should not begin the next round.
         if matches!(game.stage, Stage::Over(since) if now() - since < 500) {
             return false;
         }
@@ -235,7 +215,6 @@ fn press() {
     }
 }
 
-/// Moves and draws the game until the fox runs into something.
 fn watch() {
     let round = ROUND.get() + 1;
     ROUND.set(round);
@@ -281,7 +260,6 @@ impl Game {
             CLOUD.cover(pen, at, SQUARE);
             CLOUD.paint(pen, at, SQUARE);
         }
-        // The feet and everything that grows stand on the line, not above it.
         let floor = GROUND + SQUARE;
         for thing in &self.run.things {
             for index in 0..thing.count {
@@ -292,7 +270,6 @@ impl Game {
         let (fox, place) = match self.stage {
             Stage::Waiting => (&SITTING, (FOX, floor)),
             Stage::Running => (self.run.pose(), (FOX, floor - self.run.fox.round())),
-            // Thrown back a little, so that its face can be seen.
             Stage::Over(_) => (&BUMPED, (FOX - 14.0, floor - self.run.fox.round())),
         };
         fox.cover(pen, place, SQUARE);
@@ -307,8 +284,6 @@ impl Game {
     }
 }
 
-/// The moon as it is tonight, in squares as well. The colours are the other way round here, so
-/// this sky is light when the page has a dark one.
 fn moon(pen: &CanvasRenderingContext2d, x: f64, y: f64, light: bool) {
     const RADIUS: i32 = 8;
     let phase = moon_phase(now());
@@ -317,7 +292,6 @@ fn moon(pen: &CanvasRenderingContext2d, x: f64, y: f64, light: bool) {
         let half = |radius: i32| (f64::from(radius * radius) - (f64::from(row) + 0.5).powi(2)).max(0.0).sqrt().round();
         let across = |from: f64, to: f64| (x + from * SQUARE, y + f64::from(row) * SQUARE, (to - from) * SQUARE);
         let outer = half(RADIUS);
-        // On a light sky the bright part stays open and the dark part is filled in.
         let (inner, (from, to)) = if light {
             let inner = half(RADIUS - 1);
             let edge = (shade * inner).round();
@@ -348,7 +322,6 @@ mod tests {
         assert!((60..200).contains(&steps), "{steps}");
     }
 
-    /// Plays like someone who always jumps at the last moment that is still safe.
     fn play(width: f64, mut random: impl FnMut(usize) -> usize) -> u32 {
         let mut run = Run::new(width);
         for step in 0..8_000 {
@@ -366,7 +339,6 @@ mod tests {
     fn everything_can_be_jumped_over() {
         for width in [WIDTH, NARROW] {
             for kind in 0..20 {
-                // Always the shortest distance, and as many next to each other as there can be.
                 assert!(
                     play(width, |limit| if limit == 20 {
                         kind

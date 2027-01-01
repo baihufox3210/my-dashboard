@@ -1,18 +1,12 @@
-//! Padoru: a fountain of them from each lower corner, meeting in the middle of the screen.
-
 use crate::effects::{canvas, screen};
 use baihu_dom::wasm_bindgen_futures::JsFuture;
 use baihu_dom::web_sys::{CanvasRenderingContext2d, HtmlImageElement};
 use baihu_dom::{Ext, body, find, frames, random, spawn};
 use std::f64::consts::TAU;
 
-/// How long the fountains run, in seconds.
 const RUNNING: f64 = 3.4;
-/// How many come out of a corner in a second.
 const RATE: f64 = 8.0;
-/// In screen heights per second, per second.
 const GRAVITY: f64 = 1.5;
-/// How quickly the air stops them on their way to the side.
 const AIR: f64 = 1.4;
 
 struct Drop {
@@ -23,17 +17,14 @@ struct Drop {
     height: f64,
     turned: f64,
     turning: f64,
-    /// 1 when it looks to the right, as in the picture, and -1 when it is mirrored.
     side: f64,
 }
 
-/// Something between two numbers.
 fn between(low: f64, high: f64) -> f64 {
     low + (high - low) * random(1_000) as f64 / 1_000.0
 }
 
 impl Drop {
-    /// Leaves the corner so that it reaches the middle of the screen at its highest point.
     fn new(side: f64, width: f64, height: f64) -> Self {
         let gravity = GRAVITY * height;
         let up = (2.0 * gravity * height * between(0.48, 0.96)).sqrt();
@@ -51,7 +42,6 @@ impl Drop {
         }
     }
 
-    /// `false` when it has fallen out of the picture.
     fn fall(&mut self, seconds: f64, height: f64) -> bool {
         self.up -= GRAVITY * height * seconds;
         self.aside *= (-AIR * seconds).exp();
@@ -118,7 +108,6 @@ mod tests {
     #[test]
     fn meets_in_the_middle_and_comes_down() {
         for (width, height) in [(1_440.0, 900.0), (390.0, 844.0)] {
-            // `random` needs a browser, so this one is made by hand, halfway between the extremes.
             let up = (2.0 * GRAVITY * height * height * 0.72_f64).sqrt();
             let aside = width * 0.46 * AIR / (1.0 - (-AIR * up / (GRAVITY * height)).exp());
             let mut drop = Drop { x: 0.0, y: height, aside, up, height: 100.0, turned: 0.0, turning: 0.0, side: 1.0 };

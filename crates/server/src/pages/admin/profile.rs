@@ -1,6 +1,3 @@
-//! Who the owner is, and the page about them. That is code, and next to it is the page it makes, as
-//! in the editor.
-
 use super::{Tab, notice, picture_field, tabs};
 use crate::db::content::{Site, Social};
 use crate::pages::layout::{Head, Raw, Section, View, page};

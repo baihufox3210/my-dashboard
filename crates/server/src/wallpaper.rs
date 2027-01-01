@@ -1,6 +1,3 @@
-//! The pictures behind the pages, one for computers and one for phones, and the colours the
-//! site takes from them.
-
 use crate::app::App;
 use crate::config::Config;
 use crate::db::content::{Upload, save_setting, setting, upload_name};
@@ -18,11 +15,8 @@ use std::fmt::Write;
 use std::sync::Arc;
 
 const KEY: &str = "wallpaper";
-/// Where the style sheet begins to treat a screen as a phone's.
 pub const PHONES: &str = "(max-width: 759px)";
-/// How wide the small versions are that pages offer.
 const WIDTHS: [u32; 4] = [720, 1080, 1920, 2560];
-/// How many pixels across a picture is looked at.
 const LOOK: u32 = 96;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,7 +28,6 @@ pub enum Device {
 impl Device {
     pub const ALL: [Self; 2] = [Self::Computer, Self::Phone];
 
-    /// The name of its fields in the form.
     pub fn key(self) -> &'static str {
         match self {
             Self::Computer => "computer",
@@ -46,7 +39,6 @@ impl Device {
         Self::ALL.into_iter().find(|device| device.key() == key)
     }
 
-    /// Shape of a usual screen, as width over height.
     fn ratio(self) -> f64 {
         match self {
             Self::Computer => 16.0 / 9.0,
@@ -55,7 +47,6 @@ impl Device {
     }
 }
 
-/// A picture, the part of it to show, and what that part looks like.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Screen {
     pub url: String,
@@ -63,7 +54,6 @@ pub struct Screen {
     pub y: f64,
     pub scale: f64,
     pub tone: Tone,
-    /// The owner chose no picture for this screen, so it shows the one of the other.
     pub borrowed: bool,
 }
 
@@ -72,7 +62,6 @@ impl Screen {
         Crop::new(self.x, self.y, self.scale)
     }
 
-    /// Opens the picture and looks at it.
     pub fn new(config: &Config, device: Device, url: &str, crop: Crop) -> Result<Self> {
         let name = upload_name(url).ok_or_else(|| Error::invalid("桌布必須先上傳到這個網站。"))?;
         let bytes = std::fs::read(config.uploads.join(name)).map_err(|_| Error::invalid("找不到這張桌布的檔案，請再上傳一次。"))?;
@@ -93,12 +82,10 @@ impl Screen {
 pub struct Wallpaper {
     pub computer: Screen,
     pub phone: Screen,
-    /// Whether the site takes its colours from the pictures.
     pub colours: bool,
 }
 
 impl Wallpaper {
-    /// `None` when there is no picture for either of them.
     pub fn new(config: &Config, chosen: [(String, Crop); 2], colours: bool) -> Result<Option<Self>> {
         let Some(any) = chosen.iter().map(|(url, _)| url).find(|url| !url.is_empty()) else { return Ok(None) };
         let screen = |device: Device| {
@@ -129,8 +116,6 @@ pub fn save(connection: &Connection, wallpaper: Option<&Wallpaper>, now: i64) ->
     record(connection, "updated", KEY, "")
 }
 
-/// The previous version of the site had one background with a place for each kind of screen.
-/// It is taken over once, until the owner chooses something else.
 pub fn adopt(config: &Config, db: &Db) -> Result<()> {
     let (chosen, before) = db.read_now(|c| Ok((setting(c, KEY)?, setting(c, "legacy-site")?)))?;
     let before: Option<serde_json::Value> = before.and_then(|text| serde_json::from_str(&text).ok());
@@ -153,17 +138,13 @@ pub fn adopt(config: &Config, db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// The colours of a page, and how it goes together with the picture behind it.
 #[derive(Clone, Copy, PartialEq)]
 struct Scheme {
     palette: Palette,
-    /// How much of the picture shows through the planes, from the deep one to the pale one.
     through: [f64; 3],
     light: Light,
 }
 
-/// `chosen` is whether the visitor picked this sky. If not, a dark picture keeps the pages dark
-/// by day as well.
 fn scheme(screen: Option<&Screen>, colours: bool, sky: Sky, chosen: bool) -> Scheme {
     let Some(screen) = screen else { return Scheme { palette: sky.palette(), through: [0.0; 3], light: Light::PLAIN } };
     let tone = &screen.tone;
@@ -178,8 +159,6 @@ pub fn palette(wallpaper: Option<&Wallpaper>, device: Device, sky: Sky, chosen: 
     scheme(wallpaper.map(|wallpaper| wallpaper.on(device)), wallpaper.is_some_and(|wallpaper| wallpaper.colours), sky, chosen).palette
 }
 
-/// The lit part of a small moon is light on every sky. The ribbon through the name in the corner
-/// is deep enough to be seen on the sky it is on.
 const ON_LIGHT: &str =
     "--moon:#fff;--shade:color-mix(in srgb,var(--soft) 60%,var(--sky));--r1:#e0524f;--r2:#ee7a45;--r3:#e0980f;--r4:#7fa92f;--r5:#1a9ea6";
 const ON_DARK: &str = "--moon:var(--ink);--shade:transparent;--r1:#ff6b64;--r2:#ff9b66;--r3:#ffd54a;--r4:#aee05c;--r5:#35cdd0";
@@ -215,14 +194,12 @@ fn rules(screen: Option<&Screen>, colours: bool) -> String {
     css
 }
 
-/// The part of the style sheet with the colours of the four skies on each kind of screen.
 pub fn styles(wallpaper: Option<&Wallpaper>) -> String {
     let on = |device| rules(wallpaper.map(|wallpaper| wallpaper.on(device)), wallpaper.is_some_and(|wallpaper| wallpaper.colours));
     let (computer, phone) = (on(Device::Computer), on(Device::Phone));
     if computer == phone { computer } else { format!("{computer}@media {PHONES}{{\n{phone}}}\n") }
 }
 
-/// What a page needs to show a picture that covers the screen.
 #[derive(Clone, Debug, Default)]
 pub struct Shown {
     pub src: String,
@@ -233,7 +210,6 @@ pub struct Shown {
 pub struct Wall {
     pub computer: Shown,
     pub phone: Shown,
-    /// Where each picture sits, for the style sheet to choose from.
     pub style: String,
 }
 
@@ -256,7 +232,6 @@ fn shown(screen: &Screen, uploads: &HashMap<String, Upload>, signer: &Signer) ->
     Shown {
         src: signer.address(upload, *middle),
         srcset: versions.iter().map(|v| format!("{} {}w", signer.address(upload, *v), v.width)).collect::<Vec<_>>().join(", "),
-        // It covers the screen, so on a narrow one it is wider than that.
         sizes: format!("max({:.0}vw, {:.0}vh)", 100.0 * screen.scale, 100.0 * ratio * screen.scale),
     }
 }
@@ -273,7 +248,6 @@ pub fn wall(wallpaper: &Wallpaper, uploads: &HashMap<String, Upload>, signer: &S
     }
 }
 
-/// Makes the small versions before somebody has to wait for them.
 pub async fn prepare(app: Arc<App>) {
     let library = app.library();
     let Some(wallpaper) = &library.wallpaper else { return };

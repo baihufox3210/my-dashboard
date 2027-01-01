@@ -1,6 +1,3 @@
-//! A small highlighter for code blocks. It marks comments, strings, numbers and keywords, which
-//! is all the page's two-colour palette can show.
-
 use crate::text::escape_into;
 
 struct Rules {
@@ -8,7 +5,6 @@ struct Rules {
     block: Option<(&'static str, &'static str)>,
     quotes: &'static str,
     keywords: &'static str,
-    /// SQL and HTML do not care about the case of keywords.
     any_case: bool,
 }
 
@@ -57,7 +53,6 @@ fn span(out: &mut String, class: char, text: &str) {
     out.push_str("</i>");
 }
 
-/// Escaped HTML of a code block, marked up when the language is known.
 pub fn highlight(code: &str, language: &str) -> String {
     let mut out = String::with_capacity(code.len() * 3 / 2);
     let Some(rules) = rules(language) else {
@@ -68,7 +63,6 @@ pub fn highlight(code: &str, language: &str) -> String {
     let mut previous = '\n';
     while let Some(c) = rest.chars().next() {
         let comment = rules.line.iter().find(|mark| rest.starts_with(**mark));
-        // `#` and `;` only start a comment at the start of a word: `a#b` and `$#` do not.
         let length = if comment.is_some_and(|mark| mark.len() > 1 || previous.is_whitespace()) {
             let length = rest.find('\n').unwrap_or(rest.len());
             span(&mut out, 'c', &rest[..length]);
@@ -103,7 +97,6 @@ pub fn highlight(code: &str, language: &str) -> String {
     out
 }
 
-/// Length of a quoted string, closing quote included. Only template strings may span lines.
 fn string_length(text: &str, quote: char) -> usize {
     let mut escaped = false;
     for (index, c) in text.char_indices().skip(1) {

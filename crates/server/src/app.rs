@@ -1,5 +1,3 @@
-//! What every request can reach: settings, database, and the content kept in memory.
-
 use crate::config::Config;
 use crate::db::{self, Db, content, guestbook, visits};
 use crate::error::{Error, Result};
@@ -23,12 +21,10 @@ pub struct App {
     pub faces: Faces,
     pub limits: Limits,
     pub signer: Signer,
-    /// Mixed into the visitor's address before it is stored next to a reaction.
     pub secret: String,
     pub presence: Presence,
     pub views: Views,
     pub packed: Packed,
-    /// When this process started.
     pub awake_since: i64,
     library: RwLock<Arc<Library>>,
     drawing: Semaphore,
@@ -68,36 +64,28 @@ impl App {
         self.library.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// GitHub Apps, whose ids start with `Iv`, can be private. Then only their owner can sign in, and
-    /// everybody else gets a 404 from GitHub. Guests with two accounts show that this one is public.
     pub fn github_may_be_private(&self) -> bool {
         self.config.github.as_ref().is_some_and(|github| github.client_id.starts_with("Iv"))
             && self.db.read_now(|c| guestbook::accounts(c, crate::now())).is_ok_and(|accounts| accounts.len() < 2)
     }
 
-    /// Has to be called after anything public was written.
     pub async fn refresh(self: &Arc<Self>) -> Result<Arc<Library>> {
         let app = self.clone();
         tokio::task::spawn_blocking(move || app.refresh_now()).await.map_err(Error::internal)?
     }
 
-    /// The same, for work that is not done while somebody waits.
     pub fn refresh_now(&self) -> Result<Arc<Library>> {
         let library = Arc::new(Library::load(&self.db, &self.signer, &self.config)?);
         *self.library.write().unwrap_or_else(PoisonError::into_inner) = library.clone();
         Ok(library)
     }
 
-    /// A smaller version of an uploaded picture.
     pub async fn picture(&self, name: &str, variant: Variant) -> Result<Vec<u8>> {
         let source = self.config.uploads.join(name);
         let cache = PathBuf::from("img").join(name).join(variant.key());
         self.cached(cache, move || variant.render(&std::fs::read(&source).map_err(|_| Error::not_found())?)).await
     }
 
-    /// Returns a file from the cache, making it first when it is not there or was left empty by a
-    /// power cut. Only two are made at the same time, so a page full of new pictures cannot take
-    /// all the memory.
     pub async fn cached(&self, name: PathBuf, make: impl FnOnce() -> Result<Vec<u8>> + Send + 'static) -> Result<Vec<u8>> {
         let path = self.config.cache().join(name);
         let kept = async || tokio::fs::read(&path).await.ok().filter(|bytes| !bytes.is_empty());
@@ -119,7 +107,6 @@ impl App {
     }
 }
 
-/// Views today and in total, so pages can show them without asking the database.
 #[derive(Default)]
 pub struct Views(Mutex<(i64, i64, i64)>);
 
@@ -137,14 +124,12 @@ impl Views {
         views.2 += 1;
     }
 
-    /// Today's views and all views ever.
     pub fn get(&self, now: i64) -> (i64, i64) {
         let views = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         (if views.0 == local_day(now) { views.1 } else { 0 }, views.2)
     }
 }
 
-/// Open tabs send a sign of life every half minute.
 #[derive(Default)]
 pub struct Presence(Mutex<HashMap<String, i64>>);
 

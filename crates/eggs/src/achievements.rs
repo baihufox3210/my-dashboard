@@ -1,6 +1,3 @@
-//! Keeps what this visitor has found, in their own browser only, and tells them when there is
-//! something new.
-
 use crate::certificate;
 use crate::effects::{Effect, play};
 use baihu_core::achievements::{ACHIEVEMENTS, Achievement, COMPLETE, required};
@@ -19,7 +16,6 @@ thread_local! {
     static SHOWN: RefCell<Option<Element>> = const { RefCell::new(None) };
     static WAITING: RefCell<VecDeque<&'static Achievement>> = RefCell::default();
     static BUSY: Cell<bool> = const { Cell::new(false) };
-    /// For browsers that keep nothing, so that they do not celebrate the same thing all the time.
     static KNOWN: RefCell<Vec<&'static str>> = RefCell::default();
 }
 
@@ -48,7 +44,6 @@ pub fn found() -> Vec<&'static Achievement> {
     ACHIEVEMENTS.iter().filter(|one| member(&found, one.id).is_truthy()).collect()
 }
 
-/// How many of those the certificate asks for have been found, and how many there are.
 pub fn on_the_way() -> (usize, usize) {
     let found = read(FOUND);
     (required().filter(|one| member(&found, one.id).is_truthy()).count(), required().count())
@@ -72,7 +67,6 @@ pub fn unlock(id: &str) {
     }
 }
 
-/// Adds `value` to a named list, and unlocks `id` when `target` different ones are in it.
 pub fn progress(name: &str, value: &str, target: u32, id: &str) {
     let all = read(PROGRESS);
     let values: Array = member(&all, name).dyn_into().unwrap_or_default();
@@ -86,7 +80,6 @@ pub fn progress(name: &str, value: &str, target: u32, id: &str) {
     }
 }
 
-/// One at a time. The moon beside them gets fuller with everything that is found.
 fn show_next() {
     if BUSY.get() {
         return;

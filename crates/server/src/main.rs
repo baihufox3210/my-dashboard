@@ -34,7 +34,6 @@ const USAGE: &str = "\
 
 type Outcome = Result<(), String>;
 
-/// Such as `2.0.0 (1a2b3c4d5e6f)`. The commit is only known when the build is told.
 fn version() -> String {
     let commit = option_env!("BAIHU_COMMIT").filter(|commit| !commit.is_empty());
     commit.map_or_else(|| env!("CARGO_PKG_VERSION").into(), |commit| format!("{} ({commit})", env!("CARGO_PKG_VERSION")))
@@ -47,11 +46,9 @@ fn now() -> i64 {
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
-    // Commands say themselves what matters. `lofty` complains about details of songs.
     let level = if matches!(words[..], [] | ["serve"]) { "info,lofty=error" } else { "error" };
     let level = tracing_subscriber::EnvFilter::try_from_env("BAIHU_LOG").unwrap_or_else(|_| level.into());
     let log = tracing_subscriber::fmt().with_env_filter(level).with_target(false).with_writer(std::io::stderr);
-    // systemd adds the time itself.
     if std::env::var_os("JOURNAL_STREAM").is_some() {
         log.without_time().with_ansi(false).init()
     } else {
@@ -117,7 +114,6 @@ fn check() -> Outcome {
     result
 }
 
-/// Tries everything the start of the site does, on a copy.
 fn rehearse(config: &Config, directory: &std::path::Path) -> Outcome {
     let text = |error: error::Error| error.to_string();
     let copy = directory.join("baihu.db");
@@ -174,7 +170,6 @@ async fn run(app: Arc<App>, address: SocketAddr) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Waits for Ctrl+C, or for systemd to ask.
 async fn stopped() {
     let interrupt = async {
         let _ = tokio::signal::ctrl_c().await;

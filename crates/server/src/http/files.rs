@@ -1,5 +1,3 @@
-//! Everything that is not a page: uploads, pictures, the moon, fonts and scripts.
-
 use super::visitor::Visitor;
 use crate::app::App;
 use crate::assets;
@@ -23,23 +21,17 @@ const FOREVER: &str = "public, max-age=31536000, immutable";
 const A_DAY: &str = "public, max-age=86400";
 const NEVER: &str = "no-store";
 
-/// Runs in a page whose own program is from another version, and asks for the page again. Once a
-/// minute at most, in case something on the way keeps handing out the old one.
 const OUTDATED: &str = "if(Date.now()-(sessionStorage.renewed??0)>6e4){sessionStorage.renewed=Date.now();location.reload()}\n";
 
 fn file(bytes: Vec<u8>, mime: &'static str, cache: &'static str) -> Response {
     ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, cache)], bytes).into_response()
 }
 
-/// A file to save instead of show.
 pub fn attachment(bytes: Vec<u8>, name: &str) -> Response {
     let disposition = format!("attachment; filename=\"{name}\"");
     ([(header::CONTENT_TYPE, "application/octet-stream".to_owned()), (header::CONTENT_DISPOSITION, disposition)], bytes).into_response()
 }
 
-/// Sends brotli data as it is to browsers that can read it. Its name says what is in it, so it can
-/// be kept for good. A page from before an update asks for a name that is gone, and what it gets
-/// instead must not be kept under that one.
 fn packed(visitor: &Visitor, bytes: &[u8], mime: &'static str, current: bool) -> Response {
     let cache = if current { FOREVER } else { NEVER };
     let headers = [(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, cache), (header::VARY, "accept-encoding")];
@@ -50,7 +42,6 @@ fn packed(visitor: &Visitor, bytes: &[u8], mime: &'static str, current: bool) ->
     }
 }
 
-/// Uploaded files keep their name for good, so browsers never have to ask again.
 pub async fn upload(State(app): State<Arc<App>>, Path(name): Path<String>, request: Request) -> Result<Response> {
     if !valid_name(&name) {
         return Err(Error::not_found());
@@ -90,7 +81,6 @@ pub async fn moon_picture(State(app): State<Arc<App>>, Path((width, name)): Path
     Ok(file(bytes, "image/webp", FOREVER))
 }
 
-/// The picture of a guest who signed in with GitHub.
 pub async fn face(State(app): State<Arc<App>>, Path(name): Path<String>) -> Result<Response> {
     let path = app.faces.path(&name).ok_or_else(Error::not_found)?;
     let bytes = tokio::fs::read(path).await.map_err(|_| Error::not_found())?;
@@ -98,7 +88,6 @@ pub async fn face(State(app): State<Arc<App>>, Path(name): Path<String>) -> Resu
     Ok(file(bytes, mime, FOREVER))
 }
 
-/// The preview picture of a post. Old addresses keep working and show the current picture.
 pub async fn post_card(State(app): State<Arc<App>>, Path((id, _version)): Path<(String, String)>) -> Result<Response> {
     let library = app.library();
     let entry = library.entries().find(|entry| entry.post.id == id).ok_or_else(Error::not_found)?;
@@ -114,13 +103,11 @@ fn card_maker(app: &App, entry: &Entry) -> impl FnOnce() -> Result<Vec<u8>> + Se
     let (title, crop, phase) = (shorten(&f.title, 60), f.crop(), moon_phase(entry.post.published_at));
     let site = app.library().site.site_name.clone();
     move || {
-        // A cover that cannot be read should not leave the post without a preview.
         let from_cover = cover.and_then(|path| std::fs::read(path).ok()).and_then(|bytes| card::from_cover(&bytes, crop).ok());
         from_cover.map_or_else(|| card::from_title(&title, &site, phase), Ok)
     }
 }
 
-/// Shown for pages that are not a post: the owner's picture, or the site's icon.
 pub async fn site_card(State(app): State<Arc<App>>) -> Result<Response> {
     let library = app.library();
     let name = upload_name(&library.site.avatar);
@@ -139,8 +126,6 @@ pub async fn font(State(app): State<Arc<App>>, visitor: Visitor, Path(name): Pat
     if wanted.starts_with("all-") {
         return Ok(packed(&visitor, PACKED, "font/ttf", assets::WHOLE_FONT.contains(&name)));
     }
-    // Someone with a page from before the last change still asks for the font it names. The
-    // current one has the same letters and the new ones, so it does the job.
     let font = &app.library().font;
     Ok(packed(&visitor, &font.packed, "font/ttf", wanted == font.hash))
 }

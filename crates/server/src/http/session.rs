@@ -1,5 +1,3 @@
-//! Signing in and out. The browser holds a random token; the database only its hash.
-
 use super::limits::Action;
 use super::visitor::{SESSION_COOKIE, Visitor, describe_agent, hash_token};
 use crate::app::App;
@@ -16,21 +14,16 @@ use std::sync::Arc;
 
 const LASTS: i64 = 14 * DAY;
 
-/// Proof that the request comes from the owner. `guard` puts it there, so a handler that asks for
-/// it cannot be reached any other way.
 #[derive(Clone)]
 pub struct Admin {
-    /// Hash of the session's token.
     pub token: String,
 }
 
-/// Whether the visitor's session is valid. Asks the database only when there is a cookie.
 pub async fn signed_in(app: &App, visitor: &Visitor) -> Result<bool> {
     let Some(token) = visitor.token.clone() else { return Ok(false) };
     app.db.read(move |c| visits::session_until(c, &token, crate::now())).await.map(|until| until.is_some())
 }
 
-/// Lets only the owner through, before anything of the request is read.
 pub async fn guard(State(app): State<Arc<App>>, visitor: Visitor, mut request: Request, next: Next) -> Result<Response> {
     if signed_in(&app, &visitor).await?
         && let Some(token) = visitor.token
@@ -60,7 +53,6 @@ fn cookie(visitor: &Visitor, token: &str, seconds: i64) -> String {
     format!("{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={seconds}{secure}")
 }
 
-/// Compares hashes, so the time it takes says nothing about how much of the value was right.
 fn same(given: &str, expected: &str) -> bool {
     let (a, b) = (Sha256::digest(given), Sha256::digest(expected));
     a.iter().zip(b.iter()).fold(0, |difference, (a, b)| difference | (a ^ b)) == 0
@@ -71,7 +63,6 @@ pub fn credentials_match(app: &App, username: &str, password: &str) -> bool {
     name && word
 }
 
-/// Starts a session and returns the cookie for it.
 pub async fn start(app: &App, visitor: &Visitor) -> Result<String> {
     let token = random_token();
     let now = crate::now();
@@ -96,7 +87,6 @@ pub async fn sign_out(State(app): State<Arc<App>>, visitor: Visitor) -> Result<R
     Ok(([(header::SET_COOKIE, cookie(&visitor, "", 0))], Redirect::to("/")).into_response())
 }
 
-/// Only paths on this site, so a link to the sign-in page cannot send anyone elsewhere.
 pub fn safe_next(next: &str) -> &str {
     if next.starts_with('/') && !next.starts_with("//") && !next.contains(['\\', '\r', '\n']) { next } else { "/admin" }
 }

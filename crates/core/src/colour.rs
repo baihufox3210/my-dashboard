@@ -1,12 +1,9 @@
-//! Colours the way eyes see them (OKLab), and what a picture asks of the colours around it.
-
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Colour(pub [u8; 3]);
 
-/// Written the way style sheets want it.
 impl fmt::Display for Colour {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         let [r, g, b] = self.0;
@@ -15,7 +12,6 @@ impl fmt::Display for Colour {
 }
 
 impl Colour {
-    /// Reads `#rrggbb`. Anything else does not compile where this is used for constants.
     pub const fn hex(text: &str) -> Self {
         const fn digit(byte: u8) -> u8 {
             match byte {
@@ -41,13 +37,11 @@ impl Colour {
         0.2126 * r + 0.7152 * g + 0.0722 * b
     }
 
-    /// WCAG contrast ratio.
     pub fn contrast(self, other: Self) -> f64 {
         let (a, b) = (self.luminance(), other.luminance());
         (a.max(b) + 0.05) / (a.min(b) + 0.05)
     }
 
-    /// What browsers show when a share of `other` lies over this colour.
     pub fn mix(self, other: Self, share: f64) -> Self {
         let mut mixed = self;
         for (part, over) in mixed.0.iter_mut().zip(other.0) {
@@ -56,7 +50,6 @@ impl Colour {
         mixed
     }
 
-    /// Lightness from 0 to 1, and how much of red over green and yellow over blue there is.
     pub fn lab(self) -> [f64; 3] {
         let [r, g, b] = self.linear();
         let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b).cbrt();
@@ -69,7 +62,6 @@ impl Colour {
         ]
     }
 
-    /// As colourful as asked for, or as a screen can be at this lightness.
     pub fn from_lab([light, a, b]: [f64; 3]) -> Self {
         let light = light.clamp(0.0, 1.0);
         let at = |share: f64| {
@@ -93,16 +85,13 @@ impl Colour {
     }
 }
 
-/// The light a picture is seen in. Pages do the same in CSS: `saturate()`, then `multiply`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Light {
     pub colour: Colour,
-    /// How much of its own colour the picture keeps, from 0 to 1.
     pub vivid: f64,
 }
 
 impl Light {
-    /// Everything looks the way it is.
     pub const PLAIN: Self = Self { colour: Colour([255; 3]), vivid: 1.0 };
 
     pub fn on(self, picture: Colour) -> Colour {
@@ -117,37 +106,26 @@ impl Light {
     }
 }
 
-/// The same place on the wheel, `strength` away from grey.
 pub fn towards(hue: f64, strength: f64) -> [f64; 2] {
     let (sin, cos) = hue.to_radians().sin_cos();
     [strength * cos, strength * sin]
 }
 
-/// What there is to see in a picture, as far as the colours around it need to know.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Tone {
-    /// Average lightness, from 0 to 1.
     pub light: f64,
-    /// The colour there is most of: where it is on the wheel, in degrees, and how strong it is.
     pub hue: f64,
     pub chroma: f64,
-    /// A second colour that is clearly another one, or the first again.
     pub other: f64,
-    /// The extremes that text can meet, without single specks.
     pub darkest: Colour,
     pub brightest: Colour,
-    /// How much spots next to each other differ in lightness: hardly in a clear sky, 0.04 in most
-    /// photos, 0.09 in gravel.
     pub rough: f64,
 }
 
-/// How many parts the wheel of colours is divided into.
 const PARTS: usize = 36;
 
 impl Tone {
-    /// Looks at a small version of the picture, `width` pixels wide; a pixel of it should be about
-    /// as large as a letter.
     pub fn of(pixels: &[Colour], width: usize) -> Self {
         if pixels.is_empty() {
             return Self::default();
@@ -161,7 +139,6 @@ impl Tone {
                 (lab, lab[1].hypot(lab[2]), (hue / 360.0 * PARTS as f64) as usize % PARTS)
             })
             .collect();
-        // Colour counts by how strong it is; nearly black and nearly white hardly have any.
         let mut wheel = [0.0; PARTS];
         for (lab, chroma, part) in &seen {
             wheel[*part] += chroma * (1.0 - (2.0 * lab[0] - 1.0).powi(4));
@@ -180,7 +157,6 @@ impl Tone {
         let first = most(&|_| true);
         let second = most(&|part| near(part, first) > 4);
         let second = if around(second) > 0.28 * around(first) { second } else { first };
-        // The average of a colour's surroundings: its hue, and how strong it is where it is.
         let average = |part: usize| {
             let mut sum = [0.0; 3];
             for (lab, chroma, _) in seen.iter().filter(|(.., other)| near(part, *other) <= 2) {
@@ -190,7 +166,6 @@ impl Tone {
             (b.atan2(a).to_degrees().rem_euclid(360.0), a.hypot(b))
         };
         let (hue, strength) = average(first);
-        // A red umbrella in a grey street does not make the street red.
         let overall = seen.iter().map(|(_, chroma, _)| chroma).sum::<f64>() / count;
         let mut sorted: Vec<Colour> = pixels.to_vec();
         sorted.sort_by(|a, b| a.luminance().total_cmp(&b.luminance()));
@@ -209,7 +184,6 @@ impl Tone {
         }
     }
 
-    /// Whether light text belongs next to it.
     pub fn is_dark(&self) -> bool {
         self.light < 0.56
     }

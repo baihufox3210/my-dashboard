@@ -1,5 +1,3 @@
-//! The page as readers will see it, next to the text it is made of.
-
 use crate::pictures;
 use crate::source::Source;
 use baihu_core::markdown::{Block, Picture};
@@ -8,13 +6,11 @@ use baihu_dom::{Ext, document, frames, make, on, window, within};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-/// Makes a page in pieces out of what was written.
 type Read = Box<dyn Fn(&str) -> Vec<Block>>;
 
 struct Piece {
     line: usize,
     html: String,
-    /// The elements of this piece. Usually one; pictures in a row are several.
     parts: Vec<Element>,
 }
 
@@ -32,7 +28,6 @@ fn parts(html: &str) -> Vec<Element> {
 }
 
 impl Preview {
-    /// Takes over what the server printed for the same text.
     fn attach(root: Element, read: Read, source: &str) -> Self {
         for picture in root.all("img") {
             let size = |name: &str| picture.attr(name).and_then(|size| size.parse().ok()).unwrap_or(0);
@@ -54,7 +49,6 @@ impl Preview {
         (self.read)(source).into_iter().map(|block| Piece { line: block.line, html: block.html, parts: Vec::new() }).collect()
     }
 
-    /// Exchanges the pieces that changed and leaves the others alone.
     fn draw(&self, source: &str) {
         let mut new = self.pieces(source);
         let mut old = self.pieces.borrow_mut();
@@ -82,12 +76,10 @@ impl Preview {
         *old = new;
     }
 
-    /// Whether the preview scrolls by itself, which it does when it stands next to the text.
     fn scrolls(&self) -> bool {
         self.root.scroll_height() > self.root.client_height() + 1
     }
 
-    /// Where a line of the source is in the preview, counted from the start of its content.
     fn place(&self, line: f64) -> f64 {
         let pieces = self.pieces.borrow();
         let origin = self.root.get_bounding_client_rect().top() - f64::from(self.root.scroll_top());
@@ -99,14 +91,12 @@ impl Preview {
         start + (end - start) * ((line - from) / (to - from).max(1.0)).clamp(0.0, 1.0)
     }
 
-    /// Brings a line to the height it has in the text beside it.
     fn follow(&self, line: f64, y: f64) {
         if self.scrolls() {
             self.root.set_scroll_top((self.place(line) - (y - self.root.get_bounding_client_rect().top())).round() as i32);
         }
     }
 
-    /// The same, unless the line can be seen already.
     fn reveal(&self, line: f64, y: f64) {
         if !self.scrolls() {
             return;
@@ -118,11 +108,9 @@ impl Preview {
     }
 }
 
-/// The text and the page it makes, which stay together.
 pub struct Desk {
     source: Rc<Source>,
     preview: Preview,
-    /// Told about the text whenever the page is drawn.
     drawn: Box<dyn Fn(&str)>,
     drawing: Cell<bool>,
     scrolling: Cell<bool>,
@@ -146,7 +134,6 @@ impl Desk {
         on(&desk.source.field, "input", move |_: Event| shared.draw_soon()).forever();
         let shared = desk.clone();
         on(&document(), "selectionchange", move |_: Event| shared.keep_up()).forever();
-        // On wide screens the text scrolls on its own plane, on others with the window.
         let mut moving: Vec<(EventTarget, &str)> = vec![(window().into(), "scroll"), (window().into(), "resize")];
         moving.extend(form.one(".stage").map(|stage| (stage.into(), "scroll")));
         for (what, kind) in moving {
@@ -157,7 +144,6 @@ impl Desk {
         Some(desk)
     }
 
-    /// Shows the line that somebody writes on.
     fn keep_up(&self) {
         if let Some((row, y)) = self.source.caret() {
             self.preview.reveal(row as f64, y);
@@ -193,7 +179,6 @@ impl Desk {
     }
 }
 
-/// Smaller screens have no room for the text and the preview, so there is a switch.
 fn switch(form: &Element) {
     let Some(views) = form.one(".views") else { return };
     views.show(true);

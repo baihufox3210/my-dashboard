@@ -1,6 +1,3 @@
-//! The Chinese lunisolar calendar, worked out from new moons and the sun's longitude
-//! instead of a table, so it does not run out.
-
 use crate::astro::{julian_day, sun_longitude};
 use crate::time::{DAY, civil_from_days, day_start, local_day};
 
@@ -11,7 +8,6 @@ pub struct LunarDate {
     pub month: u32,
     pub day: u32,
     pub leap: bool,
-    /// Whether this month has 30 days (大月).
     pub long: bool,
 }
 
@@ -48,7 +44,6 @@ impl LunarDate {
     }
 }
 
-/// Instant of the new moon number `k`, where 0 is the first one of 2000 (Meeus, chapter 49).
 fn new_moon(k: f64) -> f64 {
     let t = k / 1236.85;
     let e = 1.0 - 0.002_516 * t - 0.000_007_4 * t * t;
@@ -105,7 +100,6 @@ fn new_moon(k: f64) -> f64 {
     mean + correction - delta_t(t)
 }
 
-/// Difference between uniform time and clock time, in days (Espenak & Meeus, 2005 to 2050).
 fn delta_t(centuries: f64) -> f64 {
     let years = centuries * 100.0;
     (62.92 + 0.32217 * years + 0.005589 * years * years) / 86_400.0
@@ -115,7 +109,6 @@ fn new_moon_day(k: i64) -> i64 {
     local_day(((new_moon(k as f64) - 2_440_587.5) * DAY as f64) as i64)
 }
 
-/// Number of the last new moon that falls on `day` or earlier.
 fn month_at(day: i64) -> i64 {
     let mut k = ((julian_day(day_start(day)) - 2_451_550.1) / SYNODIC).floor() as i64 + 1;
     while new_moon_day(k) > day {
@@ -124,12 +117,10 @@ fn month_at(day: i64) -> i64 {
     k
 }
 
-/// Which twelfth of the year the sun is in when `day` begins; it changes at each major solar term.
 fn sector(day: i64) -> i64 {
     (sun_longitude(julian_day(day_start(day))) / 30.0).floor() as i64
 }
 
-/// The day the sun passes 270°, on or before `day`.
 fn winter_solstice(day: i64) -> i64 {
     let (year, ..) = civil_from_days(day);
     let find = |year| {
@@ -143,7 +134,6 @@ fn winter_solstice(day: i64) -> i64 {
     if this_year <= day { this_year } else { find(year - 1) }
 }
 
-/// A month without a major solar term is the leap month of a thirteen-month year.
 fn lacks_major_term(k: i64) -> bool {
     sector(new_moon_day(k)) == sector(new_moon_day(k + 1))
 }
@@ -151,7 +141,6 @@ fn lacks_major_term(k: i64) -> bool {
 pub fn lunar_date(ms: i64) -> LunarDate {
     let day = local_day(ms);
     let solstice = winter_solstice(day);
-    // The solstice always falls in the eleventh month.
     let eleventh = month_at(solstice);
     let next_eleventh = month_at(winter_solstice(solstice + 370));
     let current = month_at(day);
@@ -181,9 +170,6 @@ mod tests {
         assert_eq!(lunar_date(parse_iso("2026-02-16T09:00:00+08:00").unwrap()).festival(), Some("除夕"));
     }
 
-    /// First day of every lunar month from 2020 to 2060, printed by ICU's Chinese calendar. Two rows
-    /// are corrected: ICU is a day off for the new years of 2027 and 2030, whose new moons are
-    /// at 23:56 and 00:07.
     #[test]
     fn agrees_with_icu() {
         let table = include_str!("../tests/lunar-months.txt");

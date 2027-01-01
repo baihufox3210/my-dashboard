@@ -1,5 +1,3 @@
-//! The page with everything a visitor has found, and the certificate for finding it all.
-
 use crate::achievements::{found, on_the_way};
 use crate::effects::{canvas, colours};
 use baihu_core::achievements::ACHIEVEMENTS;
@@ -22,12 +20,9 @@ thread_local! {
     static PICTURE: RefCell<Option<HtmlCanvasElement>> = const { RefCell::new(None) };
 }
 
-/// Draws the page, and draws it again when something is found while it is open.
 pub fn show() {
     let Some(place) = find("[data-certificate]") else { return };
     let (done, all) = on_the_way();
-    // New when nothing was found and nearly full just before the end; the full one is on the
-    // certificate.
     if let Some(way) = find(".way") {
         let lit = lit_path(done as f64 / all as f64 / 2.0, 7.0);
         let moon = format!(
@@ -97,7 +92,6 @@ fn award(place: &baihu_dom::web_sys::Element) {
     spawn(draw(field.value()));
 }
 
-/// Waits until the letters for a text have been loaded.
 async fn letters(font: &str, text: &str) {
     let fonts = Reflect::get(&baihu_dom::document(), &"fonts".into()).unwrap_or_default();
     let load = Reflect::get(&fonts, &"load".into()).ok().and_then(|load| load.dyn_into::<Function>().ok());
@@ -109,7 +103,6 @@ async fn letters(font: &str, text: &str) {
 async fn draw(name: String) {
     let name = name.trim();
     let name = if name.is_empty() { "神秘的訪客" } else { name };
-    // The second family has every character, for names the titles of the site do not cover.
     let font = |size: u32| format!("400 {size}px Title, TitleAll, serif");
     letters(&font(80), name).await;
     letters(&font(80), TITLE).await;
@@ -119,7 +112,6 @@ async fn draw(name: String) {
         let _ = JsFuture::from(moon.decode()).await;
     }
     let Some(picture) = PICTURE.with_borrow(Clone::clone) else { return };
-    // Someone who types quickly is only shown the last name.
     if find(".award input").is_some_and(|field| !field.value().trim().is_empty() && field.value().trim() != name) {
         return;
     }

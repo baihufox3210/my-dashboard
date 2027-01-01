@@ -1,7 +1,3 @@
-//! A satirical copy of a phishing gang's back office. All of it is made up in the browser
-//! (telephone numbers are random and masked), and every button explains how the real thing
-//! works instead of doing anything.
-
 use crate::achievements::unlock;
 use crate::{shell, terminal};
 use baihu_core::time::{MINUTE, day_key, local_day, taipei};
@@ -27,10 +23,8 @@ const NOTES: [&str; 12] = [
     "對方要我們先匯 100 元表達誠意",
 ];
 const CODES: [&str; 6] = ["", "", "不給你", "165165", "000000", "這是假的"];
-/// Rows of a table that is never empty and never grows without end.
 const ROWS: usize = 18;
 const MOST_ROWS: u32 = 60;
-/// Clicks until the police arrive, if they do not come by themselves first.
 const PATIENCE: u32 = 8;
 const RAID: i32 = 45_000;
 
@@ -251,7 +245,6 @@ fn changed(event: Event) {
     }
 }
 
-/// Reads the file in the browser. It is never sent anywhere, stored or executed.
 async fn upload(file: baihu_dom::web_sys::File) {
     let name: String =
         file.name().chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') { c } else { '_' }).collect();
@@ -309,7 +302,6 @@ fn raid() {
     }
 }
 
-/// Two tones, and only for people who asked for sound.
 fn siren() {
     let play = || -> Result<(), JsValue> {
         let sound = AudioContext::new()?;

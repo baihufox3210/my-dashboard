@@ -1,5 +1,3 @@
-//! What falls, rises or flies over the pages on the holidays of Taiwan.
-
 use baihu_core::lunar::lunar_date;
 use baihu_core::time::{DAY, taipei};
 use maud::{Html, html};
@@ -17,7 +15,6 @@ enum Season {
     Bats,
 }
 
-/// The holiday of a moment. Those that follow the moon come first when two meet.
 fn season(now: i64) -> Option<Season> {
     let (today, moon) = (taipei(now), lunar_date(now));
     let by_moon = match (moon.month, moon.day) {
@@ -39,20 +36,15 @@ fn season(now: i64) -> Option<Season> {
     })
 }
 
-/// The layer for today, if today is a holiday. Where everything is depends on the clock, so the
-/// next page that is loaded goes on where the last one was.
 pub fn layer(now: i64) -> Option<Html> {
     season(now).map(|season| draw(season, now.rem_euclid(DAY) as f64 / 1000.0))
 }
 
-/// Spread evenly without looking regular: steps of irrational length around a circle.
 fn spread(index: u32, step: f64) -> f64 {
     (f64::from(index) * step).fract()
 }
 
 fn draw(season: Season, clock: f64) -> Html {
-    // The name of the style, how many there are, the smallest and largest size in pixels, and the
-    // seconds that the nearest and the farthest one take.
     let (name, count, small, large, quick, slow) = match season {
         Season::Snow => ("snow", 40, 3.0, 8.0, 12.0, 21.0),
         Season::Fireworks => ("fireworks", 8, 130.0, 300.0, 8.0, 8.0),
@@ -64,11 +56,9 @@ fn draw(season: Season, clock: f64) -> Html {
         Season::Osmanthus => ("osmanthus", 36, 8.0, 15.0, 14.0, 24.0),
         Season::Bats => ("bats", 12, 18.0, 44.0, 13.0, 26.0),
     };
-    // Those that come and go take turns, so that there is always one to be seen.
     let turns = matches!(season, Season::Fireworks | Season::Meteors);
     let (across, start) = if turns { (0.414_213_562, 0.618_033_989) } else { (0.618_033_989, 0.569_840_291) };
     html! {
-        // Tenths of a second, like all the times below: see the styles for Firefox.
         div class=(format!("season {name}")) aria-hidden="true" style=(format!("--clock:{clock:.1}s")) {
             @for index in 0..count {
                 @let near = spread(index, 0.754_877_666);
@@ -155,14 +145,12 @@ mod tests {
             ("2026-10-10T12:00:00+08:00", Some(Season::Fireworks)),
             ("2026-10-31T12:00:00+08:00", Some(Season::Bats)),
             ("2026-11-24T12:00:00+08:00", None),
-            // The new year of the moon goes before Saint Valentine.
             ("2029-02-14T12:00:00+08:00", Some(Season::Plum)),
         ] {
             assert_eq!(season(parse_iso(moment).unwrap()), expected, "{moment}");
         }
     }
 
-    /// The eggs add their styles to the page later, and the last animation of a name is the one that plays.
     #[test]
     fn no_animation_of_the_eggs_replaces_one_of_the_site() {
         let names = |css: &'static str| css.split("@keyframes ").skip(1).filter_map(|rest| rest.split('{').next()).collect::<Vec<_>>();

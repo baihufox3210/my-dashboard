@@ -1,5 +1,3 @@
-//! Forms of the admin pages, with or without files.
-
 use crate::error::{Error, Result};
 use axum::extract::multipart::{Multipart, MultipartError};
 use axum::extract::{Form, FromRequest, Request};
@@ -18,7 +16,6 @@ pub struct Sent {
 }
 
 impl Sent {
-    /// The value of a field, or nothing when it was left out.
     pub fn get(&self, name: &str) -> Option<&str> {
         self.values.iter().find(|(field, _)| field == name).map(|(_, value)| value.as_str())
     }
@@ -27,12 +24,10 @@ impl Sent {
         self.get(name).unwrap_or_default().to_owned()
     }
 
-    /// Every value of a field that can appear more than once.
     pub fn all(&self, name: &str) -> Vec<String> {
         self.values.iter().filter(|(field, _)| field == name).map(|(_, value)| value.clone()).collect()
     }
 
-    /// Takes a file out, so its contents do not have to be copied.
     pub fn take_file(&mut self, field: &str) -> Option<SentFile> {
         let at = self.files.iter().position(|file| file.field == field)?;
         Some(self.files.swap_remove(at))
@@ -63,7 +58,6 @@ impl<S: Send + Sync> FromRequest<S> for Sent {
             match part.file_name().map(str::to_owned) {
                 Some(name) => {
                     let bytes = part.bytes().await.map_err(unreadable)?.to_vec();
-                    // Browsers send an empty file for a field that was left alone.
                     if !bytes.is_empty() {
                         sent.files.push(SentFile { field, name, bytes });
                     }

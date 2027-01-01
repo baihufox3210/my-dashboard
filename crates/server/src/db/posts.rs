@@ -1,5 +1,3 @@
-//! Articles, projects and collections of articles: published posts, drafts and earlier versions.
-
 use super::record;
 use crate::error::{Error, Result};
 use baihu_core::crop::Crop;
@@ -15,7 +13,6 @@ const REVISIONS_KEPT: i64 = 30;
 pub enum Kind {
     Article,
     Project,
-    /// Several articles under one cover.
     Collection,
 }
 
@@ -53,7 +50,6 @@ impl Kind {
         }
     }
 
-    /// Where all of them are listed.
     pub fn list_path(self) -> &'static str {
         match self {
             Self::Article => "/blog",
@@ -61,7 +57,6 @@ impl Kind {
         }
     }
 
-    /// The first letter of its short links.
     pub fn short(self) -> char {
         match self {
             Self::Article => 'b',
@@ -71,7 +66,6 @@ impl Kind {
     }
 }
 
-/// What the editor edits. Drafts and revisions store it as JSON.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Fields {
@@ -89,10 +83,8 @@ pub struct Fields {
     pub document_name: String,
     pub seo_title: String,
     pub seo_description: String,
-    /// Ids of the articles in a collection, in their order. Some may not be published.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub members: Vec<String>,
-    /// When a post that was taken offline had been published, so it can return to its place.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub published_at: Option<i64>,
 }
@@ -121,7 +113,6 @@ impl Default for Fields {
     }
 }
 
-/// Splits on commas of any kind and on line breaks; repeats are dropped.
 pub fn split_tags(text: &str) -> Vec<String> {
     let mut tags: Vec<String> = Vec::new();
     for tag in text.split([',', '，', '、', '\n']) {
@@ -149,7 +140,6 @@ impl Fields {
         Crop::new(self.cover_x, self.cover_y, self.cover_scale)
     }
 
-    /// Trims every field and checks its length. Runs for drafts too.
     pub fn clean(mut self) -> Result<Self> {
         for text in [
             &mut self.title,
@@ -254,7 +244,6 @@ fn read_post(row: &Row) -> rusqlite::Result<Post> {
     })
 }
 
-/// Everything published, newest first.
 pub fn all(connection: &Connection) -> rusqlite::Result<Vec<Post>> {
     connection.prepare("SELECT * FROM posts ORDER BY published_at DESC, id")?.query_map([], read_post)?.collect()
 }
@@ -310,7 +299,6 @@ pub struct Draft {
     pub kind: Kind,
     pub fields: Fields,
     pub saved_at: i64,
-    /// Whether this is unpublished work on a post that is already out.
     pub published: bool,
 }
 
@@ -361,8 +349,6 @@ fn keep_revision(connection: &Connection, id: &str, kind: Kind, fields: &Fields,
         .map(drop)
 }
 
-/// Puts a post online, or replaces what is online, and closes its draft. The version that was
-/// online stays available as a revision.
 pub fn publish(connection: &Connection, id: &str, kind: Kind, mut fields: Fields, now: i64) -> rusqlite::Result<Post> {
     let before = find(connection, id)?;
     let first = fields.published_at.take().unwrap_or(now);
@@ -376,7 +362,6 @@ pub fn publish(connection: &Connection, id: &str, kind: Kind, mut fields: Fields
     Ok(post)
 }
 
-/// Takes a post offline and keeps it as a draft.
 pub fn unpublish(connection: &Connection, id: &str, now: i64) -> rusqlite::Result<bool> {
     let Some(post) = find(connection, id)? else { return Ok(false) };
     let mut fields = draft(connection, id)?.map_or_else(|| post.fields.clone(), |draft| draft.fields);
@@ -387,7 +372,6 @@ pub fn unpublish(connection: &Connection, id: &str, now: i64) -> rusqlite::Resul
     Ok(true)
 }
 
-/// Deletes a post and its draft. The last version can be restored from `deleted` for a while.
 pub fn delete(connection: &Connection, id: &str, now: i64) -> rusqlite::Result<bool> {
     let post = find(connection, id)?.map(|post| (post.kind, post.fields));
     let Some((kind, fields)) = draft(connection, id)?.map(|draft| (draft.kind, draft.fields)).or(post) else { return Ok(false) };
@@ -433,7 +417,6 @@ pub fn revision(connection: &Connection, id: i64) -> rusqlite::Result<Option<Sav
     connection.prepare("SELECT id, post_id, data, saved_at FROM revisions WHERE id = ?1")?.query_row([id], read_revision).optional()
 }
 
-/// Makes an earlier version of a post its draft, and keeps the draft it replaces.
 pub fn revive(connection: &Connection, post_id: &str, id: i64, now: i64) -> rusqlite::Result<bool> {
     let Some(old) = revision(connection, id)?.filter(|old| old.post_id == post_id) else { return Ok(false) };
     let mut fields = old.fields;
@@ -445,7 +428,6 @@ pub fn revive(connection: &Connection, post_id: &str, id: i64, now: i64) -> rusq
     Ok(true)
 }
 
-/// The last version of every post that no longer exists.
 pub fn deleted(connection: &Connection) -> rusqlite::Result<Vec<SavedRevision>> {
     connection
         .prepare(
@@ -462,7 +444,6 @@ pub fn restore(connection: &Connection, revision: &SavedRevision, now: i64) -> r
     record(connection, "restored", revision.kind.key(), &revision.fields.title)
 }
 
-/// Forgets deleted posts after `before`.
 pub fn purge_deleted(connection: &Connection, before: i64) -> rusqlite::Result<usize> {
     connection.execute(
         "DELETE FROM revisions WHERE post_id NOT IN (SELECT id FROM posts) AND post_id NOT IN (SELECT id FROM drafts)

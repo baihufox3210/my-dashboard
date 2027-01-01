@@ -1,5 +1,3 @@
-//! Everything that is not a post: the profile, friends, music and uploaded files.
-
 use super::posts::{too_long, web_address};
 use crate::error::{Error, Result};
 use baihu_core::crop::Crop;
@@ -9,7 +7,6 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-/// `/uploads/<name>` with nothing else in it.
 pub fn is_upload(url: &str) -> bool {
     upload_name(url).is_some()
 }
@@ -46,11 +43,8 @@ pub struct Site {
     pub avatar_messages: Vec<String>,
     pub update_title: String,
     pub update_text: String,
-    /// The page about the owner, written as code; see `baihu_core::story`. It has a setting of its
-    /// own, which programs from before it do not touch. Nothing means that there never was one.
     #[serde(skip)]
     pub story: Option<String>,
-    /// What those programs show in its place.
     pub biography: String,
 }
 
@@ -169,8 +163,6 @@ pub fn save_site(connection: &Connection, site: &Site, now: i64) -> rusqlite::Re
     site.story.iter().try_for_each(|story| write(connection, "story", story, now))
 }
 
-/// Sites from before the introduction was code begin with this one. What was there before goes with
-/// it as a comment, which only its owner can see.
 pub fn begin_story(connection: &Connection, now: i64) -> rusqlite::Result<()> {
     let site = site(connection)?;
     if site.story.is_some() {
@@ -184,7 +176,6 @@ pub fn begin_story(connection: &Connection, now: i64) -> rusqlite::Result<()> {
     write(connection, "story", &story, now)
 }
 
-/// Restore the Chinese heading on sites where the previous release localized it.
 pub fn follow_titles(connection: &Connection, now: i64) -> rusqlite::Result<()> {
     if setting(connection, "titles")?.as_deref() != Some("\"ja\"") {
         return Ok(());
@@ -245,7 +236,6 @@ pub fn friends(connection: &Connection) -> rusqlite::Result<Vec<Friend>> {
         .collect()
 }
 
-/// New friends go to the end; existing ones keep their place.
 pub fn save_friend(connection: &Connection, friend: &Friend) -> rusqlite::Result<()> {
     connection
         .execute(
@@ -324,7 +314,6 @@ pub enum List {
     Tracks,
 }
 
-/// Puts the listed rows in the given order. Rows that are not mentioned go last.
 pub fn reorder(connection: &Connection, list: List, ids: &[String]) -> rusqlite::Result<()> {
     let table = match list {
         List::Friends => "friends",
@@ -351,7 +340,6 @@ pub struct Upload {
     pub animated: bool,
     pub legacy: bool,
     pub created_at: i64,
-    /// Nothing shines through this picture for sure. The file says so, not the database.
     pub opaque: bool,
 }
 
@@ -396,8 +384,6 @@ pub fn add_upload(connection: &Connection, upload: &Upload) -> rusqlite::Result<
         .map(drop)
 }
 
-/// Files uploaded here before `before` that nothing mentions any more: no post, draft, old
-/// version, friend, track, profile or wallpaper.
 pub fn unused_uploads(connection: &Connection, before: i64) -> rusqlite::Result<Vec<String>> {
     connection
         .prepare(

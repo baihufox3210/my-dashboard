@@ -1,9 +1,3 @@
-/* The screen is the sky, from the horizon on the left to high up on the right, in flat planes
-   of colour that reach every edge. The planes are the layout, and thin frames hold together what
-   belongs together. Behind them is a picture that stays where it is. Every page has a place where
-   it can be seen well and lets as little of it through elsewhere as the text needs; `wallpaper.rs`
-   works out how much. */
-
 :root{
   --text:-apple-system,"Segoe UI",Roboto,"PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif;
   --title:Title,"Noto Serif TC","Noto Serif CJK TC","Songti TC",PMingLiU,serif;
@@ -19,7 +13,6 @@
   --foot:48px;
   --music:96px;
   --air:clamp(20px,3.4vh,34px);
-  /* How things move here: they set off at once and come to rest slowly. */
   --ease:cubic-bezier(.3,.1,.2,1);
 }
 [data-sky]{--rainbow:linear-gradient(90deg,var(--r1),var(--r2),var(--r3),var(--r4),var(--r5))}
@@ -37,7 +30,6 @@ html{
   color-scheme:light;background:var(--pale);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;scroll-padding-top:calc(var(--bar) + 20px);
   scrollbar-color:color-mix(in srgb,var(--ink) 34%,var(--pale)) var(--pale);
 }
-/* Pages without a picture have nothing to show through their planes. */
 html:not([data-wall]){--deep-over:100%;--sky-over:100%;--pale-over:100%}
 body{
   margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;
@@ -59,11 +51,8 @@ mark{background:color-mix(in srgb,var(--ink) 20%,transparent);color:inherit;bord
 
 button,input,textarea,select{font:inherit;letter-spacing:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
-/* What is pressed fades, in its own shape: browsers would light up a rectangle, which `html` turns
-   off. It fades quickly and comes back slowly, so that a short tap can be seen as well. */
 a,button,summary,label{transition:opacity .3s}
 :is(a,button:enabled,summary,[role=button],label:has([type=checkbox],[type=radio],[type=file])):active{opacity:.7;transition-duration:.1s}
-/* A finger that stays on a control does not select its words. */
 button,summary,label:has([type=checkbox],[type=radio],[type=file]){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .button{display:inline-block;background:var(--ink);color:var(--sky);border-radius:3px;padding:7px 20px;text-decoration:none;line-height:1.7}
 @media (hover:hover){.button:hover{background:color-mix(in srgb,var(--ink) 86%,var(--sky))}}
@@ -73,16 +62,12 @@ input,textarea,select{display:block;width:100%;background:var(--wash);border:0;b
 textarea{resize:vertical;min-height:4.4em}
 input::placeholder,textarea::placeholder{color:var(--soft);opacity:1}
 input:focus-visible,textarea:focus-visible,select:focus-visible{outline-offset:0}
-/* Browsers paint fields yellow or blue that they have filled in, and allow no other background. */
 input:autofill{box-shadow:inset 0 0 0 5em color-mix(in srgb,var(--ink) 14%,var(--pale));-webkit-text-fill-color:var(--ink);caret-color:var(--ink);outline-color:var(--ink)}
 
 .skip{position:absolute;left:-999px;top:12px;background:var(--ink);color:var(--sky);padding:4px 14px;z-index:9}
 .skip:focus{left:20px}
 .quiet{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-/* The picture. Nobody gets to see it load: it comes in when all of it is there, together with the
-   light of the hour. Without anything under it that light is a white sheet, and the picture can be
-   missing: when it is late, or when the browser dropped it while nobody looked and starts over. */
 .wall{position:fixed;z-index:-1;inset:var(--bar) 0 auto;height:calc(100vh - var(--bar));height:calc(100lvh - var(--bar));overflow:hidden;pointer-events:none;background:var(--pale)}
 .wall img{display:block;width:100%;height:100%;max-width:none;object-fit:cover;object-position:var(--at);transform-origin:var(--at);scale:var(--zoom);filter:saturate(var(--vivid))}
 .wall::after{content:"";position:absolute;inset:0;background:var(--light);mix-blend-mode:multiply}
@@ -93,12 +78,10 @@ input:autofill{box-shadow:inset 0 0 0 5em color-mix(in srgb,var(--ink) 14%,var(-
 }
 @keyframes late{to{opacity:1}}
 @keyframes appear{from{opacity:0}}
-/* Without a picture there is the sky itself, with the moon of tonight. */
 .own{background:linear-gradient(var(--deep),var(--sky) 50%,var(--pale))}
 .own::after{content:none}
 .wall.own img{position:absolute;inset:clamp(20px,7vh,80px) clamp(24px,8vw,170px) auto auto;width:auto;height:min(48vh,46vw);scale:none;filter:none}
 
-/* The eggs bring styles of their own, so the names of these animations must not be used there. */
 .season{position:fixed;z-index:4;inset:var(--bar) 0 auto;height:calc(100vh - var(--bar));height:calc(100lvh - var(--bar));overflow:hidden;contain:strict;view-transition-name:season;pointer-events:none;color:#fff}
 .season i{--from:calc(var(--since) - var(--clock));position:absolute;top:-40px;left:var(--x);width:var(--size);height:var(--size);opacity:var(--clear);animation:season-fall var(--time) var(--from) linear infinite,season-sway var(--swing) var(--from) ease-in-out infinite alternate}
 .season svg{display:block;width:100%;height:100%;fill:currentColor}
@@ -129,9 +112,6 @@ body:has(#menu:popover-open,#menu.held) .season{view-transition-name:none}
 @keyframes season-flap{to{transform:scaleX(.55)}}
 @keyframes season-shoot{0%,70%{translate:0;opacity:0}76%{opacity:var(--clear)}92%,to{translate:-45vmax 28.1vmax;opacity:0}}
 @keyframes season-burst{0%,55%{transform:scale(.05);opacity:0}58%{opacity:var(--clear)}80%{transform:scale(1);opacity:var(--clear)}to{transform:scale(1.06) translateY(3%);opacity:0}}
-/* Firefox has no layers, so it draws the window several times over whenever one of them moves. On
-   fast screens they all move at the same moments, 60 times a second, and there is nothing to draw
-   for the frames in between. Steps have no easing: six straight pieces make up for it. */
 @supports (-moz-appearance:none){
   .season i{animation-timing-function:steps(var(--steps)),steps(var(--beats))}
   .lanterns i{animation-timing-function:steps(var(--steps)),steps(calc(2*var(--beats)))}
@@ -146,9 +126,6 @@ body:has(#menu:popover-open,#menu.held) .season{view-transition-name:none}
 @media (prefers-reduced-motion:reduce){.season{display:none}}
 @media print{.season{display:none}}
 
-/* What people see first who come from somewhere else: black, and the moon on its way out of the
-   shadow of the earth. The site program lifts it once all of the page is there. Where that does
-   not run, or somebody wants less movement, the page is simply there. */
 .opening{display:none}
 @media (scripting:enabled) and (prefers-reduced-motion:no-preference){
   html:has(.opening:not(.over)){background:#000;scrollbar-color:#000 #000}
@@ -165,8 +142,6 @@ body:has(#menu:popover-open,#menu.held) .season{view-transition-name:none}
 @keyframes emerge{to{transform:translate(-78%,-78%)}}
 @keyframes lift{to{opacity:0;visibility:hidden}}
 
-/* From the picture to a plane without an edge. A plane with room to spare opens a window there:
-   the empty part takes this, and its shadow is the plane around it. */
 .person.page,.introduction::after,main:has(>.story){
   --by:calc(var(--to) - var(--from));
   --out:var(--open,transparent);
@@ -183,15 +158,12 @@ body:has(#menu:popover-open,#menu.held) .season{view-transition-name:none}
   background:linear-gradient(var(--fade-in));
 }
 
-/* A bar at the top, a bar at the bottom, and the planes between them. Every page has a plane on
-   the left that says where you are and a wide one with what you came for. */
 #frame{display:contents}
 .top{position:sticky;top:0;z-index:5;flex:none;display:flex;justify-content:space-between;gap:30px;height:var(--bar);padding:0 var(--edge);background:var(--pale);border-bottom:1px solid var(--rim)}
 main{flex:1 0 auto;outline:0;display:grid;grid-template-columns:var(--left) minmax(0,1fr);align-items:start}
 .side{position:sticky;z-index:0;top:var(--bar);height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));margin-bottom:calc(-1*var(--foot));display:flex;flex-direction:column;align-items:flex-start;padding:var(--air) var(--edge) 0;overflow:hidden auto}
 .side>*{max-width:100%}
 :is(main,.shelf)>.side{grid-area:1/1;padding-bottom:calc(var(--foot) + var(--air))}
-/* The background fills the grid column while its contents can stick and scroll. */
 :is(main,.shelf):has(>.side)::before{
   content:"";
   grid-area:1/1;
@@ -227,7 +199,6 @@ main{flex:1 0 auto;outline:0;display:grid;grid-template-columns:var(--left) minm
 .menu,.menu-close{display:none}
 .top nav .disc,.top nav>.terminal{display:none}
 .top nav{position:static;inset:auto;display:flex;gap:clamp(20px,2.6vw,44px);width:auto;height:auto;margin:0;padding:0;letter-spacing:.1em;border:0;background:none;color:inherit;overflow:visible}
-/* The line under the bar is thicker where you are, and goes along when you go somewhere else. */
 .top nav a{display:flex;align-items:center;margin:0 -.1em -1px 0;padding-top:2px;border-bottom:2px solid transparent;color:var(--soft)}
 .top nav a:hover,.top nav a[aria-current]{color:var(--ink)}
 .top nav a[aria-current]::before{content:"";position:absolute;inset:auto 0 -2px;height:2px;background:var(--ink);view-transition-name:here}
@@ -242,10 +213,7 @@ main{flex:1 0 auto;outline:0;display:grid;grid-template-columns:var(--left) minm
 @media (hover:hover){.sky button:hover{color:var(--ink)}}
 .terminal{font-family:var(--code)}
 
-/* The front page is three pages, each as large as the screen: whose site this is, what they
-   say about themselves, and what they wrote. */
 .page{position:relative;min-height:calc(100vh - var(--bar));min-height:calc(100svh - var(--bar));outline:0}
-/* A link to a page shows it from its first line, not with a strip of the one before. */
 [data-page]{scroll-margin-top:-20px}
 main:has(>.page){display:block;will-change:transform}
 @media not (prefers-reduced-transparency:reduce){
@@ -266,7 +234,6 @@ main:has(>.page){display:block;will-change:transform}
     }
   }
 }
-/* The gradient ends where the small text begins. */
 .person{--below:clamp(92px,14vh,150px)}
 .person.page{--from:24%;--to:calc(100% - var(--below) - clamp(18px,3.4vh,36px) - 56px);--into:var(--sky-veil);display:flex;flex-direction:column;justify-content:flex-end;padding:40px var(--edge) var(--below)}
 .introduction{overflow:clip;display:grid;grid-template:auto minmax(120px,1fr)/minmax(0,1fr);justify-items:center;padding:clamp(48px,10vh,130px) clamp(48px,6vw,120px) 0}
@@ -285,7 +252,6 @@ html:not([data-wall]) .introduction::after{display:none}
 .statement[data-long]{max-width:30em;font-size:clamp(25px,2.6vw,44px);line-height:1.7}
 .statement span{display:block}
 
-/* The second page begins at the left like the text of the others. */
 .introduction .story{width:100%}
 .introduction .story>:not(.statement){font-size:clamp(17px,1.05vw,21px)}
 .introduction .words{margin-top:clamp(14px,2.4vh,26px)}
@@ -293,7 +259,6 @@ html:not([data-wall]) .introduction::after{display:none}
 .introduction h2{margin-bottom:.4em;font:400 clamp(20px,1.5vw,26px)/1.6 var(--title);letter-spacing:.045em}
 .introduction .story>p:last-child{margin-top:clamp(14px,2.4vh,26px)}
 
-/* What somebody says about themselves: a sentence, and then cards with the frame of the posts. */
 main>.story,.more.story{container:story/inline-size}
 :is(main,form)>.story>.statement{font-size:clamp(24px,8.4cqi,37px)}
 :is(main,form)>.story>.statement[data-long]{font-size:clamp(21px,3.2cqi,30px)}
@@ -340,15 +305,12 @@ main>.story,.more.story{container:story/inline-size}
 .projects p a{position:relative;z-index:1}
 .projects .kit{margin-top:auto;padding-top:12px;font-size:15px;color:var(--soft)}
 
-/* A terminal: what was typed, and what came back. */
 .shell{margin:0;padding:0;overflow:visible;background:none;color:var(--soft);font:15px/1.9 var(--code);letter-spacing:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .shell>*{display:block}
 .shell :is(i,b){font-style:normal;font-weight:400}
 .shell b{color:var(--ink)}
 .shell button b{display:inline-block;width:.6em;height:1.2em;vertical-align:-.24em;background:currentColor;animation:caret-blink 1.1s steps(1) 9}
 @keyframes caret-blink{50%{opacity:0}}
-/* The site program says when somebody sees it for the first time, and then it is typed. Until then
-   it waits for the first command. */
 @media screen{
   .shell[data-live]>*{opacity:0}
   .shell[data-live]>:first-child:has(b){opacity:1}
@@ -367,7 +329,6 @@ main>.story,.more.story{container:story/inline-size}
 @keyframes waiting{from,to{opacity:1}}
 @keyframes along{to{transform:translateX(calc(1ch*var(--keys)))}}
 
-/* A year as a sky, with a star for every day. */
 .figures{display:grid;grid-template-columns:repeat(6,auto);justify-content:space-between;gap:18px 24px;margin:0}
 .figures div{display:flex;flex-direction:column-reverse}
 .figures dt{font-size:14px;line-height:1.6;color:var(--soft)}
@@ -400,15 +361,12 @@ main>.story,.more.story{container:story/inline-size}
 }
 @container story (max-width:18.5em){.figures{grid-template-columns:repeat(2,auto)}}
 
-/* The picture is clear around the owner and closes towards the words. */
 @media (min-width:760px){
   main:has(>.story){--from:34%;--to:100%;--into:var(--sky-veil);background:radial-gradient(ellipse 38% 46vh at 14% 0%,var(--fade-in))}
   main:has(>.story)::before{display:none}
   main>.story{background:none}
   .side>.down{display:none}
 }
-/* With room for it the page fits the screen, and a long story scrolls by itself. The owner is as
-   high and as large as on the front page, so that they only have to step aside on the way here. */
 @media (min-width:1080px){
   body:has(main>.story){height:100vh;height:100dvh}
   main:has(>.story){flex:1 1 0;min-height:0;grid-template:minmax(0,1fr)/minmax(0,5fr) minmax(0,8fr);background:radial-gradient(ellipse 42% 71vh at 12% 0%,var(--fade-in))}
@@ -416,7 +374,6 @@ main>.story,.more.story{container:story/inline-size}
   main>.story{height:100%;overflow-y:auto;overscroll-behavior:contain;align-content:safe center;padding:clamp(30px,6vh,70px) var(--edge) clamp(30px,6vh,70px) clamp(44px,5vw,96px)}
 }
 
-/* The footer sticks to the viewport only within the last page. */
 #latest{display:flex;flex-direction:column}
 #latest>.bottom{position:sticky;bottom:0;z-index:2}
 .shelf{flex:1 0 auto;display:grid;grid-template-columns:clamp(280px,26vw,470px) minmax(0,1fr) var(--right);align-items:start}
@@ -454,13 +411,10 @@ main>.story,.more.story{container:story/inline-size}
 .down{position:absolute;left:50%;bottom:clamp(14px,3.4vh,34px);translate:-50%;padding:18px 22px}
 .down svg{display:block;width:26px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;animation:nod 2.6s ease-in-out 6}
 @keyframes nod{50%{transform:translateY(6px)}}
-/* Firefox draws the page anew for every step of a movement below the window. A shadow without a
-   colour that reaches into the window makes it count as seen. */
 @supports (-moz-appearance:none){
   .down svg{box-shadow:0 -100svh transparent}
 }
 
-/* Posts in a list. One without a picture gets the moon of the day it came out. */
 .stage>.lead+.prose{margin-top:26px}
 .stage>section+section{margin-top:clamp(40px,4.6vw,64px)}
 .stage>section>.label{padding-bottom:12px}
@@ -487,7 +441,6 @@ main>.story,.more.story{container:story/inline-size}
 @media (hover:hover){.posts.index>.post:hover{border-color:var(--soft)}}
 .posts.index>.post>.cover{border-radius:2px 2px 0 0;border-bottom:1px solid var(--rim)}
 .posts.index>.post>:is(h3,.meta,.excerpt){margin-inline:clamp(16px,2.2vw,32px)}
-/* A collection carries a ribbon, like a book somebody is in the middle of. */
 .post.collection::before{content:"";position:absolute;z-index:1;top:-1px;left:clamp(16px,2.2vw,32px);width:24px;height:42px;background:var(--ink);clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);pointer-events:none}
 
 .side h1+*{margin-top:clamp(12px,2vh,22px)}
@@ -506,9 +459,6 @@ main>.story,.more.story{container:story/inline-size}
 .fold:not([open]) summary{color:var(--soft)}
 @media (hover:hover){.fold:not([open]) summary:hover{color:var(--ink)}}
 
-/* Music: a note in the corner that opens into a small window. The window comes out of the corner
-   and what is on it stands still meanwhile, so nothing changes its size. The last part of the
-   front page has controls on the plane itself, unless the screen is too low for them. */
 .player{position:fixed;right:var(--edge);bottom:calc(var(--foot) + 18px);z-index:7;width:min(330px,100vw - 2*var(--edge));height:118px;overflow:hidden;border-radius:3px;pointer-events:none;view-transition-name:player;transition:opacity var(--fade,.3s)}
 .sheet{--out:calc(100% - 46px);--back:calc(46px - 100%);position:absolute;inset:0;overflow:hidden;border:1px solid var(--rim);border-radius:3px;background:var(--pale);visibility:hidden;opacity:0;transform:translate(var(--out),var(--out));transition:transform .34s var(--ease),opacity .12s .22s,visibility 0s .34s}
 .sheet .controls{position:absolute;inset:-1px;padding:14px 20px 0;opacity:0;transform:translate(var(--back),var(--back));transition:transform .34s var(--ease),opacity .16s}
@@ -525,7 +475,6 @@ main>.story,.more.story{container:story/inline-size}
 .note:focus-visible{outline-offset:-5px;border-radius:50%}
 .note::before,.note::after{content:"";position:absolute;inset:0;border-radius:50%;transition:opacity .2s .12s}
 .note::after{z-index:-1;border:1px solid var(--rim);background:var(--pale)}
-/* How much of the song has been played. */
 .note::before{background:conic-gradient(currentColor var(--played,0%),transparent 0);mask:radial-gradient(closest-side,transparent calc(100% - 2px),#000 0)}
 .open .note::before,.open .note::after{opacity:0;transition-delay:0s}
 .dock{display:none}
@@ -535,8 +484,6 @@ main>.story,.more.story{container:story/inline-size}
 .controls input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;margin-top:-5.5px;border-radius:50%;background:currentColor;box-shadow:none}
 .controls input::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:currentColor}
 
-/* One article, or one work. Next to so much text the picture is no more than a breath. The text
-   takes all of the plane, and headings only break where it ends. */
 [data-wall] main:has(>.reading){
   --sky-veil:color-mix(in srgb,var(--sky) calc(60% + .4*var(--sky-over)),transparent);
 }
@@ -606,7 +553,6 @@ pre .c{color:var(--soft);font-style:italic}
 .tasks input:checked{background:currentColor}
 .notes{font-size:15px;color:var(--soft);margin-top:3em!important}
 
-/* A spoiler is out of focus until it is clicked. */
 .spoiler{filter:blur(.34em);opacity:.75;border-bottom:1px dotted color-mix(in srgb,var(--soft) 70%,transparent);cursor:pointer;-webkit-user-select:none;user-select:none;transition:filter .32s,opacity .32s}
 @media (hover:hover){.spoiler:hover{filter:blur(.26em);opacity:.9}}
 .spoiler>span{pointer-events:none}
@@ -702,7 +648,6 @@ pre .c{color:var(--soft);font-style:italic}
   .guestbook-thread .message:first-of-type{border-bottom:0}
   .guestbook-thread .message .meta b{color:var(--ink)}
   .guestbook-thread .message .meta time{margin-inline-start:8px;font-size:13px}
-  /* What stands on the left is the guest who signed in, or else the mood. */
   .guestbook-thread .message .face{position:absolute;inset:15px auto auto 0;width:38px;margin:0}
   .guestbook-thread .message:not(.signed) .message-mood{
     position:absolute;
@@ -737,20 +682,16 @@ pre .c{color:var(--soft);font-style:italic}
 .bubble.on{opacity:1;visibility:visible;translate:-50% 0}
 .said{position:fixed;left:50%;bottom:calc(var(--foot) + 22px);translate:-50% 10px;max-width:min(480px,calc(100vw - 40px));margin:0;background:var(--ink);color:var(--sky);border-radius:3px;padding:8px 18px;line-height:1.7;opacity:0;visibility:hidden;transition:opacity .2s,translate .2s,visibility .2s;z-index:8}
 .said.on{opacity:1;visibility:visible;translate:-50% 0}
-/* For the owner: how often the page is drawn. */
 .fps{position:fixed;left:var(--edge);bottom:calc(var(--foot) + 18px);z-index:32;width:76px;padding:2px 0;border:1px solid var(--rim);border-radius:3px;background:var(--pale);font-size:14px;line-height:1.7;letter-spacing:.02em;text-align:center;font-variant-numeric:tabular-nums;contain:strict;height:28px;pointer-events:none;will-change:transform}
 .fps:empty{display:none}
 .just-now span{animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes pop{40%{transform:scale(1.35) rotate(-8deg)}}
 .message.new{animation:arrive .5s var(--ease)}
 @keyframes arrive{from{opacity:0;transform:translateY(12px)}}
-/* What was found while somebody types takes the place of what was found before. */
 .fresh{animation:fresh .24s ease-out}
 @keyframes fresh{from{opacity:.25}}
-/* A picture that is still on its way comes in when all of it is there. */
 .coming{opacity:0}
 .came{animation:appear .4s ease-out}
-/* What was folded comes down from where it was. */
 details[open]>:not(summary){animation:unfold .26s var(--ease)}
 @keyframes unfold{from{opacity:0;transform:translateY(-7px)}}
 
@@ -764,7 +705,6 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   .docked #frame:has(.dock)~.player{opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
 }
 
-/* Not wide enough for three: the plane on the right goes below the wide one. */
 @media (min-width:760px) and (max-width:1079px){
   .side>.portrait{width:168px;margin-top:16px}
   .side.person h1{font-size:44px}
@@ -775,7 +715,6 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   .more{grid-column:2;align-self:stretch;display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:40px var(--edge);padding:44px var(--edge) 60px}
   .above .moon{width:min(100%,230px)}
 }
-/* A phone on its side is too low for parts that stay in place. */
 @media (min-width:760px) and (max-width:1079px) and (max-height:540px){
   body:not(:has(.editor)) .top{position:static}
   main:not(:has(>.editor)) .side{position:static;height:auto;margin:0;align-self:stretch;overflow:hidden}
@@ -793,19 +732,6 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   .menu:has(+#menu:popover-open) .menu-open{display:none}
   .menu:has(+#menu:popover-open) .menu-close{display:block}
   .top .menu:focus-visible::after{inset-inline:calc(var(--edge) - 9px)}
-  /* The menu clears the page, and the moon of tonight rolls up into the sky that is left. The
-     links stand along its edge and come up with it. When the menu closes, the moon goes down the
-     way it came and the page returns. The site program holds the menu until that is over, also in
-     browsers that would take it away at once.
-     Only `transform` and `opacity` change, because the browser moves those apart from the page: it
-     stays smooth while the next page is put together. A link goes to the middle of the moon, turns
-     to its angle, goes out to the edge and turns back, so that it moves along the edge upright.
-     What should fade a little later does not wait: Safari only starts it once the page has time.
-     It starts together with the rest and hardly changes at first.
-     Firefox keeps a movement apart from the page only while it can be seen and is not much larger
-     than the window, and otherwise draws the page anew for every step. So nothing is ever quite
-     transparent, the arrow behind the menu rests, and the moon turns within a square that only
-     goes up and down. */
   html{--late:cubic-bezier(.8,0,.3,1)}
   .top nav{--r:min(80vw,62svh - 90px);--limb:41vw;--turn:46deg;--low:34svh;position:fixed;inset:var(--bar) 0 0;display:none;overflow:hidden;background:none;color:var(--ink);font:400 min(31px,7svh)/1.4 var(--title);pointer-events:none;transition:display .68s,overlay .68s;transition-behavior:allow-discrete}
   .top nav>.terminal{display:block}
@@ -817,7 +743,6 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   .disc .moon{display:block;width:100%;height:100%;transform:rotate(calc(-1*var(--turn)));transition:inherit;will-change:transform}
   #menu::after{content:"";position:absolute;inset:0;z-index:-1;background:var(--sky-veil);transition:opacity .66s var(--late)}
   #menu a{--at:calc((var(--nth)/var(--last) - .5)*108deg + var(--turn));position:absolute;right:calc(100% - var(--limb) - var(--r));top:calc(50% - .7em - 5px);height:calc(1.4em + 10px);margin:0;padding:8px 0 0;color:var(--ink);white-space:nowrap;transform-origin:100% 50%;transform:translateY(var(--low)) rotate(calc(-1*var(--at))) translateX(calc(-1*var(--r) - 26px)) rotate(var(--at));transition:transform .68s cubic-bezier(.32,.12,.66,.62),opacity calc(.15s + .05s*(var(--last) - var(--nth))) var(--late)}
-  /* The moon is a switch. It steps back while it says what it did. */
   #menu .disc{cursor:default;touch-action:manipulation}
   #menu .disc:focus-visible{outline-offset:-4px}
   #menu:popover-open .moon{transition:transform .85s cubic-bezier(.16,.84,.26,1),opacity .4s}
@@ -835,13 +760,8 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
     #menu:popover-open .moon{--turn:46deg}
   }
   @supports (-moz-appearance:none){
-    /* The same curve, but what is still to come or to go stays as it is until it can be seen to
-       change. Firefox does not draw it for that long. */
     html{--late:linear(0 0% 27%,.1 34%,.22 44%,.35 50%,.65 58%,.78 63%,.9 71%,.97 82%,1)}
-    /* For links that are still below the window, as with the arrow on the front page. */
     #menu a{box-shadow:-40vw -50svh transparent}
-    /* What is beyond the window would be drawn as well, so there is only as much of the moon as can
-       be seen. And a plane that fades takes twice as long to draw as one that changes its colour. */
     .top nav .disc{width:calc(100vw - var(--limb))}
     .disc::before{inset:0 auto auto 0;width:calc(2*var(--r));height:calc(2*var(--r))}
     .disc .moon{width:calc(2*var(--r) - 2px);height:calc(2*var(--r) - 2px);max-width:none}
@@ -853,7 +773,6 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
       #menu:popover-open::after{background:transparent;opacity:1}
     }
   }
-  /* The word somebody chose stays until the page is there, and becomes its title. */
   #menu.held a.chosen{right:auto;transform:none;transition:opacity .3s}
   #menu.held a.chosen::before{content:none}
   #menu.held a.landing{opacity:1}
@@ -862,8 +781,6 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   #menu a:focus-visible::after{inset:3px -9px -7px}
   main,.bottom{transition:opacity .62s var(--late),rotate .6s}
   .player{--fade:.62s var(--late)}
-  /* A plane that both pages have stays, and only what is on it comes in. If the next page has
-     none, the old one goes behind what comes in. */
   #frame.page-arriving:not(.on-plane)>:is(main,.bottom),#frame.page-arriving.on-plane :is(main,.shelf)>:is(.side,.stage,.more)>*{animation:page-arrival .38s ease-out}
   @supports not (-moz-appearance:none){
     .off-plane .wall::before{content:"";position:absolute;inset:0;z-index:1;background:var(--sky-veil);opacity:0;animation:page-departure .38s ease-out}
@@ -881,7 +798,6 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   .side{position:static;top:auto;height:auto;margin:0;overflow:hidden;padding:26px var(--edge) 32px}
   :is(main,.shelf)>.side{padding-bottom:32px;background:var(--side-veil,var(--pale-veil))}
   :is(main,.shelf):has(>.side)::before{display:none}
-  /* With a picture behind them the planes, which are now below each other, become one. */
   [data-wall] main{--pale-veil:var(--sky-veil);--deep-veil:var(--sky-veil)}
   .stage{padding:30px var(--edge) 52px}
   .stage:has(>.posts.index){padding-inline:16px}
@@ -899,7 +815,6 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   .introduction{grid-template-rows:auto minmax(110px,1fr);justify-items:stretch;padding:clamp(34px,8.5svh,80px) var(--edge) 0}
   html:not([data-wall]) .introduction{padding-bottom:96px}
   .introduction::after{margin:0 calc(-1*var(--edge))}
-  /* The page about the owner begins like the front page, and the introduction is the page below. */
   main:has(>.story){--page:calc(100svh - var(--bar));--from:calc(.26*var(--page));--to:calc(var(--page) - 180px);--into:var(--sky-veil);will-change:transform}
   .side.person{position:relative;justify-content:flex-end;padding:24px var(--edge) 96px;background:none}
   main>.story{padding-top:clamp(34px,8.5svh,80px);background:none}
@@ -930,19 +845,15 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   .around{grid-template-columns:1fr}
   .around [rel=next]{grid-column:1}
 }
-/* The narrowest phones have no room for the moon in the bar. */
 @media (max-width:349px){
   .mark{font-size:16.5px}
   .mark svg{height:14.4px}
   .progress{display:none}
 }
-/* Seen only where no program runs. */
 :where(main>.panel){grid-column:1/-1;padding:34px var(--edge)}
-/* From a page that does not fit the screen on, everything scrolls as usual. */
 .crowded>.down{display:none!important}
 .introduction.crowded::after{--open:var(--sky-veil)}
 
-/* Browsers from before 2023: the links are in the bar, and the planes let nothing through. */
 @supports not selector(:popover-open){
   @media (max-width:759px){
     .menu,.top nav .disc,#menu::after{display:none}
@@ -955,7 +866,6 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   [data-sky]{--deep-veil:var(--deep);--sky-veil:var(--sky);--pale-veil:var(--pale)}
   .wall{display:none}
 }
-/* People who asked for the same. */
 @media (prefers-reduced-transparency:reduce){
   html[data-sky][data-choice]{--deep-over:100%;--sky-over:100%;--pale-over:100%}
 }
@@ -963,14 +873,10 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   .wall{display:none}
 }
 
-/* The first of April. */
 .april,.april :is(h1,h2,h3,button,input){font-family:"Comic Sans MS","Comic Sans","Chalkboard SE","Comic Neue",cursive}
 .april :is(h1,h2){width:fit-content;transform:rotate(180deg)}
 
-/* Moving to another page: the planes stay, the moon travels to its place on the next page. */
 @view-transition{navigation:auto}
-/* The fade of the browsers, except that they set how the two pictures are blended by an animation,
-   and Firefox draws the page anew for every step of that. */
 ::view-transition-old(*){animation-name:vanish}
 ::view-transition-new(*){animation-name:appear}
 @keyframes vanish{to{opacity:0}}
@@ -986,7 +892,6 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
 .same-owner .person .quote{view-transition-name:quote}
 .same-owner .person .places{view-transition-name:places}
 .same-words .statement{view-transition-name:words}
-/* The words of another part of the site come from the side the line in the bar goes to. */
 .gliding{animation:glide .5s var(--ease)}
 @keyframes glide{from{opacity:0;transform:translateX(calc(var(--side)*min(30px,var(--edge))))}}
 ::view-transition-group(*){transform-origin:0 0}
@@ -994,38 +899,27 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
 ::view-transition-group(portrait),::view-transition-group(owner),::view-transition-group(quote),::view-transition-group(places),::view-transition-group(words){animation-duration:.5s;animation-timing-function:var(--ease)}
 ::view-transition-old(here),::view-transition-new(here){height:100%}
 ::view-transition-group(player){z-index:1}
-/* What falls on holidays goes on while everything else is only a picture. */
 ::view-transition-group(season),::view-transition-new(season){animation:none}
 ::view-transition-old(season){display:none}
-/* From one sky to the next the page fades as one picture. Working out all of its colours for
-   every step in between takes longer than there is time between two frames. */
 html.turning :not(.season),html.turning ::before{view-transition-name:none!important}
 html.turning::view-transition-old(root),html.turning::view-transition-new(root){animation-duration:.9s}
-/* Firefox has no layers. It keeps what it has drawn, in one part for everything that scrolls
-   together, and when something moves it draws anew what is around it in the same part. The light on
-   the picture takes several passes over the whole window, so the picture is a part of its own: it
-   can be scrolled, by a few pixels that nobody misses. */
 @supports (-moz-appearance:none){
   .wall{overflow:hidden scroll;scrollbar-width:none;will-change:scroll-position}
   .wall::before{content:"";position:absolute;inset:0;height:calc(100% + 4px);background:inherit}
   .wall::after{content:none}
   .wall picture{display:block;position:relative;height:100%;background:inherit;isolation:isolate}
   .wall picture::after{content:"";position:absolute;inset:0;background:var(--light);mix-blend-mode:multiply}
-  /* It does not fade either: a colour above it goes away. */
   .there:not(.own){animation:none}
   body:has(>.there:not(.own,.unseen))::after{content:"";--over:var(--pale);position:fixed;inset:var(--bar) 0 0;z-index:-1;pointer-events:none;animation:clear .9s ease-out}
   @media (max-width:759px){
     .off-plane #frame::before{content:"";--over:var(--sky-veil);position:fixed;inset:var(--bar) 0 0;z-index:-1;pointer-events:none;animation:clear .38s ease-out}
   }
   @keyframes clear{from{background-color:var(--over)}}
-  /* The old page fades above the new one. To fade that in as well, as a picture that is up to date,
-     would mean to draw all of it once more for every step. */
   .live{view-transition-name:none}
 }
 @media (prefers-reduced-motion:reduce){
   *,::before,::after{transition:none!important;animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important}
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;mix-blend-mode:normal!important}
-  /* The menu does not move, but it does not vanish at once either. */
   #menu,#menu .disc,#menu a,#menu::after{--turn:0deg;--low:0px;transition:opacity .25s,background-color .25s,display .25s,overlay .25s!important;transition-behavior:allow-discrete!important}
 }
 

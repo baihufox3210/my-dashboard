@@ -1,4 +1,3 @@
-// Runs inside the pages of the site and tells the app what it cannot see from outside.
 (() => {
   const app = window.BaihuApp;
   if (!app || window.baihuApp) return;
@@ -15,7 +14,6 @@
   });
   look();
 
-  // The song is the only sound that starts over by itself.
   const songs = new WeakSet();
   const play = HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play = function () {

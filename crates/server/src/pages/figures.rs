@@ -1,13 +1,9 @@
-//! A year on GitHub, drawn as a sky: every day is a star, and it is the brighter the more was done.
-
 use crate::figures::Figures;
 use baihu_core::time::civil_from_days;
 use maud::{Html, html};
 
-/// How far apart weeks and days are.
 const WEEK: f64 = 10.0;
 const DAY: f64 = 15.0;
-/// How far a star may be from its place, as a part of that.
 const STRAY: f64 = 0.62;
 
 pub fn draw(figures: &Figures) -> String {
@@ -27,7 +23,6 @@ pub fn draw(figures: &Figures) -> String {
     page.into_string()
 }
 
-/// Between -0.5 and 0.5, and always the same for the same day.
 fn stray(day: i64, salt: i64) -> f64 {
     let mixed = (day * 31 + salt).wrapping_mul(0x9E37_79B9).rotate_left(17).wrapping_mul(0x85EB_CA6B);
     (mixed >> 20).rem_euclid(1_000) as f64 / 999.0 - 0.5
@@ -35,7 +30,6 @@ fn stray(day: i64, salt: i64) -> f64 {
 
 fn sky(figures: &Figures) -> Html {
     let first = figures.until - figures.days.len() as i64 + 1;
-    // Weeks begin on a Sunday, and the first day of 1970 was a Thursday.
     let sunday = first - (first + 4).rem_euclid(7);
     let weeks = (figures.until - sunday) / 7 + 1;
     let width = weeks as f64 * WEEK;
@@ -69,7 +63,6 @@ mod tests {
 
     #[test]
     fn every_day_is_a_star() {
-        // Friday, 25 December 2026, until Friday, 1 January 2027
         let figures = Figures { days: "01020040".into(), until: 20_819, ..Figures::default() };
         let page = draw(&figures);
         assert!(page.contains("viewBox=\"0 0 20 105\""), "{page}");

@@ -1,6 +1,3 @@
-//! Articles: the moon that fills up while reading, the place in the table of contents, hidden
-//! text and links to share.
-
 use baihu_core::astro::lit_path;
 use baihu_dom::js_sys::Function;
 use baihu_dom::wasm_bindgen::JsCast;
@@ -12,7 +9,6 @@ use std::cell::Cell;
 thread_local! {
     static WAITING: Cell<bool> = const { Cell::new(false) };
     static FINISHED: Cell<bool> = const { Cell::new(false) };
-    /// How full the moon is, in steps that can just be seen.
     static SHOWN: Cell<f64> = const { Cell::new(0.0) };
 }
 
@@ -56,7 +52,6 @@ pub fn opened() {
     follow();
 }
 
-/// A covered link is not followed by the click that uncovers it.
 fn uncover(spoiler: &Element) {
     if spoiler.attr("aria-expanded").as_deref() == Some("true") {
         return;
@@ -71,7 +66,6 @@ fn follow() {
     let Some(text) = find("article.reading:not(.collection) .prose") else { return };
     let height = window().inner_height().ok().and_then(|height| height.as_f64()).unwrap_or(800.0);
     let place = text.get_bounding_client_rect();
-    // Full when the end of the text comes into view, not when it leaves the top.
     let read = ((height * 0.3 - place.top()) / (place.height() - height * 0.6).max(1.0)).clamp(0.0, 1.0);
     let step = (read * STEPS).round();
     if SHOWN.replace(step) != step
@@ -97,7 +91,6 @@ fn follow() {
     }
 }
 
-/// Every copied link is a new address, so chat apps cannot answer with a preview they kept.
 fn share(button: Element) {
     let address =
         format!("{}{}{}", window().location().origin().unwrap_or_default(), button.attr("data-share").unwrap_or_default(), random_code(3));

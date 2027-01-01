@@ -1,5 +1,3 @@
-//! What all pages share: the head, the navigation and the footer.
-
 use crate::app::App;
 use crate::assets;
 use crate::db::content::Track;
@@ -17,7 +15,6 @@ use maud::{DOCTYPE, Html, Output, ToHtml, html};
 use serde_json::json;
 use std::sync::Arc;
 
-/// Read by people who look at the source.
 const SOURCE_NOTE: &str = "<!--
   Talk is cheap. Show me the code.     —— Linus Torvalds
   Code is cheap. Show me your prompt.  —— 2026
@@ -27,10 +24,8 @@ const SOURCE_NOTE: &str = "<!--
   按 ` 打開終端機，試試 prompt。
 -->";
 
-/// Where the opening can be seen, as in the style sheet.
 const OPENS: &str = "(scripting:enabled) and (prefers-reduced-motion:no-preference)";
 
-/// Black, and a moon with the shadow of the earth on it.
 const OPENING: Raw = Raw(
     r#"<div class="opening" aria-hidden="true"><div class="night"></div><div class="light"><div class="orb"><i></i></div></div></div>"#,
 );
@@ -47,12 +42,10 @@ pub enum Section {
     Guestbook,
     Search,
     Admin,
-    /// Without the header and the footer of the site.
     Bare,
     Other,
 }
 
-/// Japanese navigation labels and their Chinese equivalents.
 const NAVIGATION: [(Section, &str, &str, &str); 7] = [
     (Section::Articles, "/blog", "記事", "文章"),
     (Section::Projects, "/projects", "作品", "作品"),
@@ -63,12 +56,10 @@ const NAVIGATION: [(Section, &str, &str, &str); 7] = [
     (Section::Admin, "/admin", "管理", "管理"),
 ];
 
-/// The Chinese name used when suggesting a page.
 pub fn name_of(path: &str) -> &'static str {
     NAVIGATION.iter().find(|(_, other, ..)| *other == path).map_or("", |(_, _, _, meaning)| meaning)
 }
 
-/// HTML made by `core::markdown` or written here, which must not be escaped again.
 pub struct Raw<'a>(pub &'a str);
 
 impl ToHtml for Raw<'_> {
@@ -77,7 +68,6 @@ impl ToHtml for Raw<'_> {
     }
 }
 
-/// Everything a page needs to draw itself.
 pub struct View {
     pub app: Arc<App>,
     pub library: Arc<Library>,
@@ -91,20 +81,16 @@ impl View {
         self.visitor.sky.unwrap_or_else(|| Sky::at(self.now))
     }
 
-    /// Belongs next to the sky, because the colours of the style sheet go by both.
     pub fn choice(&self) -> &'static str {
         self.visitor.sky.map_or("auto", Sky::key)
     }
 
-    /// What the browser has to know before the style sheet is there. The empty page is white
-    /// otherwise, and so are the bars around it.
     pub fn colours(&self, opening: bool) -> Html {
         let wallpaper = self.library.wallpaper.as_ref();
         let [computer, phone] = Device::ALL.map(|device| wallpaper::palette(wallpaper, device, self.sky(), self.visitor.sky.is_some()));
         let here = if describe_agent(&self.visitor.agent).2 == "mobile" { phone } else { computer };
         html! {
             @if opening || here.dark { meta name="color-scheme" content="dark"; }
-            // The opening is black, also in the bars of the browser.
             @if opening { meta name="theme-color" media=(OPENS) content="#000" data-opening; }
             @if phone.pale != computer.pale { meta name="theme-color" media=(PHONES) content=(phone.pale); }
             meta name="theme-color" content=(computer.pale);
@@ -117,13 +103,10 @@ impl View {
 }
 
 pub struct Head {
-    /// The whole `<title>`.
     pub title: String,
     pub description: String,
-    /// Path of the page search engines should list. Pages without one are not listed.
     pub canonical: Option<String>,
     pub section: Section,
-    /// For link previews.
     pub preview: Preview,
     pub structured: Option<serde_json::Value>,
 }
@@ -156,7 +139,6 @@ impl Head {
         }
     }
 
-    /// A page that search engines should leave out.
     pub fn hidden(view: &View, title: &str, section: Section) -> Self {
         Self { canonical: None, ..Self::new(view, title, "", "", section) }
     }
@@ -176,7 +158,6 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1";
-                // Phones make links out of long numbers otherwise.
                 meta name="format-detection" content="telephone=no";
                 title { (head.title) }
                 @if !head.description.is_empty() { meta name="description" content=(head.description); }
@@ -221,9 +202,6 @@ pub fn page(view: &View, head: &Head, main: Html) -> Html {
     }
 }
 
-/// What is behind the page: the picture of the owner, or the sky itself with the moon of tonight.
-/// It stays while the pages above it change, and each of them decides how much of it can be seen.
-/// Nobody sees it before the program runs, so that comes first.
 fn backdrop(view: &View, wall: Option<&Wall>) -> Html {
     let Some(wall) = wall else {
         let phase = moon_phase(view.now);
@@ -251,13 +229,10 @@ fn april_fools(now: i64) -> bool {
     (today.month, today.day) == (4, 1)
 }
 
-/// The lettering, or plain text when the owner calls the site something else.
 fn name(site: &str) -> Html {
     html! { @if site == assets::LOGO_SAYS { (Raw(assets::LOGO)) span.quiet { (site) } } @else { (site) } }
 }
 
-/// On phones the links are a menu: they stand along the edge of the moon of tonight, each at its
-/// own angle. The moon itself changes the sky and opens the terminal. The owner's pages have a plain list there instead, see `admin::tabs`.
 fn header(view: &View, current: Section) -> Html {
     let admin = current == Section::Admin;
     let places: Vec<_> = NAVIGATION.into_iter().filter(|(section, ..)| view.admin || *section != Section::Admin).collect();
@@ -344,8 +319,6 @@ fn sky_form(view: &View) -> Html {
     }
 }
 
-/// What the music is controlled with: the window in the corner has it, and the last part of the
-/// front page. The site program keeps both up to date.
 pub(super) fn controls(tracks: &[Track]) -> Html {
     let key = |what: &str, label: &str, shape: &str| {
         html! { button type="button" data-do=(what) aria-label=(label) { svg viewBox="0 0 16 16" aria-hidden="true" { path d=(shape) {} } } }
@@ -366,7 +339,6 @@ pub(super) fn controls(tracks: &[Track]) -> Html {
     }
 }
 
-/// Stays while the pages above it change, so that a song goes on.
 fn player(view: &View) -> Html {
     let tracks = &view.library.tracks;
     let list: Vec<_> = tracks.iter().map(|track| json!({ "title": track.title, "file": track.file, "seconds": track.seconds })).collect();
@@ -382,8 +354,6 @@ fn player(view: &View) -> Html {
     }
 }
 
-/// Starts something new without the way through the admin pages. The first is what people most
-/// likely want on this page.
 pub fn create_buttons(kinds: &[Kind]) -> Html {
     html! {
         @for (index, kind) in kinds.iter().enumerate() {
@@ -394,7 +364,6 @@ pub fn create_buttons(kinds: &[Kind]) -> Html {
     }
 }
 
-/// The moon as it looked at a moment, small enough to sit in a line of text.
 pub fn moon_glyph(at: i64) -> Html {
     html! {
         svg.moon-glyph viewBox="-8 -8 16 16" aria-hidden="true" {
@@ -404,7 +373,6 @@ pub fn moon_glyph(at: i64) -> Html {
     }
 }
 
-/// The round picture of a guest who signed in with GitHub, or the first letter of their name.
 pub fn face(faces: &Faces, login: &str, name: &str) -> Html {
     html! {
         @if let Some(address) = faces.address(login) { span.avatar.face { img src=(address) alt="" decoding="async"; } }
@@ -412,8 +380,6 @@ pub fn face(faces: &Faces, login: &str, name: &str) -> Html {
     }
 }
 
-/// When a picture is fetched: before others, because people see it first, after them, or not
-/// until somebody comes near.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Fetched {
     First,
@@ -435,7 +401,6 @@ impl Fetched {
     }
 }
 
-/// A picture cut to a frame by the server, or by the browser when it moves.
 pub fn framed(picture: &Framed, class: &str, sizes: &str, alt: &str, when: Fetched) -> Html {
     let srcset = (!picture.srcset.is_empty()).then_some(&picture.srcset);
     html! {

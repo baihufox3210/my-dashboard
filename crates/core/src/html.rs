@@ -1,15 +1,7 @@
-//! HTML that somebody wrote by hand between their Markdown. It is their own page, so nearly
-//! everything goes through. It cannot bring programs along, and `markdown::Writer` keeps it from
-//! breaking out of its place on the page.
-
 use crate::markdown::safe_url;
 
-/// Elements without an end.
 const EMPTY: [&str; 8] = ["area", "br", "col", "hr", "img", "source", "track", "wbr"];
-/// Left out together with everything in them.
 const PROGRAMS: [&str; 9] = ["applet", "embed", "frame", "frameset", "iframe", "noscript", "object", "script", "template"];
-/// Elements that only the page around it may have. The words in them stay. Fields would become
-/// part of the form in the admin.
 const NOT_HERE: [&str; 17] = [
     "base", "body", "button", "datalist", "fieldset", "form", "head", "html", "input", "keygen", "link", "main", "meta", "option",
     "portal", "select", "textarea",
@@ -17,27 +9,19 @@ const NOT_HERE: [&str; 17] = [
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Piece {
-    /// Text between two tags, ready for the page.
     Text(String),
-    Open {
-        name: String,
-        html: String,
-        /// Whether it has no end, or was closed at once.
-        whole: bool,
-    },
+    Open { name: String, html: String, whole: bool },
     Close(String),
 }
 
 struct Tag<'a> {
     name: String,
     closes: bool,
-    /// Ends in `/>`.
     whole: bool,
     attributes: Vec<(&'a str, Option<&'a str>)>,
     length: usize,
 }
 
-/// Reads the tag at the start of a text.
 fn tag(text: &str) -> Option<Tag<'_>> {
     let closes = text.starts_with("</");
     let named = &text[1 + usize::from(closes)..];
@@ -73,7 +57,6 @@ fn tag(text: &str) -> Option<Tag<'_>> {
     }
 }
 
-/// Addresses stay as they were written, so one that hides its beginning is not trusted.
 fn fine(name: &str, value: &str) -> bool {
     match name {
         "href" | "xlink:href" | "src" | "poster" | "cite" => {
@@ -107,14 +90,12 @@ fn open(tag: &Tag) -> Piece {
     Piece::Open { name: lower, html, whole: tag.whole || empty }
 }
 
-/// Where an element ends that starts with this tag: before its last tag, and after it.
 fn end(text: &str, name: &str) -> (usize, usize) {
     let lower = text.to_ascii_lowercase();
     let from = lower.find(&format!("</{name}")).unwrap_or(text.len());
     (from, text[from..].find('>').map_or(text.len(), |length| from + length + 1))
 }
 
-/// Takes HTML apart. Comments are left out, and so is what does not belong on a page.
 pub fn pieces(source: &str) -> Vec<Piece> {
     fn say(pieces: &mut Vec<Piece>, words: &str) {
         match pieces.last_mut() {
@@ -148,7 +129,6 @@ pub fn pieces(source: &str) -> Vec<Piece> {
         } else if PROGRAMS.contains(&name.as_str()) {
             rest = &rest[end(rest, &name).1..];
         } else if name == "style" {
-            // Counts for this page only, whatever it is called.
             let (inside, after) = end(rest, &name);
             let rules = rest[..inside].replace('<', "\\3c ");
             pieces.push(Piece::Open { name, html: format!("<style>@scope (.story){{{rules}\n}}</style>"), whole: true });
@@ -161,7 +141,6 @@ pub fn pieces(source: &str) -> Vec<Piece> {
     pieces
 }
 
-/// The words of every heading in a page.
 pub fn headings(page: &str) -> Vec<String> {
     let mut found = Vec::new();
     let mut rest = page;

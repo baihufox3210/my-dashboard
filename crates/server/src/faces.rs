@@ -1,6 +1,3 @@
-//! The pictures of guests who signed in with GitHub. The server fetches them and keeps small
-//! copies, so the browsers of visitors never have to ask anyone but this site.
-
 use crate::error::{Error, Result};
 use crate::media::font::hash;
 use crate::media::pictures::{self, Variant};
@@ -11,35 +8,27 @@ use std::path::PathBuf;
 use std::sync::{PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::time::UNIX_EPOCH;
 
-/// Three pixels for every one of the largest place on the site.
 pub const WIDTH: u32 = 132;
-/// Far more than GitHub sends for this width.
 const WIDEST: u32 = 1_024;
-/// People change their picture now and then.
 const FRESH: i64 = 7 * DAY;
-/// How many are fetched in one go.
 const AT_ONCE: usize = 60;
 
 struct Face {
-    /// `octocat.1a2b3c4d5e6f`, so a new picture has a new address. Nothing when there is none.
     file: Option<String>,
     asked_at: i64,
 }
 
 pub struct Faces {
     directory: PathBuf,
-    /// By the name of the account in small letters.
     known: RwLock<HashMap<String, Face>>,
 }
 
-/// GitHub's names are letters, digits and hyphens, which are safe in addresses and file names.
 fn key(login: &str) -> Option<String> {
     let fine = !login.is_empty() && login.len() <= 100 && login.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-');
     fine.then(|| login.to_ascii_lowercase())
 }
 
 impl Faces {
-    /// Only looks at what is there: `baihu check` does this next to the running site.
     pub fn open(directory: PathBuf) -> Self {
         let mut found: Vec<(i64, String)> = std::fs::read_dir(&directory)
             .into_iter()
@@ -64,19 +53,16 @@ impl Faces {
         self.known.write().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The address of somebody's picture on this site.
     pub fn address(&self, login: &str) -> Option<String> {
         let known = self.known();
         known.get(&login.to_ascii_lowercase())?.file.as_ref().map(|file| format!("/face/{file}"))
     }
 
-    /// Where the picture behind an address is kept.
     pub fn path(&self, file: &str) -> Option<PathBuf> {
         let known = self.known();
         known.get(file.split_once('.')?.0)?.file.as_deref().filter(|kept| *kept == file).map(|file| self.directory.join(file))
     }
 
-    /// Keeps a small copy of a picture as that of an account.
     pub fn keep(&self, login: &str, picture: &[u8], now: i64) -> Result<()> {
         let login = key(login).ok_or_else(|| Error::internal("not the name of an account"))?;
         let shape = pictures::shape(picture).filter(|shape| shape.width.max(shape.height) <= WIDEST);
@@ -92,8 +78,6 @@ impl Faces {
         Ok(())
     }
 
-    /// Fetches what is missing or old, and forgets accounts that are no longer needed. `fetch`
-    /// answers with the picture behind an address, or with nothing when the account has none.
     pub fn renew(&self, accounts: &[String], now: i64, fetch: impl Fn(&str) -> std::result::Result<Option<Vec<u8>>, String>) -> usize {
         let accounts: Vec<String> = accounts.iter().filter_map(|login| key(login)).collect();
         self.forget(&accounts, now);
@@ -129,10 +113,8 @@ impl Faces {
         kept
     }
 
-    /// Removes the files that nobody needs any more.
     fn forget(&self, accounts: &[String], now: i64) {
         let mut known = self.known_mut();
-        // Not those of today: somebody may be signing in right now.
         known.retain(|login, face| accounts.contains(login) || now - face.asked_at < DAY);
         for entry in std::fs::read_dir(&self.directory).into_iter().flatten().flatten() {
             let name = entry.file_name();

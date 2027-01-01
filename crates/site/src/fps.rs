@@ -1,11 +1,7 @@
-//! How often the page is drawn in a second, in the corner of every page. The owner turns it on
-//! for one browser, on the page about the system.
-
 use baihu_dom::web_sys::Event;
 use baihu_dom::{Ext, Store, body, find, frames, make, on, within};
 
 const KEY: &str = "fps";
-/// Milliseconds from one number to the next.
 const EVERY: f64 = 500.0;
 
 pub fn start() {
@@ -42,7 +38,6 @@ fn count() {
     frames(move |at| {
         let passed = at - *since.get_or_insert(at);
         if passed >= EVERY {
-            // A page that nobody sees is not drawn, and that says nothing about how fast it is.
             if passed < 2.0 * EVERY {
                 place.say(&format!("{:.0} FPS", drawn * 1_000.0 / passed));
             }

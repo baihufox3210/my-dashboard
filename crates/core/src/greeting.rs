@@ -1,5 +1,3 @@
-//! Spots messages that are nothing but a greeting or "特選", and the reply they get.
-
 pub const REPLY: &str = "不要私訊我只傳個「特選」、「你好」\n這樣真的有夠沒禮貌，免費的服務不是被拿來踐踏的！\n（外面幫別人健檢都可以收1000以上，拜託拿出你們的禮貌）";
 
 const WORDS: [&str; 31] = [
@@ -36,12 +34,10 @@ const WORDS: [&str; 31] = [
     "晚安",
 ];
 
-/// Whether the text is made up entirely of the words above, ignoring punctuation and emoji.
 pub fn is_low_effort(text: &str) -> bool {
     let core: Vec<char> = text
         .chars()
         .map(|c| match c {
-            // Full-width letters and digits.
             '！'..='～' => char::from_u32(c as u32 - 0xfee0).unwrap_or(c),
             _ => c,
         })
@@ -51,7 +47,6 @@ pub fn is_low_effort(text: &str) -> bool {
     if core.is_empty() || core.len() > 16 {
         return false;
     }
-    // reachable[i]: the first i characters can be split into known words.
     let mut reachable = vec![false; core.len() + 1];
     reachable[0] = true;
     for start in 0..core.len() {

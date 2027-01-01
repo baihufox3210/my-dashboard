@@ -1,6 +1,3 @@
-//! A small text adventure for people who open the developer tools. `play()` starts it; after
-//! that the words work on their own, without parentheses, because they are getters.
-
 use crate::achievements::unlock;
 use baihu_dom::js_sys::{Function, Object, Reflect};
 use baihu_dom::wasm_bindgen::JsValue;
@@ -119,7 +116,6 @@ fn play() -> String {
             }
             if won { "🦊" } else { "…" }.to_owned()
         });
-        // The words only become globals once someone actually starts playing.
         let how = Object::new();
         let _ = Reflect::set(&how, &"configurable".into(), &JsValue::TRUE);
         let _ = Reflect::set(&how, &"get".into(), &get.into_js_value());

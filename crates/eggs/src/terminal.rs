@@ -1,5 +1,3 @@
-//! The terminal: commands to get around, and everything people try in a terminal for fun.
-
 use crate::achievements::{found, unlock};
 use crate::console::{Console, Tone};
 use crate::effects::{Effect, crash, music, play};
@@ -17,7 +15,6 @@ use std::cell::Cell;
 const PROMPT: &str = "baihu@site:~$";
 const VIDEO: &str = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 
-/// Name, address and what it is called on the page.
 const PAGES: [(&str, &str, &str); 8] = [
     ("home", "/", "首頁"),
     ("blog", "/blog", "文章"),
@@ -136,7 +133,6 @@ help: 考慮先讓牠睡飽：`fox.clone().nap()`"#;
 
 thread_local! {
     static CONSOLE: Cell<Option<&'static Console>> = const { Cell::new(None) };
-    /// Inside vim, where Esc does what it does in vim: nothing that helps you leave.
     static VIM: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -161,7 +157,6 @@ pub fn toggle() {
     }
 }
 
-/// Sentences, before the first word is looked at. Lower case, without punctuation at the end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Phrase {
     Greeting,
@@ -216,7 +211,6 @@ fn phrase(line: &str) -> Option<Phrase> {
     })
 }
 
-/// `rm -rf /` in its many spellings.
 fn wipes_everything(line: &str) -> bool {
     let mut words = line.split_whitespace().peekable();
     words.next_if_eq(&"sudo");
@@ -407,7 +401,6 @@ fn answer(console: &'static Console, phrase: Phrase) {
     }
 }
 
-/// Opens the official video. This only works right after a key or a click.
 pub fn rickroll() {
     unlock("rickroll");
     let _ = window().open_with_url_and_target_and_features(VIDEO, "_blank", "noopener,noreferrer");
@@ -427,13 +420,11 @@ fn vim(console: &'static Console, line: &str) {
     }
 }
 
-/// Gets out of the way first, so there is something to see.
 fn show(console: &'static Console, effect: Effect) {
     console.close();
     play(effect);
 }
 
-/// Follows a link, so that pages open in place and the music goes on.
 fn go(console: &'static Console, address: &str) {
     console.close();
     let link = make("a", "quiet");
@@ -461,7 +452,6 @@ async fn who(console: &'static Console) {
     console.print_link("更多：/about", "/about");
 }
 
-/// Title and address of the newest articles.
 async fn articles() -> Vec<(String, String)> {
     let Some(page) = page("/blog").await else { return Vec::new() };
     let Ok(links) = page.query_selector_all(".post:not(.collection) h3 a") else { return Vec::new() };
@@ -553,7 +543,6 @@ async fn wipe(console: &'static Console) {
     crash();
 }
 
-/// The moon in letters: `#` where the sun shines.
 fn moon(phase: f64, rows: usize) -> String {
     let edge = (phase * std::f64::consts::TAU).cos();
     let mut picture = String::new();
@@ -562,7 +551,6 @@ fn moon(phase: f64, rows: usize) -> String {
         let half = (1.0 - y * y).sqrt();
         let line: String = (0..rows * 2)
             .map(|column| {
-                // Letters are twice as high as they are wide.
                 let x = (column as f64 + 0.5) / rows as f64 - 1.0;
                 let lit = if phase < 0.5 { x > edge * half } else { x < -edge * half };
                 match x.abs() <= half {

@@ -1,5 +1,3 @@
-//! How often one address may do something. Kept in memory: a restart starts from zero.
-
 use crate::error::{Error, Result};
 use baihu_core::time::MINUTE;
 use std::collections::HashMap;
@@ -18,7 +16,6 @@ pub enum Action {
 }
 
 impl Action {
-    /// Times allowed, and within how many milliseconds.
     fn allowance(self) -> (u32, i64) {
         match self {
             Self::FailedSignIn => (5, 15 * MINUTE),
@@ -37,7 +34,6 @@ const MOST_ENTRIES: usize = 20_000;
 #[derive(Default)]
 pub struct Limits(Mutex<HashMap<(Action, IpAddr), (u32, i64)>>);
 
-/// One household usually has a whole /64 of IPv6 addresses.
 fn network(address: IpAddr) -> IpAddr {
     match address.to_canonical() {
         IpAddr::V6(v6) => IpAddr::V6(Ipv6Addr::from(u128::from(v6) >> 64 << 64)),
@@ -46,7 +42,6 @@ fn network(address: IpAddr) -> IpAddr {
 }
 
 impl Limits {
-    /// Fails when the address has used up its allowance.
     pub fn check(&self, action: Action, address: IpAddr, now: i64) -> Result<()> {
         let entries = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let (most, _) = action.allowance();

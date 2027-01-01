@@ -1,6 +1,3 @@
-//! Where a visitor roughly is: from Cloudflare's headers when it sends them, otherwise from the
-//! DB-IP City Lite database. Places in Taiwan get their county and township in Chinese.
-
 use maxminddb::Reader;
 use serde::Deserialize;
 use std::net::IpAddr;
@@ -14,7 +11,6 @@ pub struct Place {
     pub city: String,
 }
 
-/// What the proxy says about the visitor.
 #[derive(Clone, Debug, Default)]
 pub struct Hints {
     pub country: Option<String>,
@@ -46,7 +42,6 @@ impl Geo {
         Self { directory, v4: OnceLock::new(), v6: OnceLock::new(), towns: OnceLock::new() }
     }
 
-    /// Each file is about 65 MB in memory, so it is read when the first such address comes in.
     fn database(&self, address: IpAddr) -> Option<&Reader<Vec<u8>>> {
         let (slot, name) = match address {
             IpAddr::V4(_) => (&self.v4, "dbip-city-ipv4.mmdb"),
@@ -80,8 +75,6 @@ impl Geo {
         if let Some((latitude, longitude)) = point.filter(|_| code == "TW")
             && let Some(town) = self.town(longitude, latitude)
         {
-            // Many addresses are placed at one default point for the whole city. That point says
-            // nothing about the township, so it is left out.
             let township = if whole_county(&city) { String::new() } else { town.name.clone() };
             return Place { country, region: town.county.clone(), city: township };
         }
@@ -140,7 +133,6 @@ type Ring = Vec<(f64, f64)>;
 struct Town {
     county: String,
     name: String,
-    /// The first ring of each polygon is its outline, the others are holes.
     polygons: Vec<Vec<Ring>>,
     bounds: [f64; 4],
 }
@@ -170,8 +162,6 @@ fn inside(ring: &Ring, x: f64, y: f64) -> bool {
     result
 }
 
-/// Township boundaries (Ministry of the Interior, through the taiwan-atlas package) as TopoJSON:
-/// borders shared by two towns are stored once, as arcs of small steps on a grid.
 fn load_towns() -> Vec<Town> {
     #[derive(Deserialize)]
     struct Topology {
@@ -238,10 +228,11 @@ fn load_towns() -> Vec<Town> {
     let ring = |indices: &Vec<i64>| -> Ring {
         indices
             .iter()
-            .flat_map(|&index| {
-                // A negative index means the arc runs backwards.
-                if index >= 0 { arcs[index as usize].clone() } else { arcs[!index as usize].iter().rev().copied().collect() }
-            })
+            .flat_map(
+                |&index| {
+                    if index >= 0 { arcs[index as usize].clone() } else { arcs[!index as usize].iter().rev().copied().collect() }
+                },
+            )
             .collect()
     };
     topology

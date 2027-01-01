@@ -1,7 +1,3 @@
-//! The editor for articles, projects and collections: the settings on the left plane, the text in the middle
-//! and how it will look on the right. Without scripts it is a long form; `studio` adds line
-//! numbers, the menus, the live preview and saving while writing.
-
 use super::{Tab, confirm, moment, picture_field, tabs};
 use crate::db::posts::{Fields, Kind};
 use crate::pages::layout::{Head, Raw, Section, View, page};
@@ -11,7 +7,6 @@ use baihu_core::text::stats;
 use baihu_core::time::date_label;
 use maud::{Html, html};
 
-/// An article that can be put into a collection.
 pub struct Choice {
     pub id: String,
     pub title: String,
@@ -23,18 +18,12 @@ pub struct Editing {
     pub id: String,
     pub kind: Kind,
     pub fields: Fields,
-    /// Whether some version of it is online.
     pub published: bool,
-    /// When the draft was saved, if there is one.
     pub drafted: Option<i64>,
-    /// Changes whenever the draft or the published version does, so an old tab cannot undo the
-    /// work of a newer one.
     pub version: String,
     pub revisions: usize,
-    /// Only for collections. The chosen ones come first, in their order.
     pub choices: Vec<Choice>,
     pub problem: String,
-    /// Set when the text was changed somewhere else while this page was open.
     pub conflict: bool,
 }
 
@@ -49,9 +38,6 @@ fn state(editing: &Editing, now: i64) -> Html {
     }
 }
 
-/// Articles as rows with their covers. The form sends the ticked ones in the order they stand in;
-/// `studio` moves a row between the two planes when it is ticked and lets the chosen ones be
-/// dragged.
 fn rows(view: &View, choices: &[Choice], chosen: bool) -> Html {
     html! {
         @for choice in choices.iter().filter(|choice| choice.chosen == chosen) {
@@ -86,7 +72,6 @@ pub fn editor(view: &View, editing: &Editing) -> Html {
         Kind::Project => "一句話介紹這個作品",
         Kind::Collection => "一句話介紹這個書籤，可以不寫",
     };
-    // Collections stand among the articles, so they share the categories.
     let labels = if collection { Kind::Article } else { editing.kind };
     let title = format!("{}{}", if f.title.is_empty() { "新的" } else { "編輯" }, editing.kind.label());
     let mut head = Head::hidden(view, &title, Section::Admin);
@@ -99,7 +84,6 @@ pub fn editor(view: &View, editing: &Editing) -> Html {
         view,
         &head,
         html! {
-            // The plane on the left is for the settings of the text here.
             (tabs(Tab::Posts, false))
             form.editor.collects[collection] data-picker[collection] method="post" action=(format!("/admin/edit/{}", editing.id)) enctype="multipart/form-data" data-editor=(editing.id) data-published[editing.published] autocomplete="off" {
                 aside.side {

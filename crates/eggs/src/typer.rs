@@ -1,5 +1,3 @@
-//! Hacker Typer: whatever is typed, out comes code.
-
 use crate::achievements::unlock;
 use crate::console::Console;
 use baihu_dom::web_sys::{Element, KeyboardEvent, PointerEvent};
@@ -45,9 +43,7 @@ fn main() -> ! {
 }
 
 "#;
-/// Letters per key.
 const SPEED: usize = 4;
-/// People without an Alt key get in after this many letters.
 const PATIENT: usize = 900;
 
 struct Game {

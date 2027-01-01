@@ -1,14 +1,11 @@
 name: Audit
 
-# Checks Cargo.lock against the RustSec advisory database. A known vulnerability fails the run;
-# crates marked unmaintained or yanked are listed as warnings.
 on:
   push:
     branches: [main]
     paths: [Cargo.lock, Cargo.toml, crates/*/Cargo.toml, .github/workflows/audit.yml]
   pull_request:
     paths: [Cargo.lock, Cargo.toml, crates/*/Cargo.toml, .github/workflows/audit.yml]
-  # New advisories come out without any change here.
   schedule:
     - cron: "17 3 * * 1"
   workflow_dispatch:
@@ -24,5 +21,4 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-audit
-      # Called directly so rustup does not install the toolchain from rust-toolchain.toml just for this.
       - run: cargo-audit audit

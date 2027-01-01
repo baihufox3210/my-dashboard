@@ -1,10 +1,6 @@
-/* Easter eggs. Layers lie above the page and let clicks through; anything with words in it
-   uses the colours of the page the other way round. */
-
 .egg{position:fixed;inset:0;z-index:30;overflow:hidden;pointer-events:none}
 canvas.egg{width:100%;height:100%}
 
-/* The console falls from the top, as in the games that opened it with the same key. */
 .console{position:fixed;inset:0 0 auto;transform:translateY(-100%);transition:transform .24s cubic-bezier(.3,.1,.2,1),display .24s,overlay .24s;transition-behavior:allow-discrete;width:100%;max-width:none;height:min(64vh,620px);max-height:none;margin:0;padding:0;border:0;background:var(--ink);color:var(--sky);font:15px/1.75 var(--code);letter-spacing:0}
 .console[open]{transform:none}
 @starting-style{.console[open]{transform:translateY(-100%)}}
@@ -30,7 +26,6 @@ canvas.egg{width:100%;height:100%}
 .typer pre::after{content:"";display:inline-block;width:.6em;height:1.1em;vertical-align:-.2em;background:currentColor;animation:blink 1s steps(2,start) infinite}
 .game .granted:not(:empty){opacity:1;width:max-content;margin:18px auto 0;padding:10px 26px;border:3px double currentColor;font-size:26px;font-weight:700}
 
-/* Something was found: the moon next to it gets fuller every time. */
 .finds-place{position:fixed;left:var(--edge);bottom:calc(var(--foot) + 22px);z-index:31;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:12px;width:min(420px,calc(100vw - 2*var(--edge)));pointer-events:none}
 .finds-place>[role=status]{max-width:100%}
 .found{--rise:14px;display:flex;align-items:center;gap:16px;background:var(--ink);color:var(--sky);border-radius:3px;padding:12px 20px 12px 16px;line-height:1.6;--moon:var(--sky);--shade:transparent;animation:arrive-up .3s ease-out;transition:opacity .22s,translate .22s}
@@ -51,8 +46,6 @@ canvas.egg{width:100%;height:100%}
 .banner p{font:400 24px/1.6 var(--title)}
 .banner small{opacity:.75}
 
-/* The whole page, in three parts that turn around the same point. `:where` leaves the last word
-   to the site: on phones the page also fades, when the menu opens and closes. */
 :where(header.top,main,#frame>footer.bottom){transition:rotate .6s}
 html.unsteady{overflow:hidden;scrollbar-gutter:stable}
 html:has(main:is(.askew,.rolling,.flipped,.shaking)){background:var(--deep)}
@@ -81,13 +74,11 @@ html:has(main:is(.askew,.rolling,.flipped,.shaking)){background:var(--deep)}
 @keyframes weigh{from{translate:0 -11px;rotate:-8deg}to{translate:0 11px;rotate:8deg}}
 @keyframes pop-in{0%{opacity:0;scale:.6}10%,85%{opacity:1;scale:1}100%{opacity:0;scale:1.15}}
 
-/* The four moments of a gallop next to each other, see pixels.rs. */
 .strip{display:block;flex:none;overflow:hidden;fill:currentColor}
 .strip g{animation:stride .4s steps(4) infinite}
 .strip .edge{fill:var(--sky);stroke:var(--sky);stroke-width:2}
 @keyframes stride{to{transform:translateX(-156px)}}
 
-/* Passing by. */
 .flying,.running,.scuttling{inset:auto auto auto 0;width:max-content;overflow:visible;display:flex;align-items:center;white-space:nowrap}
 .scuttling i{font-style:normal;background:var(--ink);color:var(--sky);border-radius:3px;padding:3px 14px}
 .nyan{top:30vh;animation:fly 4.5s linear forwards}
@@ -101,7 +92,6 @@ html:has(main:is(.askew,.rolling,.flipped,.shaking)){background:var(--deep)}
 .rain span{position:absolute;top:-52px;line-height:1.2;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(calc(100vh + 104px)) rotate(540deg)}}
 
-/* Instead of the page. */
 .life{transition:opacity .7s}
 .life.gone{opacity:0}
 .space{background:var(--sky);color:var(--ink)}
@@ -116,7 +106,6 @@ html:has(main:is(.askew,.rolling,.flipped,.shaking)){background:var(--deep)}
 .zerg p{position:absolute;z-index:1;top:18px;left:50%;translate:-50%;width:max-content;max-width:calc(100vw - 40px);background:var(--ink);color:var(--sky);border-radius:3px;padding:6px 18px;font-size:16px}
 .zerg button{position:absolute;left:0;top:0;width:32px;height:32px;text-align:center;font:900 30px/28px var(--text);pointer-events:auto;cursor:crosshair;touch-action:none;-webkit-user-select:none;user-select:none}
 
-/* Dead until the page is loaded again. */
 .crashed,.dead{background:#000}
 .crashed body{display:none!important}
 .dead{position:fixed;inset:0;padding:24px;color:#c8c8c8;font:16px/1.5 ui-monospace,Menlo,Consolas,monospace;cursor:none}
@@ -136,7 +125,6 @@ html:has(main:is(.askew,.rolling,.flipped,.shaking)){background:var(--deep)}
 .runner canvas{display:block;width:100%;height:auto;margin:10px 0 6px;cursor:pointer;touch-action:manipulation}
 .runner .hint{opacity:.8}
 
-/* The scammers' back office: small, crowded and in one language too many. */
 html:has(.panel){background:var(--sky)}
 .panel{letter-spacing:0;grid-column:1/-1;padding:22px var(--edge) 60px;font-size:14px;line-height:1.65}
 .panel :is(button,.upload,.tools label,.tools span){white-space:nowrap}
@@ -202,7 +190,6 @@ html:has(.panel){background:var(--sky)}
   .console .lines{padding-block:18px 22px}
   .console .leave{top:14px}
   .finds-place{inset:calc(var(--bar) + 14px) 16px auto;display:block;width:auto}
-  /* Firefox draws the page anew for every step of a fade in which there is nothing to see. */
   .finds-place:has(.found,.complete){transition:opacity .28s}
   .found{--rise:-14px}
   .complete{position:fixed;margin:auto;max-width:calc(100vw - 40px)}

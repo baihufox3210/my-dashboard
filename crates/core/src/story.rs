@@ -1,30 +1,11 @@
-//! What somebody says about themselves, written as code: Markdown and HTML, as in the README of a
-//! profile on GitHub. How the lines are written decides how they are set, and no words are added.
-//!
-//! | Code | On the page |
-//! |---|---|
-//! | the first `# ` | the large sentence |
-//! | a line of `#Rust #Linux` | topics |
-//! | a fence called `console` | a card with a terminal, in which lines with `$` are typed |
-//! | lines of `\| 平台 \| Linux \|` without a heading | a card with rows of a name and what belongs to it |
-//! | `### [Name](https://…)`, a text, and a line of `` `Rust` `SQLite` `` | a card for a project |
-//! | a fence called `github` around the name of an account | cards with what that account did in the past year |
-//! | any other text, up to one of these or a `---` | a card |
-//! | `## ` | a heading above the cards that follow |
-
 use crate::html;
 use crate::markdown::{self, Block, Node, Writer, ease_emphasis, parse_with_starts, plain_into};
 use crate::text::{escape, is_cjk, squeeze, verses};
 use pulldown_cmark::{CodeBlockKind, HeadingLevel, Tag};
 
-/// A sentence with more characters than this is set smaller.
 const LONG: usize = 48;
-/// Names in rows that are wider than so many Chinese characters go above what belongs to them
-/// where there is little room.
 const WIDE: f64 = 6.0;
-/// What stands before a command.
 const PROMPTS: [&str; 5] = ["$", "%", "#", ">", "❯"];
-/// Seconds: for a key, before somebody types, until a command answers, and between its lines.
 const KEY: f64 = 0.045;
 const THOUGHT: f64 = 0.35;
 const WORK: f64 = 0.25;
@@ -32,16 +13,13 @@ const LINE: f64 = 0.07;
 
 pub struct Options<'a> {
     pub page: markdown::Options<'a>,
-    /// What there is to show about an account on GitHub.
     pub github: &'a dyn Fn(&str) -> Option<String>,
 }
 
 #[derive(Debug, Default)]
 pub struct Story {
     pub statement: String,
-    /// The page in pieces: what stands alone, and the cards.
     pub blocks: Vec<Block>,
-    /// Accounts on GitHub that it wants to know about.
     pub accounts: Vec<String>,
 }
 
@@ -69,7 +47,6 @@ impl Story {
         self.blocks.iter().map(|block| block.html.as_str()).collect()
     }
 
-    /// Everything that is set in the font of the titles.
     pub fn titles(&self) -> Vec<String> {
         self.blocks.iter().flat_map(|block| html::headings(&block.html)).chain([self.statement.clone()]).collect()
     }
@@ -79,7 +56,6 @@ struct Press<'a> {
     writer: Writer<'a>,
     options: &'a Options<'a>,
     story: Story,
-    /// The line on which the present piece begins.
     begun: usize,
 }
 
@@ -123,7 +99,6 @@ impl Press<'_> {
         self.cut(0);
     }
 
-    /// Ends a piece, and says where the next one begins.
     fn cut(&mut self, line: usize) {
         let html = std::mem::take(&mut self.writer.page.html);
         let line = std::mem::replace(&mut self.begun, line);
@@ -132,7 +107,6 @@ impl Press<'_> {
         }
     }
 
-    /// A frame around what is written, unless that is nothing that can be seen.
     fn card(&mut self, class: &str, write: impl FnOnce(&mut Self)) {
         let before = self.writer.page.html.len();
         self.writer.push(&format!("<div class=\"{class}\">"));
@@ -146,7 +120,6 @@ impl Press<'_> {
         }
     }
 
-    /// Goes on until something else begins, but never leaves hand-written HTML in the middle.
     fn text(&mut self, nodes: &[Node]) -> usize {
         let mut length = 0;
         self.card("card prose", |press| {
@@ -230,7 +203,6 @@ impl Press<'_> {
         self.writer.push("</article>");
     }
 
-    /// When each line comes is written next to it, for those who see it being typed.
     fn terminal(&mut self, code: &str) {
         self.writer.push("<pre class=\"shell\">");
         let mut time = 0.0;
@@ -270,7 +242,6 @@ impl Press<'_> {
     }
 }
 
-/// A sentence in large letters, in lines that end where it pauses.
 pub fn statement(text: &str) -> String {
     let lines = lines_of(text);
     if lines.is_empty() {
@@ -291,7 +262,6 @@ fn lines_of(text: &str) -> Vec<String> {
     text.lines().map(squeeze).filter(|line| !line.is_empty()).collect()
 }
 
-/// What somebody cares about, as it is written on other sites.
 pub fn topics(words: &[String]) -> String {
     if words.is_empty() {
         return String::new();
@@ -300,7 +270,6 @@ pub fn topics(words: &[String]) -> String {
     format!("<p class=\"words\">{words}</p>")
 }
 
-/// What somebody who writes about an account sees until there is something to show.
 pub fn unknown(login: &str) -> String {
     let login = escape(login);
     format!("<p class=\"card meta\">{login} 的數據還沒讀到。存檔時會去讀 github.com/{login}/{login} 裡 charts 資料夾的圖。</p>")
@@ -310,7 +279,6 @@ fn inside<'n, 'a>(node: &'n Node<'a>) -> &'n [Node<'a>] {
     if let Node::Element(_, children) = node { children } else { &[] }
 }
 
-/// The words of a line in which every one starts with `#`.
 fn topics_of(nodes: &[Node]) -> Option<Vec<String>> {
     let mut words = Vec::new();
     for node in nodes {
@@ -327,7 +295,6 @@ fn topics_of(nodes: &[Node]) -> Option<Vec<String>> {
     (!words.is_empty()).then_some(words)
 }
 
-/// What is written `` `like` `this` ``, when there is nothing else.
 fn names<'n>(nodes: &'n [Node]) -> Option<Vec<&'n str>> {
     let mut names = Vec::new();
     for node in nodes {
@@ -345,7 +312,6 @@ fn is_fence(node: &Node, name: &str) -> bool {
     matches!(node, Node::Element(Tag::CodeBlock(CodeBlockKind::Fenced(language)), _) if **language == *name)
 }
 
-/// Whether what begins here is no part of the text before it.
 fn stands_alone(nodes: &[Node]) -> bool {
     match &nodes[0] {
         Node::Rule | Node::Element(Tag::Heading { level: HeadingLevel::H1 | HeadingLevel::H2, .. }, _) => true,
@@ -354,8 +320,6 @@ fn stands_alone(nodes: &[Node]) -> bool {
     }
 }
 
-/// How many nodes belong to the project that begins here. It ends with its line of names, or
-/// before the next heading.
 fn project(nodes: &[Node]) -> Option<usize> {
     let [Node::Element(Tag::Heading { level: HeadingLevel::H3, .. }, title), rest @ ..] = nodes else { return None };
     let ends = |node: &Node| matches!(node, Node::Element(Tag::Heading { .. }, _) | Node::Rule) || is_fence(node, "github");
@@ -368,21 +332,17 @@ fn project(nodes: &[Node]) -> Option<usize> {
     }
 }
 
-/// Whether a table has two columns and nothing in its heading.
 fn is_rows(rows: &[Node]) -> bool {
     let head = rows.first().map(inside).unwrap_or_default();
     head.len() == 2 && head.iter().all(|cell| inside(cell).is_empty())
 }
 
-/// How many Chinese characters a name is as wide as.
 fn width(name: &[Node]) -> f64 {
     let mut text = String::new();
     plain_into(&mut text, name);
     text.trim().chars().map(|c| if is_cjk(c) { 1.0 } else { 0.55 }).sum()
 }
 
-/// Tables have a heading in Markdown. Rows without one get an empty one. The list says for each
-/// line of the result which line of the source it was.
 fn complete(source: &str) -> (String, Vec<usize>) {
     let lines: Vec<&str> = source.lines().collect();
     let mut whole = String::with_capacity(source.len() + 64);
@@ -412,7 +372,6 @@ fn complete(source: &str) -> (String, Vec<usize>) {
     (whole, places)
 }
 
-/// How many cells there are in a line like `| 平台 | Linux |`. In others there is none.
 fn cells(line: &str) -> usize {
     let line = line.trim();
     if !line.starts_with('|') || line.starts_with("||") {

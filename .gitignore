@@ -1,4 +1,3 @@
-# Logs
 logs
 *.log
 npm-debug.log*
@@ -12,11 +11,9 @@ dist
 dist-ssr
 *.local
 
-# Rust build output and installed programs
 target
 /bin
 
-# Live data; what is already tracked in data/ stays tracked
 /backups
 data/baihu.db*
 data/backups
@@ -35,7 +32,6 @@ data/admin-activity.json
 public/uploads/*
 !public/uploads/.gitkeep
 
-# Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea

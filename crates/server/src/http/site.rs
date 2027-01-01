@@ -1,5 +1,3 @@
-//! Answers for the public pages and the forms on them.
-
 use super::github;
 use super::limits::Action;
 use super::session::{credentials_match, safe_next, signed_in, start};
@@ -81,8 +79,6 @@ pub async fn collection(State(app): State<Arc<App>>, visitor: Visitor, Path(id):
     reading(app, visitor, Kind::Collection, &id, false).await
 }
 
-/// Shared links show the page itself instead of redirecting: chat apps then read the preview
-/// from an address they have never seen, so they cannot show an old one.
 pub async fn short_article(State(app): State<Arc<App>>, visitor: Visitor, Path(code): Path<String>) -> Result<Html> {
     reading(app, visitor, Kind::Article, &code, true).await
 }
@@ -134,7 +130,6 @@ pub struct SkyForm {
     sky: String,
 }
 
-/// Remembers the chosen sky. The browser code sets the same cookie itself.
 pub async fn choose_sky(visitor: Visitor, headers: HeaderMap, Form(form): Form<SkyForm>) -> Response {
     let (value, seconds) = Sky::from_key(&form.sky).map_or(("auto", 0), |sky| (sky.key(), 31_536_000));
     let secure = if visitor.secure() { "; Secure" } else { "" };
@@ -170,7 +165,6 @@ pub struct MessageForm {
     message: String,
     #[serde(default)]
     mood: String,
-    /// Hidden from people, so whoever fills it in is a program.
     #[serde(default)]
     website: String,
 }
@@ -247,20 +241,15 @@ pub async fn react(
     Ok(Json(json!({ "counts": reactions.counts, "mine": reactions.mine })).into_response())
 }
 
-/// What the browser reports: that a page was opened, and every half minute that it still is.
 #[derive(Deserialize)]
 pub struct Sign {
     session: String,
-    /// Path of the page that was just opened.
     #[serde(default)]
     opened: Option<String>,
-    /// Host name of the site the visitor came from.
     #[serde(default)]
     from: String,
 }
 
-/// Name of a page in the statistics, and the post it shows. The names are the ones the previous
-/// version used, so old and new numbers add up.
 fn page_name(app: &App, path: &str) -> Option<(&'static str, String)> {
     let path = path.split(['?', '#']).next().unwrap_or_default().trim_end_matches('/');
     let library = app.library();
@@ -328,7 +317,6 @@ pub async fn sign_of_life(State(app): State<Arc<App>>, visitor: Visitor, Json(si
     }
     if let Some(path) = sign.opened {
         app.limits.take(Action::Visit, visitor.ip, now)?;
-        // The owner looking at their own site is not a visitor.
         if let Some((page, post_id)) = page_name(&app, &path)
             && !signed_in(&app, &visitor).await?
         {
@@ -397,7 +385,6 @@ pub async fn sign_in(State(app): State<Arc<App>>, visitor: Visitor, Form(form): 
         let cookie = start(&app, &visitor).await?;
         return Ok(([(header::SET_COOKIE, cookie)], Redirect::to(&next)).into_response());
     }
-    // Playing with these does not count as a failed sign-in, so it cannot lock the owner out.
     if let Some(egg) = crate::eggs::on_sign_in(&form.username, &form.password) {
         app.limits.take(Action::Egg, visitor.ip, now)?;
         return Ok(match egg {

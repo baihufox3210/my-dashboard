@@ -1,5 +1,3 @@
-//! Messages from visitors, the replies to them, and the visitors who signed in with GitHub.
-
 use super::record;
 use crate::error::{Error, Result};
 use baihu_core::{greeting, limits, text};
@@ -15,21 +13,17 @@ pub struct Entry {
     pub reply: String,
     pub replied_at: Option<i64>,
     pub created_at: i64,
-    /// The GitHub account of whoever wrote it, or empty for an anonymous message.
     pub github: String,
 }
 
-/// The name on messages from visitors who did not sign in.
 pub const ANONYMOUS: &str = "匿名";
 
-/// A visitor signed in with GitHub.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Guest {
     pub login: String,
     pub name: String,
 }
 
-/// What a visitor typed, checked but not saved yet.
 pub struct Message {
     pub name: String,
     pub message: String,
@@ -107,7 +101,6 @@ pub fn insert(connection: &Connection, entry: &Entry) -> rusqlite::Result<()> {
         .map(drop)
 }
 
-/// The same words from the same address within a day, which is a double submit or spam.
 pub fn repeated(connection: &Connection, ip: &str, message: &str, since: i64) -> rusqlite::Result<bool> {
     let found =
         connection
@@ -115,7 +108,6 @@ pub fn repeated(connection: &Connection, ip: &str, message: &str, since: i64) ->
     found.optional().map(|found| found.is_some())
 }
 
-/// Saves a reply, or removes it when `reply` is empty.
 pub fn answer(connection: &Connection, id: &str, reply: &str, now: i64) -> rusqlite::Result<bool> {
     let at = (!reply.is_empty()).then_some(now);
     let changed = connection.execute("UPDATE guestbook SET reply = ?2, replied_at = ?3 WHERE id = ?1", (id, reply, at))? > 0;
@@ -134,7 +126,6 @@ pub fn delete(connection: &Connection, id: &str) -> rusqlite::Result<bool> {
     Ok(true)
 }
 
-/// `token` is the hash of what the browser holds.
 pub fn add_guest(connection: &Connection, token: &str, github_id: i64, guest: &Guest, now: i64, until: i64) -> rusqlite::Result<()> {
     connection
         .execute(
@@ -151,7 +142,6 @@ pub fn guest(connection: &Connection, token: &str, now: i64) -> rusqlite::Result
         .optional()
 }
 
-/// The GitHub accounts that wrote something or are signed in.
 pub fn accounts(connection: &Connection, now: i64) -> rusqlite::Result<Vec<String>> {
     connection
         .prepare(

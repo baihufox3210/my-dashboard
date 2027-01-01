@@ -1,5 +1,3 @@
-//! The list of articles, projects and collections, and earlier versions of one of them.
-
 use super::{Tab, ago, desk, moment};
 use crate::db::posts::{Draft, Fields, Kind, SavedRevision};
 use crate::library::Entry;
@@ -14,7 +12,6 @@ fn name(title: &str) -> &str {
     if title.is_empty() { "還沒有標題" } else { title }
 }
 
-/// How much there is of it.
 fn amount(kind: Kind, fields: &Fields) -> String {
     match kind {
         Kind::Collection => format!("{} 篇文章", fields.members.len()),
@@ -22,7 +19,6 @@ fn amount(kind: Kind, fields: &Fields) -> String {
     }
 }
 
-/// Something that is being written and not online yet.
 pub fn draft_item(draft: &Draft, now: i64) -> Html {
     html! {
         article.item {

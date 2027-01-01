@@ -1,5 +1,3 @@
-//! What the owner can do. Forms answer with a redirect, or with JSON when a script sent them.
-
 mod content;
 mod posts;
 mod system;
@@ -24,7 +22,6 @@ use serde::Deserialize;
 use serde_json::json;
 use std::sync::Arc;
 
-/// The largest file allowed, and some room for the rest of the form.
 const UPLOAD_BYTES: usize = 34 * 1024 * 1024;
 
 pub fn routes(app: &Arc<App>) -> Router<Arc<App>> {
@@ -53,20 +50,17 @@ pub fn routes(app: &Arc<App>) -> Router<Arc<App>> {
         .route("/admin/system/backup", post(system::back_up))
         .route("/admin/system/backup/{name}", get(system::download))
         .route("/admin/system/restore/{revision}", post(system::restore))
-        // Addresses of the previous version.
         .route("/blog/new", get(|| async { Redirect::permanent("/admin/new/article") }))
         .route("/blog/edit/{id}", get(posts::old_address))
         .layer(DefaultBodyLimit::max(UPLOAD_BYTES))
         .route_layer(from_fn_with_state(app.clone(), guard))
 }
 
-/// Back to a page of the admin, with a word about what happened.
 fn back(path: &str, done: &str) -> Response {
     let joint = if path.contains('?') { '&' } else { '?' };
     Redirect::to(&format!("{path}{joint}done={done}")).into_response()
 }
 
-/// `back` for people, a short answer for scripts.
 fn done(visitor: &Visitor, path: &str, key: &str) -> Response {
     if visitor.wants_page { back(path, key) } else { Json(json!({ "done": key })).into_response() }
 }
@@ -97,7 +91,6 @@ struct UploadQuery {
     kind: String,
 }
 
-/// One file, for scripts: answers with its address.
 async fn upload(State(app): State<Arc<App>>, _: Admin, Query(query): Query<UploadQuery>, mut sent: Sent) -> Result<Response> {
     let expected = Expected::from_key(&query.kind).ok_or_else(|| Error::invalid("不知道這是什麼檔案。"))?;
     let file = sent.take_file("file").ok_or_else(|| Error::invalid("沒有收到檔案。"))?;

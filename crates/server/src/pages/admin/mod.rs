@@ -1,6 +1,3 @@
-//! Pages only the owner can open. Everything on them is an ordinary form or link;
-//! `crates/studio` makes writing, uploading and sorting nicer.
-
 pub mod charts;
 pub mod editor;
 pub mod guestbook;
@@ -48,7 +45,6 @@ impl Tab {
     }
 }
 
-/// What a form says after it has worked. Forms answer with a redirect to `…?done=<key>`.
 const NOTICES: [(&str, &str); 14] = [
     ("saved", "存好了。"),
     ("unpublished", "已經下架，內容留在草稿裡。"),
@@ -72,8 +68,6 @@ fn notice(address: &str) -> Option<&'static str> {
     NOTICES.iter().find(|(key, _)| *key == done).map(|(_, text)| *text)
 }
 
-/// Where to go, one below the other, and the way back to the site at the foot. It is the plane on
-/// the left; on phones it is folded into the button in the bar.
 fn tabs(current: Tab, plane: bool) -> Html {
     html! {
         aside.tabs.side[plane] #tabs popover="auto" {
@@ -86,7 +80,6 @@ fn tabs(current: Tab, plane: bool) -> Html {
     }
 }
 
-/// The frame of an admin page: where to go on the left plane, the work on the wide one.
 pub fn desk(view: &View, tab: Tab, title: &str, main: Html) -> Html {
     page(
         view,
@@ -101,7 +94,6 @@ pub fn desk(view: &View, tab: Tab, title: &str, main: Html) -> Html {
     )
 }
 
-/// A button that asks once more before something is lost.
 fn confirm(label: &str, question: &str, name: &str, value: &str) -> Html {
     html! {
         details.confirm {
@@ -111,22 +103,16 @@ fn confirm(label: &str, question: &str, name: &str, value: &str) -> Html {
     }
 }
 
-/// `晚上 10:41` today, with the date in front on other days.
 fn moment(at: i64, now: i64) -> Html {
     let clock = clock_label(at);
     let text = if local_day(at) == local_day(now) { clock.clone() } else { format!("{} {clock}", date_label(at, now)) };
     html! { time datetime=(to_iso(at)) title=(format!("{} {clock}", full_date(at))) { (text) } }
 }
 
-/// `3 小時前`, with the exact time under the pointer.
 fn ago(at: i64, now: i64) -> Html {
     html! { time datetime=(to_iso(at)) title=(format!("{} {}", full_date(at), clock_label(at))) { (relative(at, now)) } }
 }
 
-/// A picture that can be exchanged and moved inside its frame. In the browser the file is sent
-/// at once and `studio` fills in the hidden fields; without it the file goes with the form.
-///
-/// `name` is also the shape of the frame.
 fn picture_field(name: &str, url: &str, crop: Option<Crop>, words: &str) -> Html {
     html! {
         div.picture-field data-picture=(name) data-moves[crop.is_some()] {
@@ -148,7 +134,6 @@ fn picture_field(name: &str, url: &str, crop: Option<Crop>, words: &str) -> Html
     }
 }
 
-/// Where a visitor's single visits are listed.
 fn log_link(ip: &str) -> Html {
     html! { a href=(format!("/admin/visits/log?ip={}", super::public::encode(ip))) { (ip) } }
 }

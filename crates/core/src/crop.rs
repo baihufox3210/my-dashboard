@@ -1,7 +1,3 @@
-//! How a picture is framed. The same numbers place it with CSS in the editor and cut it on the server.
-
-/// `x` and `y` are where the frame sits along the hidden part (0 is the left or top edge,
-/// 100 the right or bottom edge); `scale` is the zoom on top of filling the frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Crop {
     pub x: f64,
@@ -12,7 +8,6 @@ pub struct Crop {
 pub const CENTER: Crop = Crop { x: 50.0, y: 50.0, scale: 1.0 };
 pub const MAX_SCALE: f64 = 3.0;
 
-/// Covers are always this wide for one unit of height.
 pub const COVER_RATIO: f64 = 4.0;
 
 impl Default for Crop {
@@ -27,13 +22,11 @@ impl Crop {
         Self { x: clean(x, 0.0, 100.0, 50.0), y: clean(y, 0.0, 100.0, 50.0), scale: clean(scale, 1.0, MAX_SCALE, 1.0) }
     }
 
-    /// Reads the `"50% 30%"` form used by the old site.
     pub fn parse(position: &str, scale: f64) -> Self {
         let mut parts = position.split_whitespace().map(|part| part.trim_end_matches('%').parse().unwrap_or(50.0));
         Self::new(parts.next().unwrap_or(50.0), parts.next().unwrap_or(50.0), scale)
     }
 
-    /// The part of a `width` × `height` picture that shows in a frame of the given ratio: left, top, width, height.
     pub fn region(self, width: f64, height: f64, ratio: f64) -> [f64; 4] {
         let fit = (ratio / width).max(1.0 / height);
         let w = (ratio / fit / self.scale).min(width);
@@ -41,15 +34,12 @@ impl Crop {
         [(width - w) * self.x / 100.0, (height - h) * self.y / 100.0, w, h]
     }
 
-    /// The framing after the picture was pulled by some pixels, so that it stays under the
-    /// pointer. Sizes are width and height; the frame is measured in the same pixels.
     pub fn dragged(self, by: (f64, f64), picture: (f64, f64), frame: (f64, f64)) -> Self {
         let shown = self.shown(picture, frame);
         let axis = |at: f64, by: f64, shown: f64, frame: f64| if shown - frame < 0.5 { at } else { at - by / (shown - frame) * 100.0 };
         Self::new(axis(self.x, by.0, shown.0, frame.0), axis(self.y, by.1, shown.1, frame.1), self.scale)
     }
 
-    /// The framing after zooming, with the point `at` of the frame staying where it is.
     pub fn zoomed(self, scale: f64, at: (f64, f64), picture: (f64, f64), frame: (f64, f64)) -> Self {
         let before = self.shown(picture, frame);
         let next = Self::new(self.x, self.y, scale);
@@ -64,13 +54,11 @@ impl Crop {
         Self::new(axis(self.x, at.0, before.0, after.0, frame.0), axis(self.y, at.1, before.1, after.1, frame.1), next.scale)
     }
 
-    /// How large the whole picture is on the screen when it fills the frame at this zoom.
     fn shown(self, picture: (f64, f64), frame: (f64, f64)) -> (f64, f64) {
         let fit = (frame.0 / picture.0.max(1.0)).max(frame.1 / picture.1.max(1.0)) * self.scale;
         (picture.0 * fit, picture.1 * fit)
     }
 
-    /// Inline style with the same result, for a picture that fills its frame.
     pub fn style(self) -> String {
         let at = format!("{:.2}% {:.2}%", self.x, self.y);
         format!("object-position:{at};transform-origin:{at};transform:scale({:.3})", self.scale)
@@ -106,7 +94,6 @@ mod tests {
         assert_eq!(Crop::parse("-5% 500%", 9.0), Crop::new(0.0, 100.0, 3.0));
     }
 
-    /// Where a point of the picture (0 to 1) is in a frame of 400 × 100.
     fn place(crop: Crop, point: (f64, f64)) -> (f64, f64) {
         let [left, top, width, height] = crop.region(1600.0, 900.0, 4.0);
         ((point.0 * 1600.0 - left) / width * 400.0, (point.1 * 900.0 - top) / height * 100.0)

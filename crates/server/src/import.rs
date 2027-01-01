@@ -1,6 +1,3 @@
-//! Moves the data of the previous version (JSON files and `analytics.sqlite`) into the database.
-//! The old files are only read, never changed, so going back to the old version stays possible.
-
 use crate::config::Config;
 use crate::db::content::{self, Friend, Site, Social, Track, Upload};
 use crate::db::guestbook::{self, Entry};
@@ -51,7 +48,6 @@ pub fn done(db: &Db) -> Result<bool> {
     db.read_now(|c| meta(c, DONE)).map(|value| value.is_some())
 }
 
-/// `None` when there is no such file. A file that is there but unreadable stops the import.
 fn read(directory: &Path, name: &str) -> Result<Option<Value>> {
     let file = directory.join(name);
     match std::fs::read_to_string(&file) {
@@ -87,14 +83,12 @@ fn crop(item: &Value, position: &str, scale: &str) -> Crop {
     Crop::parse(item[position].as_str().unwrap_or("50% 50%"), item[scale].as_f64().unwrap_or(1.0))
 }
 
-/// Old records sometimes hold a full address; the file is on this site either way.
 fn upload(item: &Value, key: &str) -> String {
     let address = text(item, key);
     let name = address.rfind("/uploads/").map(|at| address[at..].split(['?', '#']).next().unwrap_or_default());
     name.filter(|url| content::is_upload(url)).unwrap_or_default().to_owned()
 }
 
-/// UTF-8 that was once read as Latin-1, as in `æ˜¥æ—¥å½±`.
 fn repair(text: String) -> String {
     let bytes: Option<Vec<u8>> = text.chars().map(|c| u8::try_from(u32::from(c)).ok()).collect();
     match bytes.filter(|bytes| bytes.iter().any(|byte| *byte >= 0xc2)).map(String::from_utf8) {
@@ -160,7 +154,6 @@ fn read_post(item: &Value, kind: Kind) -> std::result::Result<Post, String> {
     Ok(Post { id, kind, fields, published_at, updated_at: time(item, "updatedAt").unwrap_or(published_at) })
 }
 
-/// Notes the size and type of every file in the uploads directory.
 pub fn scan_uploads(directory: &Path, now: i64) -> Result<Vec<Upload>> {
     let mut found = Vec::new();
     let entries = match std::fs::read_dir(directory) {
@@ -192,7 +185,6 @@ pub fn scan_uploads(directory: &Path, now: i64) -> Result<Vec<Upload>> {
     Ok(found)
 }
 
-/// Copies everything in one transaction: either all of it is there afterwards, or nothing changed.
 pub fn run(config: &Config, db: &Db) -> Result<Summary> {
     let now = crate::now();
     let data = &config.data;
@@ -356,7 +348,6 @@ fn copy_analytics(old: &Connection, new: &Connection, summary: &mut Summary) -> 
         }
     }
     if table("analytics_events")? {
-        // Older databases have no `city` column.
         let city = old.prepare("SELECT city FROM analytics_events LIMIT 0").map_or("''", |_| "city");
         let mut statement = old.prepare(&format!(
             "SELECT at, ip, session_id, page, path, article_id, source, referrer, device, browser, os, country, region, {city}, user_agent

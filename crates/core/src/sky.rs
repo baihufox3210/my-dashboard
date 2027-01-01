@@ -1,6 +1,3 @@
-//! The page is the sky over Xinzhuang, from the horizon on the left to high up on the right:
-//! three flat planes of colour, in four schemes picked by the height of the sun.
-
 use crate::astro::{illumination, moon_phase, sun_altitude};
 use crate::colour::{Colour, Light, Tone, towards};
 use crate::lunar::lunar_date;
@@ -17,25 +14,18 @@ pub enum Sky {
     Night,
 }
 
-/// `ink` is text and solid buttons, `soft` is secondary text; both sit directly on the planes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Palette {
-    /// High up, the plane on the right.
     pub deep: Colour,
     pub sky: Colour,
-    /// Near the horizon, the plane on the left.
     pub pale: Colour,
     pub ink: Colour,
     pub soft: Colour,
     pub dark: bool,
 }
 
-/// The least contrast of `ink` and of `soft` with whatever is behind them.
 pub const READABLE: (f64, f64) = (7.0, 4.5);
-/// In front of a picture they get more, so that some of it can show through the planes.
 const WITH_ROOM: (f64, f64) = (9.0, 6.2);
-/// More of a picture than this never shows behind text, in percent: of a calm one and of a rough
-/// one, which would make lines hard to follow.
 const MOST_THROUGH: (f64, f64) = (26.0, 14.0);
 
 impl Sky {
@@ -83,9 +73,6 @@ impl Sky {
         }
     }
 
-    /// The same sky in the colours of a picture: as light as it is, with the hues found in there.
-    /// At dawn and at dusk a second colour of the picture stands at the horizon. The less colour a
-    /// picture has, the more of the sky's own remains, only calmer.
     pub fn tinted(self, tone: &Tone) -> Palette {
         let plain = self.palette();
         let share = (tone.chroma / 0.1).clamp(0.0, 1.0);
@@ -104,9 +91,6 @@ impl Sky {
         Palette { deep, sky, pale, ink, soft, dark: plain.dark }.with_room()
     }
 
-    /// The light a picture is seen in under this sky. A bright one would glare at night, so it is
-    /// darkened and takes on the colour of the sky, the way films are shot at noon to look like
-    /// midnight.
     pub fn light(self, tone: &Tone, palette: &Palette) -> Light {
         let (fitting, strength, vivid) = match self {
             Self::Dawn | Self::Day => return Light::PLAIN,
@@ -122,7 +106,6 @@ impl Sky {
 }
 
 impl Palette {
-    /// The same planes with text that stands out more, so that a picture can show through them.
     pub fn with_room(self) -> Self {
         let away = |colour: Colour, enough: f64| {
             let mut lab = colour.lab();
@@ -137,13 +120,10 @@ impl Palette {
         Self { ink: away(self.ink, WITH_ROOM.0), soft: away(self.soft, WITH_ROOM.1), ..self }
     }
 
-    /// How much of a picture can show through a plane while the text on it stays readable, from 0
-    /// to 1.
     pub fn through(&self, plane: Colour, tone: &Tone, light: Light) -> f64 {
         let worst = light.on(if self.dark { tone.brightest } else { tone.darkest });
         let readable = |percent: &u32| {
             let behind = plane.mix(worst, f64::from(*percent) / 100.0);
-            // A little more, because browsers round the colours they mix.
             self.ink.contrast(behind) >= READABLE.0 + 0.1 && self.soft.contrast(behind) >= READABLE.1 + 0.1
         };
         let rough = ((tone.rough - 0.02) / 0.05).clamp(0.0, 1.0);
@@ -152,7 +132,6 @@ impl Palette {
     }
 }
 
-/// When the sky next changes, to the minute. Always within a day.
 pub fn next_change(ms: i64) -> i64 {
     let now = Sky::at(ms);
     let mut at = ms - ms.rem_euclid(MINUTE) + MINUTE;
@@ -162,7 +141,6 @@ pub fn next_change(ms: i64) -> i64 {
     at
 }
 
-/// What the sky over the owner's town looks like right now, in one sentence.
 pub fn tonight(now: i64) -> String {
     let lunar = lunar_date(now);
     let lit = (illumination(moon_phase(now)) * 100.0).round();
@@ -170,7 +148,6 @@ pub fn tonight(now: i64) -> String {
     format!("新莊現在是{}，農曆{}，{festival}月亮亮了 {lit:.0}%。", clock_label(now), lunar.label())
 }
 
-/// The day in the calendar that follows the moon, and the festival it is.
 pub fn moon_day(now: i64) -> String {
     let lunar = lunar_date(now);
     let festival = lunar.festival().map(|name| format!("，{name}")).unwrap_or_default();
@@ -193,7 +170,6 @@ mod tests {
         }
     }
 
-    /// Whatever picture someone chooses, the text stays readable, also where the picture shows.
     #[test]
     fn every_picture_makes_readable_schemes() {
         let (black, white) = (Colour::hex("#000000"), Colour::hex("#ffffff"));

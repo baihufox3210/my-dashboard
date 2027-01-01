@@ -1,5 +1,3 @@
-//! Messages with their replies.
-
 use super::{Tab, ago, confirm, desk, log_link};
 use crate::db::guestbook::Entry;
 use crate::pages::layout::{View, face};

@@ -1,6 +1,5 @@
 plugins { id 'com.android.application' }
 
-// The key stays with its owner: storeFile, storePassword, keyAlias and keyPassword.
 def signing = new Properties()
 def signingFile = rootProject.file('signing.properties')
 if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
@@ -35,7 +34,6 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix '.debug'
-            // Another server to try things with: -Psite=http://10.0.2.2:3000
             if (project.hasProperty('site')) buildConfigField 'String', 'SITE', "\"${project.site}\""
         }
         release {

@@ -1,6 +1,3 @@
-//! Compiles the crates that run in the browser and packs them into this program, so that one
-//! `cargo build` makes the whole site.
-
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -20,7 +17,6 @@ fn main() {
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("cargo sets OUT_DIR"));
     let release = env::var("PROFILE").is_ok_and(|profile| profile == "release");
     let profile = if release { "wasm" } else { "wasm-dev" };
-    // Beside the directory of this build, because the outer cargo has that one locked.
     let target =
         out.ancestors().find(|path| path.ends_with("build")).and_then(|path| path.ancestors().nth(2)).unwrap_or(&out).join("wasm-build");
     compile(profile, &target);
@@ -50,7 +46,6 @@ fn compile(profile: &str, target: &Path) {
     for name in APPS {
         cargo.args(["-p", &format!("baihu-{name}")]);
     }
-    // Flags for the server, such as the ones for a static binary, mean nothing here.
     for name in [
         "RUSTFLAGS",
         "CARGO_ENCODED_RUSTFLAGS",
@@ -65,7 +60,6 @@ fn compile(profile: &str, target: &Path) {
     assert!(status.success(), "編譯瀏覽器端的程式失敗；若缺少目標平台，請執行 rustup target add wasm32-unknown-unknown");
 }
 
-/// The script that starts an app, and the app itself.
 fn bind(name: &str, compiled: &Path, release: bool) -> [(String, Vec<u8>); 2] {
     let mut bindgen = Bindgen::new();
     bindgen
@@ -82,7 +76,6 @@ fn bind(name: &str, compiled: &Path, release: bool) -> [(String, Vec<u8>); 2] {
     [(script_name, script.into_bytes()), (wasm_name, wasm)]
 }
 
-/// Drops indentation and comments that fill whole lines.
 fn tidy(script: &str) -> String {
     let mut out = String::with_capacity(script.len());
     for line in script.lines().map(str::trim) {

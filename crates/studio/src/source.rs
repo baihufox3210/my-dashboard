@@ -1,10 +1,3 @@
-//! The field for Markdown: line numbers, softer signs, the `/` menu, the bar for selected words,
-//! and pictures that are pasted or dropped.
-//!
-//! The words on the screen are drawn behind the text field, one element per line, and the text
-//! of the field itself is transparent. So lines can have numbers and colours, and it is known
-//! where every character is.
-
 use crate::edit::{self, Around, Block, COMMANDS, Command, Edit, Mark, Slash};
 use crate::pictures;
 use baihu_core::markdown::Picture;
@@ -29,10 +22,8 @@ struct Row {
 #[derive(Default)]
 struct Menu {
     slash: Option<Slash>,
-    /// What the word after the `/` finds, as places in `COMMANDS`.
     found: Vec<usize>,
     chosen: usize,
-    /// The `/` whose menu was closed with Esc.
     closed: Option<usize>,
 }
 
@@ -44,17 +35,13 @@ pub struct Source {
     menu: RefCell<Menu>,
     list: Element,
     bar: Element,
-    /// The selection whose bar was closed with Esc.
     bar_closed: RefCell<Option<Range<usize>>>,
     composing: Cell<bool>,
-    /// The pointer is down, so the selection is not finished.
     holding: Cell<bool>,
     here: Cell<Option<usize>>,
-    /// Whether this is the introduction, which knows more than posts do.
     introduction: bool,
 }
 
-/// How the browser counts characters.
 fn units(text: &str) -> u32 {
     text.chars().map(|c| c.len_utf16() as u32).sum()
 }
@@ -215,7 +202,6 @@ impl Source {
             .forever();
         }
 
-        // Pressing a button must not take the caret out of the text.
         for popup in [&self.list, &self.bar] {
             on(popup, "mousedown", |event: MouseEvent| event.prevent_default()).forever();
         }
@@ -268,7 +254,6 @@ impl Source {
             }
             event.prevent_default();
             let files = pictures::files_of(event.data_transfer());
-            // The pictures go below the line they are dropped on.
             let text = source.text();
             let row = source.row_at(event.client_y().into()).unwrap_or_default();
             let at = text.split('\n').take(row + 1).map(|line| line.len() + 1).sum::<usize>().saturating_sub(1).min(text.len());
@@ -276,8 +261,6 @@ impl Source {
         })
         .forever();
     }
-
-    // Drawing.
 
     fn draw(&self) {
         let text = self.text();
@@ -314,7 +297,6 @@ impl Source {
         self.here.set(None);
     }
 
-    /// Marks the line the caret is on.
     fn stand_on(&self, row: Option<usize>) {
         if self.here.get() == row {
             return;
@@ -334,20 +316,17 @@ impl Source {
         (!rows.is_empty()).then(|| after.saturating_sub(1))
     }
 
-    /// The line at a height of the window, with the part of it that is above.
     pub fn line_at(&self, y: f64) -> f64 {
         let Some(row) = self.row_at(y) else { return 0.0 };
         let place = self.rows.borrow()[row].element.get_bounding_client_rect();
         row as f64 + ((y - place.top()) / place.height().max(1.0)).clamp(0.0, 1.0)
     }
 
-    /// The line with the caret and where it is in the window, while someone writes here.
     pub fn caret(&self) -> Option<(usize, f64)> {
         let row = self.here.get().filter(|_| self.active())?;
         Some((row, self.rows.borrow().get(row)?.element.get_bounding_client_rect().top()))
     }
 
-    /// Where a character is, from the corner of `.source`: left, top, bottom.
     fn place(&self, text: &str, at: usize) -> Option<(f64, f64, f64)> {
         let start = text[..at].rfind('\n').map_or(0, |end| end + 1);
         let rows = self.rows.borrow();
@@ -369,7 +348,6 @@ impl Source {
             passed += length;
         }
         let Some((node, offset, length)) = found else {
-            // An empty line: its text would start after the number.
             let place = row.get_bounding_client_rect();
             let style = window().get_computed_style(row).ok().flatten();
             let numbers = style.and_then(|style| style.get_property_value("padding-left").ok()?.trim_end_matches("px").parse::<f64>().ok());
@@ -377,7 +355,6 @@ impl Source {
             return Some((left, place.top() - origin.top(), place.bottom() - origin.top()));
         };
         let range = document().create_range().ok()?;
-        // After the last character there is nothing to measure, so its right side counts.
         let past = offset == length;
         range.set_start(&node, if past { length.saturating_sub(1) } else { offset }).ok()?;
         range.set_end(&node, if past { length } else { offset + 1 }).ok()?;
@@ -386,9 +363,6 @@ impl Source {
         Some((left - origin.left(), place.top() - origin.top(), place.bottom() - origin.top()))
     }
 
-    // The menu and the bar.
-
-    /// Looks where the caret is and shows what belongs there.
     fn look(&self) {
         let text = self.text();
         let selected = self.selection(&text);
@@ -444,14 +418,12 @@ impl Source {
         }
         self.bar.show(show);
         if show {
-            // Phones show their own menu above the words.
             let below = baihu_dom::media(PHONE);
             let last = text[..selected.end].char_indices().next_back().map_or(0, |(at, _)| at).max(selected.start);
             self.put(&self.bar, self.place(&text, if below { last } else { selected.start }), below);
         }
     }
 
-    /// Puts a popup next to a character, on the other side when there is no room.
     fn put(&self, popup: &Element, place: Option<(f64, f64, f64)>, below: bool) {
         let Some((left, top, bottom)) = place else { return };
         let origin = self.root.get_bounding_client_rect();
@@ -460,7 +432,6 @@ impl Source {
             || window().inner_height().ok().and_then(|height| height.as_f64()).unwrap_or_default(),
             |seen| seen.offset_top() + seen.height(),
         );
-        // The header stays at the top of the window, and on phones the commands do.
         let covered = [".top", ".commands"]
             .into_iter()
             .filter_map(|bar| document().query_selector(bar).ok().flatten().map(|bar| bar.get_bounding_client_rect()))
@@ -489,7 +460,6 @@ impl Source {
         self.list.set_inner_html(&items);
     }
 
-    /// Marks a command of the open menu.
     fn point_at(&self, command: usize) {
         let mut menu = self.menu.borrow_mut();
         let Some(chosen) = menu.found.iter().position(|other| *other == command) else { return };
@@ -498,7 +468,6 @@ impl Source {
         for item in self.list.all("[data-command]") {
             let on = item.attr("data-command").as_deref() == Some(command.to_string().as_str());
             if on && item.attr("aria-selected").as_deref() != Some("true") {
-                // Only the list may scroll, not the page.
                 let (top, bottom) = (item.html().offset_top(), item.html().offset_top() + item.html().offset_height());
                 if top < self.list.scroll_top() {
                     self.list.set_scroll_top(top);
@@ -591,16 +560,12 @@ impl Source {
         }
     }
 
-    // Changing the text.
-
-    /// Makes a change the way typing does, so that it can be undone.
     fn replace(&self, text: &str, edit: &Edit) -> u32 {
         let from = units(&text[..edit.range.start]);
         let to = from + units(&text[edit.range.clone()]);
         if text[edit.range.clone()] == edit.text {
             return from;
         }
-        // The one from `Ext`, which does not scroll.
         Ext::focus(&**self.field);
         let _ = self.field.set_selection_range(from, to);
         let page: HtmlDocument = document().unchecked_into();
@@ -625,7 +590,6 @@ impl Source {
         self.look();
     }
 
-    /// Tells everyone who listens that the text changed.
     pub fn typed(&self) {
         let bubbles = EventInit::new();
         bubbles.set_bubbles(true);
@@ -633,8 +597,6 @@ impl Source {
             let _ = self.field.dispatch_event(&event);
         }
     }
-
-    // Pictures.
 
     fn paste(self: &Rc<Self>, event: &ClipboardEvent) {
         let Some(data) = event.clipboard_data() else { return };
@@ -646,7 +608,6 @@ impl Source {
             self.apply(&edit);
             return;
         }
-        // Programs like Word put a picture of the words next to the words.
         let files = pictures::files_of(Some(data));
         if words.trim().is_empty() && files.iter().any(pictures::is_picture) {
             event.prevent_default();
@@ -700,7 +661,6 @@ impl Source {
         }
     }
 
-    /// Exchanges the name of a picture for its address without moving the caret.
     async fn settle(&self, name: &str, address: Option<&str>) {
         while self.composing.get() {
             sleep(150).await;
@@ -764,7 +724,6 @@ pub fn start() {
     }
 }
 
-/// The one of a form.
 pub fn of(form: &Element) -> Option<Rc<Source>> {
     find_source(&form.one("[data-markdown] textarea")?)
 }

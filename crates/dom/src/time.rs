@@ -1,5 +1,3 @@
-//! Timers, animation and waiting.
-
 use crate::{member, window};
 use js_sys::{Array, Function, Object, Promise, Reflect};
 use std::cell::RefCell;
@@ -21,7 +19,6 @@ pub async fn sleep(milliseconds: i32) {
     let _ = JsFuture::from(promise).await;
 }
 
-/// Waits until the browser is about to repaint.
 pub async fn repaint() {
     let promise = Promise::new(&mut |done, _| {
         let _ = window().request_animation_frame(&done);
@@ -29,7 +26,6 @@ pub async fn repaint() {
     let _ = JsFuture::from(promise).await;
 }
 
-/// Stops when it is dropped.
 #[must_use = "the timer is stopped when this is dropped; use `forever` to keep it"]
 pub struct Timer {
     id: i32,
@@ -70,10 +66,6 @@ fn function<T: ?Sized>(closure: &Closure<T>) -> &Function {
     closure.as_ref().unchecked_ref()
 }
 
-/// Takes an element, or a pseudo-element of it if `part` names one, through some values of its
-/// styles. It stays at the last ones until the animation is cancelled. As long as those styles are
-/// `transform` and `opacity`, or a colour in Firefox, the browser does this apart from the page,
-/// whatever the page is busy with, and as often as the screen allows.
 pub fn animate(element: &Element, part: &str, styles: &[(&str, Vec<String>)], milliseconds: f64, easing: &str) -> Option<Animation> {
     let (places, how) = (Object::new(), Object::new());
     let set = |object: &Object, name: &str, value: &JsValue| drop(Reflect::set(object, &name.into(), value));
@@ -90,14 +82,12 @@ pub fn animate(element: &Element, part: &str, styles: &[(&str, Vec<String>)], mi
     animate.call2(element, &places, &how).ok()?.dyn_into().ok()
 }
 
-/// Waits until an animation has come to its end or was cancelled.
 pub async fn finished(animation: &Animation) {
     if let Ok(end) = animation.finished() {
         let _ = JsFuture::from(end).await;
     }
 }
 
-/// Waits until everything that moves within an element by now has come to its end.
 pub async fn rest(element: &Element) {
     let (how, ends) = (Object::new(), Array::new());
     let _ = Reflect::set(&how, &"subtree".into(), &true.into());
@@ -113,8 +103,6 @@ pub async fn rest(element: &Element) {
 
 type Frame = Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>;
 
-/// Calls `draw` before every repaint, with the time in milliseconds, for as long as it returns
-/// `true`.
 pub fn frames(mut draw: impl FnMut(f64) -> bool + 'static) {
     let holder: Frame = Rc::default();
     let next = holder.clone();
@@ -122,7 +110,6 @@ pub fn frames(mut draw: impl FnMut(f64) -> bool + 'static) {
         if draw(at) {
             request(&next);
         } else {
-            // wasm-bindgen waits with freeing a closure until it has returned.
             next.borrow_mut().take();
         }
     }));

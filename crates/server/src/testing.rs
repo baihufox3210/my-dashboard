@@ -1,5 +1,3 @@
-//! Helpers for tests.
-
 use crate::app::App;
 use crate::config::Config;
 use crate::db::Db;
@@ -13,7 +11,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tower::ServiceExt;
 
-/// A new directory that is removed when the test ends.
 pub struct Directory(PathBuf);
 
 impl std::ops::Deref for Directory {
@@ -35,7 +32,6 @@ pub fn directory() -> Directory {
     Directory(path)
 }
 
-/// A small picture as a file. Another number is another picture.
 pub fn drawing(width: u32, height: u32, number: u8) -> Vec<u8> {
     let picture =
         image::RgbImage::from_fn(width, height, |x, y| image::Rgb([(x * 255 / width) as u8, (y * 255 / height) as u8, number * 40]));
@@ -61,7 +57,6 @@ pub fn database() -> TestDb {
     TestDb { db: Db::open(&directory.join("test.db")).unwrap(), _directory: directory }
 }
 
-/// The whole site on an empty directory, asked through its router like a browser would.
 pub struct Site {
     pub app: Arc<App>,
     router: Router,
@@ -111,7 +106,6 @@ pub fn site_with(settings: &[(&str, &str)]) -> Site {
 }
 
 impl Site {
-    /// Publishes a post and returns its id.
     pub async fn publish(&self, kind: Kind, fields: Fields) -> String {
         let id = uuid::Uuid::new_v4().to_string();
         let saved = id.clone();
@@ -126,7 +120,6 @@ impl Site {
         Answer { status: parts.status.as_u16(), headers: parts.headers, body: body.collect().await.unwrap().to_bytes().to_vec() }
     }
 
-    /// Asks for a page like a browser does when an address is opened.
     pub async fn get(&self, path: &str) -> Answer {
         self.get_as(path, "").await
     }
@@ -135,7 +128,6 @@ impl Site {
         self.send(Request::get(path).header("accept", "text/html,*/*").header("cookie", cookie).body(Body::empty()).unwrap()).await
     }
 
-    /// Sends a form from a page of this site.
     pub async fn post(&self, path: &str, form: &str) -> Answer {
         self.post_as(path, form, "").await
     }
@@ -150,7 +142,6 @@ impl Site {
         self.send(request.body(Body::from(form.to_owned())).unwrap()).await
     }
 
-    /// Signs in as the owner and returns the cookie.
     pub async fn sign_in(&self) -> String {
         let answer = self.post("/login", &format!("username={USERNAME}&password={PASSWORD}")).await;
         assert_eq!(answer.status, 303, "{}", answer.text());

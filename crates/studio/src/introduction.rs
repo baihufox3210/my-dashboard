@@ -1,5 +1,3 @@
-//! The introduction: code, the page it makes next to it, and saving without leaving.
-
 use crate::forms::{explain, warn};
 use crate::preview::Desk;
 use crate::{pictures, source};
@@ -14,7 +12,6 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 thread_local! {
-    /// What there is to show about accounts on GitHub.
     static ACCOUNTS: RefCell<HashMap<String, String>> = RefCell::default();
 }
 
@@ -84,7 +81,6 @@ impl Introduction {
     fn saved(&self, reply: &Reply) {
         self.state.say("存好了。");
         self.problem.set_inner_html("");
-        // The server may have asked GitHub for something new.
         if let Ok(accounts) = member(&parse(&reply.text), "github").dyn_into::<Object>() {
             for entry in Object::entries(&accounts).iter() {
                 let words = |at: u32| entry.unchecked_ref::<Array>().get(at).as_string().unwrap_or_default();

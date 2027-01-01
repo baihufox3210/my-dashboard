@@ -22,12 +22,10 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.webkit.WebView;
 
-/** Keeps the music of the site playing when the app is left, with controls on the lock screen. */
 public final class Music extends Service {
     private static final int NOTE = 1;
     private static final long PATIENCE = 10 * 60 * 1000;
 
-    /** The page that plays. Only used on the main thread, and gone when the activity is. */
     @SuppressLint("StaticFieldLeak")
     static WebView site;
     static boolean playing;
@@ -35,7 +33,6 @@ public final class Music extends Service {
     private static String title = "";
     private static long at;
     private static long length;
-    /** Whether there is another song to go to. */
     private static boolean more;
     @SuppressLint("StaticFieldLeak")
     private static Music running;
@@ -62,12 +59,10 @@ public final class Music extends Service {
             try {
                 context.startForegroundService(new Intent(context, Music.class));
             } catch (IllegalStateException ignored) {
-                // Android does not allow it from the background. The music plays on without controls.
             }
         }
     }
 
-    /** Uses the buttons of the site, so both always agree. */
     private static void press(String button) {
         if (site == null) return;
         site.onResume();
