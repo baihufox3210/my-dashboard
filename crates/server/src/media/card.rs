@@ -12,7 +12,7 @@ const HEIGHT: u32 = 630;
 
 pub fn from_cover(bytes: &[u8], crop: Crop) -> Result<Vec<u8>> {
     let ratio = f64::from(WIDTH) / f64::from(HEIGHT);
-    let cut = Variant { width: WIDTH, frame: Some((Crop::new(crop.x, crop.y, 1.0), ratio)) }.cut(&pictures::open(bytes)?);
+    let cut = Variant { width: WIDTH, frame: Some((Crop::new(crop.x, crop.y, 1.0), ratio)) }.cut(&pictures::decode(bytes)?);
     encode_jpeg(&cut, 84)
 }
 
@@ -54,7 +54,7 @@ pub fn from_title(title: &str, site: &str, phase: f64) -> Result<Vec<u8>> {
 }
 
 pub fn preview_size(bytes: &[u8]) -> Result<Vec<u8>> {
-    let picture = pictures::open(bytes)?;
+    let picture = pictures::decode(bytes)?;
     encode_jpeg(&picture.resize(600, 600, imageops::FilterType::CatmullRom), 86)
 }
 

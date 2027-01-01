@@ -20,7 +20,7 @@ impl Packed {
         let kept = || self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let known = kept().get(hash).cloned();
         let packed = known.unwrap_or_else(|| {
-            let packed = Bytes::from(assets::pack_quickly(&bytes));
+            let packed = Bytes::from(assets::pack(&bytes, 4, 18));
             let mut kept = kept();
             if kept.len() >= KEPT {
                 kept.clear();

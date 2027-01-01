@@ -150,7 +150,7 @@ pub fn secret(connection: &Connection) -> rusqlite::Result<String> {
 }
 
 pub fn random_token() -> String {
-    rand::random::<[u8; 32]>().iter().map(|byte| format!("{byte:02x}")).collect()
+    crate::hash::hex(&rand::random::<[u8; 32]>())
 }
 
 pub fn record(connection: &Connection, action: &str, subject: &str, title: &str) -> rusqlite::Result<()> {

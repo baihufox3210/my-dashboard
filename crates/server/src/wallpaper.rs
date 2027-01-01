@@ -65,7 +65,7 @@ impl Screen {
     pub fn new(config: &Config, device: Device, url: &str, crop: Crop) -> Result<Self> {
         let name = upload_name(url).ok_or_else(|| Error::invalid("桌布必須先上傳到這個網站。"))?;
         let bytes = std::fs::read(config.uploads.join(name)).map_err(|_| Error::invalid("找不到這張桌布的檔案，請再上傳一次。"))?;
-        let part = Variant { width: LOOK, frame: Some((crop, device.ratio())) }.cut(&pictures::open(&bytes)?);
+        let part = Variant { width: LOOK, frame: Some((crop, device.ratio())) }.cut(&pictures::decode(&bytes)?);
         let pixels: Vec<Colour> = part.to_rgb8().pixels().map(|pixel| Colour(pixel.0)).collect();
         Ok(Self {
             url: url.to_owned(),

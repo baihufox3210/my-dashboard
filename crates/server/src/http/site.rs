@@ -7,6 +7,7 @@ use crate::db::guestbook::{self, ANONYMOUS, Entry, Message};
 use crate::db::posts::Kind;
 use crate::db::visits::{self, Reactions, Visit, voter};
 use crate::error::{Error, Result};
+use crate::library::{self, Library};
 use crate::pages::layout::View;
 use crate::pages::public::{self, Filter, Typed};
 use crate::pages::sign_in;
@@ -14,6 +15,7 @@ use axum::Json;
 use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::{MethodRouter, get};
 use baihu_core::limits::REACTIONS;
 use baihu_core::sky::Sky;
 use baihu_core::time::DAY;
@@ -30,8 +32,8 @@ pub async fn view(app: Arc<App>, visitor: Visitor) -> Result<View> {
     Ok(View { library: app.library(), app, visitor, admin, now: crate::now() })
 }
 
-pub async fn home(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Html> {
-    Ok(public::home(&view(app, visitor).await?))
+pub fn page(draw: fn(&View) -> Html) -> MethodRouter<Arc<App>> {
+    get(move |State(app): State<Arc<App>>, visitor: Visitor| async move { Ok::<_, Error>(draw(&view(app, visitor).await?)) })
 }
 
 #[derive(Deserialize)]
@@ -40,75 +42,24 @@ pub struct FilterQuery {
     tag: Option<String>,
 }
 
-async fn list(app: Arc<App>, visitor: Visitor, kind: Kind, query: FilterQuery) -> Result<Html> {
-    let chosen = |value: &'_ Option<String>| value.clone().filter(|value| !value.is_empty());
-    let (category, tag) = (chosen(&query.category), chosen(&query.tag));
-    Ok(public::posts(&view(app, visitor).await?, kind, &Filter { category: category.as_deref(), tag: tag.as_deref() }))
+pub fn list(kind: Kind) -> MethodRouter<Arc<App>> {
+    get(move |State(app): State<Arc<App>>, visitor: Visitor, Query(query): Query<FilterQuery>| async move {
+        let [category, tag] = [&query.category, &query.tag].map(|value| value.as_deref().filter(|value| !value.is_empty()));
+        Ok::<_, Error>(public::posts(&view(app, visitor).await?, kind, &Filter { category, tag }))
+    })
 }
 
-pub async fn articles(State(app): State<Arc<App>>, visitor: Visitor, Query(query): Query<FilterQuery>) -> Result<Html> {
-    list(app, visitor, Kind::Article, query).await
-}
+type Find = for<'a> fn(&'a Library, Kind, &str) -> Option<&'a library::Entry>;
 
-pub async fn projects(State(app): State<Arc<App>>, visitor: Visitor, Query(query): Query<FilterQuery>) -> Result<Html> {
-    list(app, visitor, Kind::Project, query).await
-}
-
-pub async fn collections(State(app): State<Arc<App>>, visitor: Visitor, Query(query): Query<FilterQuery>) -> Result<Html> {
-    list(app, visitor, Kind::Collection, query).await
-}
-
-async fn reading(app: Arc<App>, visitor: Visitor, kind: Kind, id: &str, short: bool) -> Result<Html> {
-    let library = app.library();
-    let entry = if short { library.find_short(kind, id) } else { library.find(kind, id) }.ok_or_else(Error::not_found)?;
-    let (post, voter) = (entry.post.id.clone(), voter(&app.secret, &visitor.ip.to_string()));
-    let reactions = app.db.read(move |c| visits::reactions(c, &post, &voter)).await?;
-    let view = view(app, visitor).await?;
-    Ok(if kind == Kind::Collection { public::collection(&view, entry, &reactions) } else { public::reading(&view, entry, &reactions) })
-}
-
-pub async fn article(State(app): State<Arc<App>>, visitor: Visitor, Path(id): Path<String>) -> Result<Html> {
-    reading(app, visitor, Kind::Article, &id, false).await
-}
-
-pub async fn project(State(app): State<Arc<App>>, visitor: Visitor, Path(id): Path<String>) -> Result<Html> {
-    reading(app, visitor, Kind::Project, &id, false).await
-}
-
-pub async fn collection(State(app): State<Arc<App>>, visitor: Visitor, Path(id): Path<String>) -> Result<Html> {
-    reading(app, visitor, Kind::Collection, &id, false).await
-}
-
-pub async fn short_article(State(app): State<Arc<App>>, visitor: Visitor, Path(code): Path<String>) -> Result<Html> {
-    reading(app, visitor, Kind::Article, &code, true).await
-}
-
-pub async fn short_project(State(app): State<Arc<App>>, visitor: Visitor, Path(code): Path<String>) -> Result<Html> {
-    reading(app, visitor, Kind::Project, &code, true).await
-}
-
-pub async fn short_collection(State(app): State<Arc<App>>, visitor: Visitor, Path(code): Path<String>) -> Result<Html> {
-    reading(app, visitor, Kind::Collection, &code, true).await
-}
-
-pub async fn friends(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Html> {
-    Ok(public::friends(&view(app, visitor).await?))
-}
-
-pub async fn about(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Html> {
-    Ok(public::about(&view(app, visitor).await?))
-}
-
-pub async fn colophon(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Html> {
-    Ok(public::colophon(&view(app, visitor).await?))
-}
-
-pub async fn certificate(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Html> {
-    Ok(public::certificate(&view(app, visitor).await?))
-}
-
-pub async fn panel(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Html> {
-    Ok(public::panel(&view(app, visitor).await?))
+pub fn post(kind: Kind, find: Find) -> MethodRouter<Arc<App>> {
+    get(move |State(app): State<Arc<App>>, visitor: Visitor, Path(id): Path<String>| async move {
+        let library = app.library();
+        let entry = find(&library, kind, &id).ok_or_else(Error::not_found)?;
+        let (post, voter) = (entry.post.id.clone(), voter(&app.secret, &visitor.ip.to_string()));
+        let reactions = app.db.read(move |c| visits::reactions(c, &post, &voter)).await?;
+        let draw = if kind == Kind::Collection { public::collection } else { public::reading };
+        Ok::<_, Error>(draw(&view(app, visitor).await?, entry, &reactions))
+    })
 }
 
 #[derive(Deserialize)]

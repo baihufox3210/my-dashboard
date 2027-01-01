@@ -1,4 +1,5 @@
 use crate::error::{Error, Result};
+use axum::http::StatusCode;
 use baihu_core::time::MINUTE;
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv6Addr};
@@ -48,7 +49,7 @@ impl Limits {
         match entries.get(&(action, network(address))) {
             Some((count, until)) if *until > now && *count >= most => {
                 let minutes = (until - now + MINUTE - 1) / MINUTE;
-                Err(Error::too_many(format!("太快了，請等 {minutes} 分鐘再試。")))
+                Err(Error::new(StatusCode::TOO_MANY_REQUESTS, format!("太快了，請等 {minutes} 分鐘再試。")))
             }
             _ => Ok(()),
         }

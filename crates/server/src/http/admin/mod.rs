@@ -8,6 +8,7 @@ use super::session::{Admin, guard};
 use super::site::view;
 use super::visitor::Visitor;
 use crate::app::App;
+use crate::db::content::List;
 use crate::db::{self, guestbook, posts as saved, visits as counted};
 use crate::error::{Error, Result};
 use crate::pages::admin::overview::{Facts, overview};
@@ -36,10 +37,10 @@ pub fn routes(app: &Arc<App>) -> Router<Arc<App>> {
         .route("/admin/guestbook", get(content::guestbook))
         .route("/admin/guestbook/{id}", post(content::answer))
         .route("/admin/friends", get(content::friends).post(content::add_friend))
-        .route("/admin/friends/order", post(content::order_friends))
+        .route("/admin/friends/order", content::order(List::Friends))
         .route("/admin/friends/{id}", post(content::change_friend))
         .route("/admin/music", get(content::music).post(content::add_songs))
-        .route("/admin/music/order", post(content::order_songs))
+        .route("/admin/music/order", content::order(List::Tracks))
         .route("/admin/music/{id}", post(content::change_song))
         .route("/admin/profile", get(content::profile).post(content::save_profile))
         .route("/admin/wallpaper", get(content::wallpaper).post(content::save_wallpaper))

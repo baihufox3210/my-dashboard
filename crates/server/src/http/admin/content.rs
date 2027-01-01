@@ -8,6 +8,7 @@ use crate::db::guestbook as messages;
 use crate::db::posts::{split_tags, too_long};
 use crate::db::record;
 use crate::error::{Error, Result};
+use crate::hash::sha256;
 use crate::jobs;
 use crate::media::audio;
 use crate::pages::admin::lists::{self, Refused};
@@ -16,13 +17,14 @@ use crate::uploads::{Expected, keep};
 use crate::wallpaper::{self, Device, Wallpaper};
 use axum::Json;
 use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use axum::routing::{MethodRouter, post};
 use baihu_core::crop::{CENTER, Crop};
 use baihu_core::limits;
 use maud::Html;
 use serde::Deserialize;
 use serde_json::json;
-use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -62,11 +64,7 @@ pub async fn answer(
         let key = if reply.is_empty() { "unreplied" } else { "replied" };
         (key, app.db.write(move |c| messages::answer(c, &id, &reply, crate::now())).await?)
     };
-    if found {
-        Ok(done(&visitor, &path, key))
-    } else {
-        Err(Error::new(axum::http::StatusCode::NOT_FOUND, "這則留言已經不在了。"))
-    }
+    if found { Ok(done(&visitor, &path, key)) } else { Err(Error::new(StatusCode::NOT_FOUND, "這則留言已經不在了。")) }
 }
 
 async fn picture(app: &Arc<App>, sent: &mut Sent, name: &str) -> Result<String> {
@@ -136,7 +134,7 @@ pub async fn add_friend(State(app): State<Arc<App>>, visitor: Visitor, sent: Sen
 pub async fn change_friend(State(app): State<Arc<App>>, visitor: Visitor, Path(id): Path<String>, sent: Sent) -> Result<Response> {
     let library = app.library();
     let friend = library.friends.iter().find(|friend| friend.id == id);
-    let friend = friend.ok_or_else(|| Error::new(axum::http::StatusCode::NOT_FOUND, "這位朋友已經不在名單上了。"))?;
+    let friend = friend.ok_or_else(|| Error::new(StatusCode::NOT_FOUND, "這位朋友已經不在名單上了。"))?;
     let ids = library.friends.iter().map(|friend| friend.id.clone()).collect();
     match sent.get("do") {
         Some("delete") => {
@@ -169,19 +167,13 @@ async fn shift(app: &Arc<App>, visitor: &Visitor, list: List, mut ids: Vec<Strin
     Ok(done(visitor, list_path(list), "moved"))
 }
 
-async fn order(app: Arc<App>, visitor: Visitor, list: List, sent: &Sent) -> Result<Response> {
-    let ids: Vec<String> = sent.text("ids").split(',').filter(|id| !id.is_empty()).map(str::to_owned).collect();
-    app.db.write(move |c| content::reorder(c, list, &ids)).await?;
-    app.refresh().await?;
-    Ok(done(&visitor, list_path(list), "moved"))
-}
-
-pub async fn order_friends(State(app): State<Arc<App>>, visitor: Visitor, sent: Sent) -> Result<Response> {
-    order(app, visitor, List::Friends, &sent).await
-}
-
-pub async fn order_songs(State(app): State<Arc<App>>, visitor: Visitor, sent: Sent) -> Result<Response> {
-    order(app, visitor, List::Tracks, &sent).await
+pub fn order(list: List) -> MethodRouter<Arc<App>> {
+    post(move |State(app): State<Arc<App>>, visitor: Visitor, sent: Sent| async move {
+        let ids: Vec<String> = sent.text("ids").split(',').filter(|id| !id.is_empty()).map(str::to_owned).collect();
+        app.db.write(move |c| content::reorder(c, list, &ids)).await?;
+        app.refresh().await?;
+        Ok::<_, Error>(done(&visitor, list_path(list), "moved"))
+    })
 }
 
 pub async fn music(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Html> {
@@ -189,7 +181,7 @@ pub async fn music(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Html
 }
 
 async fn add_song(app: &Arc<App>, file: SentFile) -> Result<Option<Track>> {
-    let fingerprint: String = Sha256::digest(&file.bytes).iter().map(|byte| format!("{byte:02x}")).collect();
+    let fingerprint = sha256(&file.bytes, 32);
     let known = fingerprint.clone();
     if app.db.read(move |c| Ok(content::tracks(c)?.iter().any(|track| track.fingerprint == known))).await? {
         return Ok(None);
@@ -243,7 +235,7 @@ pub async fn add_songs(State(app): State<Arc<App>>, visitor: Visitor, sent: Sent
 pub async fn change_song(State(app): State<Arc<App>>, visitor: Visitor, Path(id): Path<String>, sent: Sent) -> Result<Response> {
     let library = app.library();
     let track = library.tracks.iter().find(|track| track.id == id);
-    let track = track.ok_or_else(|| Error::new(axum::http::StatusCode::NOT_FOUND, "這首歌已經不在了。"))?;
+    let track = track.ok_or_else(|| Error::new(StatusCode::NOT_FOUND, "這首歌已經不在了。"))?;
     let ids = library.tracks.iter().map(|track| track.id.clone()).collect();
     match sent.get("do") {
         Some("delete") => {

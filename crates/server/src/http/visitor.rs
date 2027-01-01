@@ -2,11 +2,11 @@ use crate::app::App;
 use crate::config::Config;
 use crate::error::Error;
 use crate::geo::Hints;
+use crate::hash::sha256;
 use axum::extract::{ConnectInfo, FromRequestParts, Request};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, header};
 use baihu_core::sky::Sky;
-use sha2::{Digest, Sha256};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 pub const SESSION_COOKIE: &str = "admin_session";
@@ -74,7 +74,7 @@ fn arrives(headers: &HeaderMap) -> bool {
 }
 
 pub fn hash_token(token: &str) -> String {
-    Sha256::digest(token).iter().map(|byte| format!("{byte:02x}")).collect()
+    sha256(token, 32)
 }
 
 impl Visitor {

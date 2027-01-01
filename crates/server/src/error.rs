@@ -22,10 +22,6 @@ impl Error {
         Self::new(StatusCode::NOT_FOUND, "找不到這個頁面。")
     }
 
-    pub fn too_many(message: impl Into<String>) -> Self {
-        Self::new(StatusCode::TOO_MANY_REQUESTS, message)
-    }
-
     pub fn internal(cause: impl std::fmt::Display) -> Self {
         tracing::error!("{cause}");
         Self::new(StatusCode::INTERNAL_SERVER_ERROR, "伺服器出了點問題，請稍後再試一次。")

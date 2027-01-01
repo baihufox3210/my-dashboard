@@ -1,5 +1,5 @@
 use crate::error::{Error, Result};
-use crate::media::font::hash;
+use crate::hash;
 use crate::media::pictures::{self, Variant};
 use baihu_core::crop::Crop;
 use baihu_core::time::DAY;
@@ -68,7 +68,7 @@ impl Faces {
         let shape = pictures::shape(picture).filter(|shape| shape.width.max(shape.height) <= WIDEST);
         shape.ok_or_else(|| Error::internal("not a picture of this size"))?;
         let small = Variant { width: WIDTH, frame: Some((Crop::default(), 1.0)) }.render(picture)?;
-        let file = format!("{login}.{}", hash(&small));
+        let file = format!("{login}.{}", hash::short(&small));
         let mut known = self.known_mut();
         std::fs::create_dir_all(&self.directory)?;
         let part = self.directory.join(format!("{file}.part"));

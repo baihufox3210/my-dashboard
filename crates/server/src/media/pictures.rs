@@ -50,7 +50,7 @@ pub struct Shape {
 fn animated(bytes: &[u8], mime: &str) -> bool {
     match mime {
         "image/gif" => {
-            GifDecoder::new(Cursor::new(bytes)).is_ok_and(|decoder| decoder.into_frames().take(2).filter(|frame| frame.is_ok()).count() > 1)
+            GifDecoder::new(Cursor::new(bytes)).is_ok_and(|decoder| decoder.into_frames().take(2).filter(Result::is_ok).count() > 1)
         }
         "image/webp" => WebPDecoder::new(Cursor::new(bytes)).is_ok_and(|decoder| decoder.has_animation()),
         "image/png" => PngDecoder::new(Cursor::new(bytes)).is_ok_and(|decoder| decoder.is_apng().unwrap_or(false)),
@@ -70,7 +70,7 @@ pub fn shape(bytes: &[u8]) -> Option<Shape> {
     Some(Shape { width, height, animated: animated(bytes, mime) })
 }
 
-fn decode(bytes: &[u8]) -> Result<DynamicImage> {
+pub fn decode(bytes: &[u8]) -> Result<DynamicImage> {
     let unreadable = |_| Error::invalid("讀不出這張圖片，檔案可能壞掉了。請用 JPEG、PNG、WebP 或 GIF。");
     let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
     let mut limits = Limits::default();
@@ -230,10 +230,6 @@ impl Variant {
         let target = self.width.min(part.width()).max(1);
         part.resize_exact(target, (f64::from(target) / ratio).round().max(1.0) as u32, FilterType::CatmullRom)
     }
-}
-
-pub fn open(bytes: &[u8]) -> Result<DynamicImage> {
-    decode(bytes)
 }
 
 pub fn resizable(mime: &str) -> bool {

@@ -13,8 +13,12 @@ mod tests;
 pub mod visitor;
 
 use crate::app::App;
+use crate::assets;
+use crate::db::posts::Kind;
 use crate::eggs;
 use crate::error::Error;
+use crate::hash::sha256;
+use crate::library::Library;
 use crate::pages::layout::name_of;
 use crate::pages::public;
 use axum::Router;
@@ -24,7 +28,6 @@ use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
-use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tower_http::catch_panic::CatchPanicLayer;
@@ -47,27 +50,27 @@ pub fn router(app: Arc<App>) -> Router {
             .and(NotForContentType::const_new("application/pdf")),
     );
     Router::new()
-        .route("/", get(site::home))
-        .route("/blog", get(site::articles))
-        .route("/blog/post/{id}", get(site::article))
-        .route("/b/{code}", get(site::short_article))
-        .route("/blog/collections", get(site::collections))
-        .route("/blog/collections/{id}", get(site::collection))
-        .route("/c/{code}", get(site::short_collection))
-        .route("/projects", get(site::projects))
-        .route("/projects/{id}", get(site::project))
-        .route("/p/{code}", get(site::short_project))
-        .route("/friends", get(site::friends))
-        .route("/about", get(site::about))
+        .route("/", site::page(public::home))
+        .route("/blog", site::list(Kind::Article))
+        .route("/blog/post/{id}", site::post(Kind::Article, Library::find))
+        .route("/b/{code}", site::post(Kind::Article, Library::find_short))
+        .route("/blog/collections", site::list(Kind::Collection))
+        .route("/blog/collections/{id}", site::post(Kind::Collection, Library::find))
+        .route("/c/{code}", site::post(Kind::Collection, Library::find_short))
+        .route("/projects", site::list(Kind::Project))
+        .route("/projects/{id}", site::post(Kind::Project, Library::find))
+        .route("/p/{code}", site::post(Kind::Project, Library::find_short))
+        .route("/friends", site::page(public::friends))
+        .route("/about", site::page(public::about))
         .route("/guestbook", get(site::guestbook).post(site::send_message))
         .route("/guestbook/github", get(github::start))
         .route("/guestbook/github/back", get(github::back))
         .route("/guestbook/github/in", get(github::sign_in))
         .route("/guestbook/github/out", post(github::sign_out))
         .route("/search", get(site::search))
-        .route("/colophon", get(site::colophon))
-        .route("/certificate", get(site::certificate))
-        .route("/panel", get(site::panel))
+        .route("/colophon", site::page(public::colophon))
+        .route("/certificate", site::page(public::certificate))
+        .route("/panel", site::page(public::panel))
         .route("/sky", post(site::choose_sky))
         .route("/react/{id}", post(site::react))
         .route("/api/here", post(site::sign_of_life))
@@ -82,13 +85,13 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/font/{name}", get(files::font))
         .route("/style/{name}", get(files::style))
         .route("/app/{name}", get(files::app))
-        .route("/icon.png", get(files::icon))
-        .route("/favicon.png", get(files::favicon))
-        .route("/favicon.ico", get(files::favicon))
-        .route("/eggs/xkcd-327-bobby-tables.jpg", get(files::comic))
-        .route("/eggs/padoru.webp", get(files::padoru))
-        .route("/google9c172585145d0cb6.html", get(files::google_verification))
-        .route("/.well-known/assetlinks.json", get(files::asset_links))
+        .route("/icon.png", files::fixed(assets::ICON, "image/png"))
+        .route("/favicon.png", files::fixed(assets::FAVICON, "image/png"))
+        .route("/favicon.ico", files::fixed(assets::FAVICON, "image/png"))
+        .route("/eggs/xkcd-327-bobby-tables.jpg", files::fixed(assets::COMIC, "image/jpeg"))
+        .route("/eggs/padoru.webp", files::fixed(assets::PADORU, "image/webp"))
+        .route("/google9c172585145d0cb6.html", files::fixed(assets::GOOGLE, "text/html; charset=utf-8"))
+        .route("/.well-known/assetlinks.json", files::fixed(assets::ASSET_LINKS, "application/json"))
         .route("/robots.txt", get(feeds::robots))
         .route("/sitemap.xml", get(feeds::sitemap))
         .route("/feed.xml", get(feeds::feed))
@@ -188,9 +191,8 @@ async fn problems(State(app): State<Arc<App>>, visitor: Visitor, request: Reques
     if !visitor.wants_page {
         return (status, axum::Json(serde_json::json!({ "error": message }))).into_response();
     }
-    let view = match site::view(app, visitor).await {
-        Ok(view) => view,
-        Err(_) => return (status, message).into_response(),
+    let Ok(view) = site::view(app, visitor).await else {
+        return (status, message).into_response();
     };
     let page = if status == StatusCode::NOT_FOUND && eggs::scanner_path(&path) {
         public::trap(&view, &path)
@@ -259,7 +261,7 @@ async fn revalidate(State(app): State<Arc<App>>, visitor: Visitor, request: Requ
     let Ok(bytes) = to_bytes(body, usize::MAX).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    let hash: String = Sha256::digest(&bytes).iter().take(12).map(|byte| format!("{byte:02x}")).collect();
+    let hash = sha256(&bytes, 12);
     let tag = format!("W/\"{hash}\"");
     let matches = known.is_some_and(|known| known.to_str().is_ok_and(|known| known.split(',').any(|other| other.trim() == tag)));
     if let Ok(value) = HeaderValue::from_str(&tag) {

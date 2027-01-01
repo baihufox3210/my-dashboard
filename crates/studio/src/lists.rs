@@ -131,7 +131,7 @@ impl Order {
                 _ => return,
             };
             event.prevent_default();
-            if order.step(&row, down).is_some() {
+            if Self::step(&row, down).is_some() {
                 grip.focus();
                 let rows = order.list.all(".row-item");
                 let at = rows.iter().position(|other| other.is_same_node(Some(&row))).unwrap_or_default();
@@ -143,7 +143,7 @@ impl Order {
         .forever();
     }
 
-    fn step(&self, row: &Element, down: bool) -> Option<f64> {
+    fn step(row: &Element, down: bool) -> Option<f64> {
         let other =
             if down { row.next_element_sibling() } else { row.previous_element_sibling() }.filter(|other| other.has_class("row-item"))?;
         let before = other.get_bounding_client_rect().top();
@@ -156,7 +156,6 @@ impl Order {
             let _ = other.html().offset_height();
             other.css("transition", "translate .16s ease-out");
             other.css("translate", "0 0");
-            let other = other.clone();
             after(180, move || {
                 other.css("transition", "");
                 other.css("translate", "");
@@ -177,7 +176,7 @@ impl Order {
             if way.abs() < next.get_bounding_client_rect().height() / 2.0 {
                 break;
             }
-            let Some(moved) = self.step(&held.row, way > 0.0) else { break };
+            let Some(moved) = Self::step(&held.row, way > 0.0) else { break };
             held.from += moved;
         }
         held.row.css("translate", &format!("0 {:.1}px", at - held.from));

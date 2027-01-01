@@ -4,11 +4,13 @@ use crate::db::content::{self, Friend, Site, Track, Upload, upload_name};
 use crate::db::posts::{self, Kind, Post};
 use crate::error::Result;
 use crate::figures;
+use crate::hash;
 use crate::media::font::Subset;
+use crate::media::pictures;
 use crate::media::pictures::Variant;
-use crate::media::{font, pictures};
 use crate::pages::figures::draw;
 use crate::wallpaper::{self, Wall, Wallpaper};
+use axum::body::Bytes;
 use baihu_core::achievements::BIG_WORDS;
 use baihu_core::crop::{COVER_RATIO, Crop};
 use baihu_core::markdown::{self, Heading, Options, Picture};
@@ -30,6 +32,7 @@ pub struct Entry {
     pub headings: Vec<Heading>,
     pub excerpt: String,
     pub stats: Stats,
+    plain: String,
     haystack: String,
 }
 
@@ -64,7 +67,7 @@ impl Signer {
 
     fn sign(&self, file: &str, name: &str) -> String {
         let inner = Sha256::digest(format!("{}|{file}|{name}", self.0));
-        Sha256::digest([self.0.as_bytes(), &inner[..]].concat()).iter().take(6).map(|byte| format!("{byte:02x}")).collect()
+        hash::short([self.0.as_bytes(), &inner[..]].concat())
     }
 
     pub fn address(&self, upload: &Upload, variant: Variant) -> String {
@@ -94,7 +97,7 @@ pub struct Library {
     pub wallpaper: Option<Wallpaper>,
     pub wall: Option<Wall>,
     pub font: Subset,
-    pub styles: (String, Vec<u8>),
+    pub styles: (String, Bytes),
     pub signer: Signer,
 }
 
@@ -128,6 +131,7 @@ impl Library {
                 haystack: [&f.title, &f.category, &f.tags.join(" "), &f.summary, &f.seo_title, &plain]
                     .map(|part| part.to_lowercase())
                     .join("\n"),
+                plain: text::squeeze(&plain),
                 html: page.html,
                 headings: page.headings,
                 post,
@@ -152,7 +156,7 @@ impl Library {
         titles.extend(friends.iter().map(|friend| friend.name.as_str()));
         let font = Subset::new(titles.into_iter().map(str::to_owned))?;
         let css = stylesheet(&font.hash, wallpaper.as_ref());
-        let styles = (font::hash(css.as_bytes()), crate::assets::pack(css.as_bytes(), 9));
+        let styles = (hash::short(&css), crate::assets::pack(css.as_bytes(), 9, 22).into());
         let wall = wallpaper.as_ref().map(|wallpaper| wallpaper::wall(wallpaper, &uploads, signer));
         Ok(Self {
             articles,
@@ -245,7 +249,7 @@ impl Library {
     pub fn card_address(&self, entry: &Entry) -> String {
         let f = &entry.post.fields;
         let parts = format!("{}|{}|{}|{}|{}", f.title, f.cover, f.cover_x, f.cover_y, self.site.site_name);
-        format!("/card/{}/{}.jpg", entry.post.id, font::hash(parts.as_bytes()))
+        format!("/card/{}/{}.jpg", entry.post.id, hash::short(parts))
     }
 
     pub fn search(&self, query: &str) -> Vec<Hit<'_>> {
@@ -266,7 +270,7 @@ impl Library {
                 (
                     score,
                     entry.post.published_at,
-                    Hit { entry, snippet: snippet(&f.body, &words).unwrap_or_else(|| text::shorten(&entry.excerpt, 70)) },
+                    Hit { entry, snippet: snippet(&entry.plain, &words).unwrap_or_else(|| text::shorten(&entry.excerpt, 70)) },
                 )
             })
             .collect();
@@ -318,8 +322,7 @@ fn inline(uploads: &HashMap<String, Upload>, signer: &Signer, url: &str) -> Opti
     Some(picture)
 }
 
-fn snippet(body: &str, words: &[String]) -> Option<String> {
-    let plain = text::squeeze(&markdown::plain(body));
+fn snippet(plain: &str, words: &[String]) -> Option<String> {
     let lower = plain.to_lowercase();
     let at = words.iter().filter_map(|word| lower.find(word.as_str())).min()?;
     let start = lower[..at].chars().count().saturating_sub(18);

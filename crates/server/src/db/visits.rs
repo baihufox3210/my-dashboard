@@ -1,8 +1,8 @@
 use super::{meta, set_meta};
+use crate::hash::sha256;
 use baihu_core::limits::REACTIONS;
 use baihu_core::time::{DAY, day_key, day_start, local_day};
 use rusqlite::{Connection, OptionalExtension, Row};
-use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 
 const TOTAL: &str = "lifetime_views";
@@ -266,7 +266,7 @@ pub struct Reactions {
 }
 
 pub fn voter(secret: &str, ip: &str) -> String {
-    Sha256::digest(format!("{secret}|reaction|{ip}")).iter().take(16).map(|byte| format!("{byte:02x}")).collect()
+    sha256(format!("{secret}|reaction|{ip}"), 16)
 }
 
 pub fn reactions(connection: &Connection, post_id: &str, voter: &str) -> rusqlite::Result<Reactions> {

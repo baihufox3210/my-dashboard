@@ -6,10 +6,11 @@ use crate::error::{Error, Result};
 use crate::library::Entry;
 use crate::media::font::PACKED;
 use crate::media::{card, moon, pictures};
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::extract::{Path, Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use axum::routing::{MethodRouter, get};
 use baihu_core::astro::moon_phase;
 use baihu_core::text::shorten;
 use std::path::PathBuf;
@@ -23,8 +24,8 @@ const NEVER: &str = "no-store";
 
 const OUTDATED: &str = "if(Date.now()-(sessionStorage.renewed??0)>6e4){sessionStorage.renewed=Date.now();location.reload()}\n";
 
-fn file(bytes: Vec<u8>, mime: &'static str, cache: &'static str) -> Response {
-    ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, cache)], bytes).into_response()
+fn file(bytes: impl Into<Body>, mime: &'static str, cache: &'static str) -> Response {
+    ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, cache)], bytes.into()).into_response()
 }
 
 pub fn attachment(bytes: Vec<u8>, name: &str) -> Response {
@@ -32,13 +33,13 @@ pub fn attachment(bytes: Vec<u8>, name: &str) -> Response {
     ([(header::CONTENT_TYPE, "application/octet-stream".to_owned()), (header::CONTENT_DISPOSITION, disposition)], bytes).into_response()
 }
 
-fn packed(visitor: &Visitor, bytes: &[u8], mime: &'static str, current: bool) -> Response {
+fn packed(visitor: &Visitor, bytes: Bytes, mime: &'static str, current: bool) -> Response {
     let cache = if current { FOREVER } else { NEVER };
     let headers = [(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, cache), (header::VARY, "accept-encoding")];
     if visitor.accepts_brotli {
-        (headers, [(header::CONTENT_ENCODING, "br")], bytes.to_vec()).into_response()
+        (headers, [(header::CONTENT_ENCODING, "br")], bytes).into_response()
     } else {
-        (headers, assets::unpack(bytes)).into_response()
+        (headers, assets::unpack(&bytes)).into_response()
     }
 }
 
@@ -124,16 +125,16 @@ pub async fn site_card(State(app): State<Arc<App>>) -> Result<Response> {
 pub async fn font(State(app): State<Arc<App>>, visitor: Visitor, Path(name): Path<String>) -> Result<Response> {
     let wanted = name.strip_suffix(".ttf").ok_or_else(Error::not_found)?;
     if wanted.starts_with("all-") {
-        return Ok(packed(&visitor, PACKED, "font/ttf", assets::WHOLE_FONT.contains(&name)));
+        return Ok(packed(&visitor, Bytes::from_static(PACKED), "font/ttf", assets::WHOLE_FONT.contains(&name)));
     }
     let font = &app.library().font;
-    Ok(packed(&visitor, &font.packed, "font/ttf", wanted == font.hash))
+    Ok(packed(&visitor, font.packed.clone(), "font/ttf", wanted == font.hash))
 }
 
 pub async fn app(visitor: Visitor, Path(name): Path<String>) -> Result<Response> {
     match assets::app_file(&name) {
-        Some((bytes, kind)) => Ok(packed(&visitor, bytes, kind, true)),
-        None if name.ends_with(".js") => Ok(file(OUTDATED.into(), "text/javascript; charset=utf-8", NEVER)),
+        Some((bytes, kind)) => Ok(packed(&visitor, Bytes::from_static(bytes), kind, true)),
+        None if name.ends_with(".js") => Ok(file(OUTDATED, "text/javascript; charset=utf-8", NEVER)),
         None => Err(Error::not_found()),
     }
 }
@@ -143,29 +144,9 @@ pub async fn style(State(app): State<Arc<App>>, visitor: Visitor, Path(name): Pa
     let library = app.library();
     let desk = wanted.strip_prefix("desk-");
     let (hash, sheet) = if desk.is_some() { &*assets::DESK } else { &library.styles };
-    Ok(packed(&visitor, sheet, "text/css; charset=utf-8", desk.unwrap_or(wanted) == hash))
+    Ok(packed(&visitor, sheet.clone(), "text/css; charset=utf-8", desk.unwrap_or(wanted) == hash))
 }
 
-pub async fn icon() -> Response {
-    file(assets::ICON.to_vec(), "image/png", A_DAY)
-}
-
-pub async fn favicon() -> Response {
-    file(assets::FAVICON.to_vec(), "image/png", A_DAY)
-}
-
-pub async fn comic() -> Response {
-    file(assets::COMIC.to_vec(), "image/jpeg", A_DAY)
-}
-
-pub async fn padoru() -> Response {
-    file(assets::PADORU.to_vec(), "image/webp", A_DAY)
-}
-
-pub async fn asset_links() -> Response {
-    file(assets::ASSET_LINKS.to_vec(), "application/json", A_DAY)
-}
-
-pub async fn google_verification() -> Response {
-    file(assets::GOOGLE.to_vec(), "text/html; charset=utf-8", A_DAY)
+pub fn fixed(bytes: &'static [u8], mime: &'static str) -> MethodRouter<Arc<App>> {
+    get(move || async move { file(bytes, mime, A_DAY) })
 }

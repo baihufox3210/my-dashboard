@@ -7,6 +7,7 @@ mod error;
 mod faces;
 mod figures;
 mod geo;
+mod hash;
 mod http;
 mod import;
 mod jobs;
