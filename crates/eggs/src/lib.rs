@@ -1,6 +1,3 @@
-//! Easter eggs: everything that is only here for fun. Fetched after a page has been open for a
-//! moment, so nobody waits for them.
-
 mod achievements;
 mod adventure;
 mod certificate;
@@ -45,7 +42,6 @@ fn start() {
     hear();
 }
 
-/// The pages say what happened; see `baihu_dom::announce`.
 fn hear() {
     for what in announced() {
         match what.as_str() {
@@ -57,7 +53,6 @@ fn hear() {
     }
 }
 
-/// Runs for every page, whether it was loaded or opened in place.
 fn opened() {
     let path = window().location().pathname().unwrap_or_default();
     let page = match path.as_str() {
@@ -93,7 +88,6 @@ fn read() {
     }
 }
 
-/// Once per visit, on the front page.
 fn season() {
     let (today, moon) = (taipei(now()), lunar_date(now()));
     let (name, effect) = if moon.month == 1 && moon.day <= 15 && !moon.leap {

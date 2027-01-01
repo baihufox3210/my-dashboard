@@ -1,5 +1,3 @@
-//! Who came, from where, and what they read.
-
 use super::charts::{Bar, Column, bars, columns};
 use super::overview::daily_columns;
 use super::{Tab, desk, log_link, moment};
@@ -50,7 +48,6 @@ fn device_name(key: &str) -> &str {
     }
 }
 
-/// The title of a post, also when it is not online any more.
 fn post_name(library: &Library, id: &str) -> String {
     library.entries().find(|entry| entry.post.id == id).map_or_else(|| "已經拿掉的內容".to_owned(), |entry| entry.post.fields.title.clone())
 }
@@ -87,7 +84,6 @@ fn change(report: &Report, days: i64) -> String {
     }
 }
 
-/// The numbers in two sentences.
 fn summary(report: &Report, days: i64) -> Html {
     let tracked: i64 = report.hourly.iter().sum();
     let strong = |value: i64| html! { b { (thousands(value)) } };

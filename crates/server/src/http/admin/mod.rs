@@ -1,5 +1,3 @@
-//! What the owner can do. Forms answer with a redirect, or with JSON when a script sent them.
-
 mod content;
 mod posts;
 mod system;
@@ -10,6 +8,7 @@ use super::session::{Admin, guard};
 use super::site::view;
 use super::visitor::Visitor;
 use crate::app::App;
+use crate::db::content::List;
 use crate::db::{self, guestbook, posts as saved, visits as counted};
 use crate::error::{Error, Result};
 use crate::pages::admin::overview::{Facts, overview};
@@ -24,7 +23,6 @@ use serde::Deserialize;
 use serde_json::json;
 use std::sync::Arc;
 
-/// The largest file allowed, and some room for the rest of the form.
 const UPLOAD_BYTES: usize = 34 * 1024 * 1024;
 
 pub fn routes(app: &Arc<App>) -> Router<Arc<App>> {
@@ -39,10 +37,10 @@ pub fn routes(app: &Arc<App>) -> Router<Arc<App>> {
         .route("/admin/guestbook", get(content::guestbook))
         .route("/admin/guestbook/{id}", post(content::answer))
         .route("/admin/friends", get(content::friends).post(content::add_friend))
-        .route("/admin/friends/order", post(content::order_friends))
+        .route("/admin/friends/order", content::order(List::Friends))
         .route("/admin/friends/{id}", post(content::change_friend))
         .route("/admin/music", get(content::music).post(content::add_songs))
-        .route("/admin/music/order", post(content::order_songs))
+        .route("/admin/music/order", content::order(List::Tracks))
         .route("/admin/music/{id}", post(content::change_song))
         .route("/admin/profile", get(content::profile).post(content::save_profile))
         .route("/admin/wallpaper", get(content::wallpaper).post(content::save_wallpaper))
@@ -53,20 +51,17 @@ pub fn routes(app: &Arc<App>) -> Router<Arc<App>> {
         .route("/admin/system/backup", post(system::back_up))
         .route("/admin/system/backup/{name}", get(system::download))
         .route("/admin/system/restore/{revision}", post(system::restore))
-        // Addresses of the previous version.
         .route("/blog/new", get(|| async { Redirect::permanent("/admin/new/article") }))
         .route("/blog/edit/{id}", get(posts::old_address))
         .layer(DefaultBodyLimit::max(UPLOAD_BYTES))
         .route_layer(from_fn_with_state(app.clone(), guard))
 }
 
-/// Back to a page of the admin, with a word about what happened.
 fn back(path: &str, done: &str) -> Response {
     let joint = if path.contains('?') { '&' } else { '?' };
     Redirect::to(&format!("{path}{joint}done={done}")).into_response()
 }
 
-/// `back` for people, a short answer for scripts.
 fn done(visitor: &Visitor, path: &str, key: &str) -> Response {
     if visitor.wants_page { back(path, key) } else { Json(json!({ "done": key })).into_response() }
 }
@@ -97,7 +92,6 @@ struct UploadQuery {
     kind: String,
 }
 
-/// One file, for scripts: answers with its address.
 async fn upload(State(app): State<Arc<App>>, _: Admin, Query(query): Query<UploadQuery>, mut sent: Sent) -> Result<Response> {
     let expected = Expected::from_key(&query.kind).ok_or_else(|| Error::invalid("不知道這是什麼檔案。"))?;
     let file = sent.take_file("file").ok_or_else(|| Error::invalid("沒有收到檔案。"))?;

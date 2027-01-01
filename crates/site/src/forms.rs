@@ -1,5 +1,3 @@
-//! Forms that are answered without leaving the page, and the portrait that talks.
-
 use crate::nav;
 use baihu_core::limits::REACTIONS;
 use baihu_core::text::thousands;
@@ -12,7 +10,6 @@ use std::cell::{Cell, RefCell};
 
 thread_local! {
     static TYPED: RefCell<Option<Timer>> = const { RefCell::new(None) };
-    /// How often the portrait was clicked in a row, and when it was last.
     static CLICKS: Cell<(u32, i64)> = const { Cell::new((0, 0)) };
     static BUBBLE: RefCell<Option<Timer>> = const { RefCell::new(None) };
 }

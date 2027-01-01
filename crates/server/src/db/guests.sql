@@ -1,4 +1,3 @@
--- Visitors who signed in with GitHub, so their messages carry their name. Without it a message is anonymous.
 ALTER TABLE guestbook ADD COLUMN github TEXT NOT NULL DEFAULT '';
 
 CREATE TABLE guest_sessions (

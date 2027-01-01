@@ -1,5 +1,3 @@
-//! Backups, devices that are signed in, and what the program knows about itself.
-
 use super::overview::activity_list;
 use super::{Tab, confirm, desk, log_link, megabytes, moment};
 use crate::db::Activity;
@@ -17,7 +15,6 @@ pub struct Backup {
 
 pub struct Facts {
     pub sessions: Vec<Session>,
-    /// Hash of the token of the session that is asking.
     pub token: String,
     pub backups: Vec<Backup>,
     pub deleted: Vec<SavedRevision>,
@@ -25,7 +22,6 @@ pub struct Facts {
     pub database: i64,
 }
 
-/// Sessions from before the move to this program have no details.
 fn device(session: &Session) -> Html {
     let known = !matches!(session.browser.as_str(), "" | "其他，其他");
     html! { @if known { (session.browser) } @else { "不明的裝置" } "，" @if !session.ip.is_empty() { (log_link(&session.ip)) "，" } }

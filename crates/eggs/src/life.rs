@@ -1,6 +1,3 @@
-//! Conway's Game of Life. The first generation is what is on the screen: every block of the
-//! page falls apart into cells.
-
 use crate::effects::{canvas, colours, screen, things};
 use baihu_dom::{Ext, after, body, every, random};
 use std::cell::RefCell;
@@ -28,7 +25,6 @@ impl Life {
         self.cells.iter().enumerate().filter(|(_, alive)| **alive).map(|(at, _)| (at % self.columns, at / self.columns))
     }
 
-    /// The edges are joined, so nothing ever leaves.
     pub fn step(&mut self) {
         let (columns, rows) = (self.columns, self.rows);
         let next = (0..self.cells.len()).map(|at| {
@@ -39,7 +35,6 @@ impl Life {
                     around += usize::from(self.cells[row % rows * columns + column % columns]);
                 }
             }
-            // `around` counts the cell itself as well.
             around == 3 || (around == 4 && self.cells[at])
         });
         self.cells = next.collect();

@@ -1,7 +1,3 @@
-//! What an account on GitHub did in the past year. The repository of its profile draws that once a
-//! day, so nobody needs a key for it: the server reads the numbers out of those pictures, and the
-//! page draws them its own way.
-
 use crate::db::Db;
 use crate::db::content::{save_setting, setting};
 use crate::error::Result;
@@ -10,36 +6,26 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 
 const KEY: &str = "github";
-/// The pictures change once a day, at a time that is not always the same.
 const FRESH: i64 = 3 * HOUR;
-/// Between two days in the picture with the snake.
 const STEP: f64 = 16.0;
-/// Nobody has more to say than this.
 const MOST: usize = 12;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Figures {
-    /// What was counted, and the result as it is written in the picture.
     pub numbers: Vec<(String, String)>,
-    /// Languages and their share in percent.
     pub languages: Vec<(String, f64)>,
-    /// How busy each day was, from 0 to 4.
     pub days: String,
-    /// The last of them, counted from 1970.
     pub until: i64,
     pub asked_at: i64,
 }
 
-/// By the name of the account in small letters.
 pub type Accounts = BTreeMap<String, Figures>;
 
 pub fn load(connection: &rusqlite::Connection) -> rusqlite::Result<Accounts> {
     Ok(setting(connection, KEY)?.and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default())
 }
 
-/// Asks for what is missing or old, and forgets accounts that nobody mentions any more. Says
-/// whether pages have something new to show. What there is stays when GitHub does not answer.
 pub fn renew(db: &Db, accounts: &[String], now: i64, fetch: impl Fn(&str) -> std::result::Result<Option<Vec<u8>>, String>) -> Result<bool> {
     let known = db.read_now(load)?;
     let mut kept = Accounts::new();
@@ -81,15 +67,12 @@ impl Figures {
             Ok::<String, String>(found.map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).unwrap_or_default())
         };
         let (days, weekday) = days(&picture("snake")?).unwrap_or_default();
-        // The picture only says which day of the week the last one is. The same days are still those
-        // of the first time they were here. GitHub's days end at midnight in Greenwich.
         let today = now.div_euclid(DAY);
         let until = old.filter(|old| old.days == days).map_or(today - (today + 4 - weekday).rem_euclid(7), |old| old.until);
         Ok(Self { numbers: numbers(&picture("overview")?), languages: languages(&picture("languages")?), days, until, asked_at: now })
     }
 }
 
-/// The words in a picture two by two, without its title in two languages.
 fn pairs(picture: &str) -> Vec<(String, String)> {
     let words = picture.split("<text").skip(1).filter_map(|part| {
         let inside = part.split_once('>')?.1.split_once("</text>")?.0;
@@ -114,10 +97,7 @@ fn languages(picture: &str) -> Vec<(String, f64)> {
     pairs(picture).into_iter().filter_map(|(name, text)| Some((name, share(&text)?))).collect()
 }
 
-/// How busy the days were, and the weekday of the last one, from 0 for a Sunday. Every column of the
-/// picture is a week.
 fn days(picture: &str) -> Option<(String, i64)> {
-    // `.c.c1f{fill:var(--c2);…}` says how busy the day was that this class belongs to.
     let rule = |rule: &str| {
         let (class, colour) = rule.split_once("{fill:var(--c")?;
         Some((class.to_owned(), colour.chars().next().filter(|c| ('0'..='4').contains(c))?))
@@ -144,7 +124,6 @@ mod tests {
         <text>過去一年貢獻</text></g><text>26 天</text><text>最長<tspan x=\"1\">連續</tspan></text></svg>";
     const LANGUAGES: &str = "<text>LANGUAGES</text><text>語言比例</text><text>Rust</text><text>64.9%</text><text>C&amp;C</text><text>3.6%</text><text>?</text><text>many</text>";
 
-    /// Two weeks and a day, as `Platane/snk` draws them.
     fn snake() -> String {
         let busy = [(0, 3, 1), (1, 0, 4), (2, 0, 2)];
         let rules: String =
@@ -189,7 +168,6 @@ mod tests {
             Ok(Some(picture.into_bytes()))
         };
         let accounts = ["Octocat".to_owned()];
-        // Wednesday, 23 December 2026
         let now = 20_810 * DAY + 5 * HOUR;
         assert!(renew(&db, &accounts, now, answer).unwrap());
         assert_eq!(asked.borrow().len(), 3);

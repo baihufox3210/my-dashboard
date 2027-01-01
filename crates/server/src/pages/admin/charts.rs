@@ -1,17 +1,12 @@
-//! Charts as HTML. Every one has a label under the pointer and its numbers in a table.
-
 use baihu_core::text::thousands;
 use maud::{Html, html};
 
 pub struct Column {
-    /// The whole name, for the label and the table.
     pub name: String,
-    /// Under the chart; empty for most columns when there are many.
     pub tick: String,
     pub values: Vec<i64>,
 }
 
-/// The distance between two lines of the axis and where it ends: three or four round steps.
 fn axis(most: i64) -> (i64, i64) {
     let most = most.max(1);
     let mut unit = 1;
@@ -25,7 +20,6 @@ fn axis(most: i64) -> (i64, i64) {
     }
 }
 
-/// Columns over time. `series` names what is counted; with more than one there is a legend.
 pub fn columns(title: &str, unit: &str, series: &[&str], items: &[Column]) -> Html {
     let most = items.iter().flat_map(|item| &item.values).copied().max().unwrap_or(0);
     let (step, top) = axis(most);
@@ -69,11 +63,9 @@ pub struct Bar {
     pub name: String,
     pub href: Option<String>,
     pub value: i64,
-    /// Shown under the pointer.
     pub note: String,
 }
 
-/// Bars that share one start, longest first.
 pub fn bars(title: &str, unit: &str, items: &[Bar]) -> Html {
     let most = items.iter().map(|item| item.value).max().unwrap_or(1).max(1);
     html! {

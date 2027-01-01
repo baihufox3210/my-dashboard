@@ -1,12 +1,9 @@
-//! Word counts and shortening that treat Chinese properly.
-
 pub fn is_cjk(c: char) -> bool {
     matches!(c as u32,
         0x3040..=0x30ff | 0x31f0..=0x31ff | 0x3400..=0x4dbf | 0x4e00..=0x9fff | 0xf900..=0xfaff
         | 0xac00..=0xd7af | 0x1100..=0x11ff | 0x3005..=0x3007 | 0x20000..=0x323af)
 }
 
-/// Full-width punctuation, which has no space around it in Chinese text.
 pub fn is_cjk_punctuation(c: char) -> bool {
     matches!(c, '\u{3000}'..='\u{3004}' | '\u{3008}'..='\u{3020}' | '\u{3030}' | '！'..='／' | '：'..='＠' | '［'..='｀' | '｛'..='･' | '—' | '…' | '‘'..='‟' | '·')
 }
@@ -17,7 +14,6 @@ pub struct Stats {
     pub minutes: usize,
 }
 
-/// Every CJK character is a word; other scripts count whole words.
 pub fn stats(text: &str) -> Stats {
     let (mut cjk, mut other, mut inside) = (0usize, 0usize, false);
     for c in text.chars() {
@@ -35,7 +31,6 @@ pub fn stats(text: &str) -> Stats {
     Stats { words: cjk + other, minutes: minutes.max(1) }
 }
 
-/// Collapses white space, dropping it between two CJK characters where a line break left it.
 pub fn squeeze(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut gap = false;
@@ -56,7 +51,6 @@ pub fn squeeze(text: &str) -> String {
     out
 }
 
-/// Cuts at `limit` characters, preferring the end of a sentence in the last third.
 pub fn shorten(text: &str, limit: usize) -> String {
     let chars: Vec<char> = text.chars().collect();
     if chars.len() <= limit {
@@ -73,8 +67,6 @@ pub fn shorten(text: &str, limit: usize) -> String {
     }
 }
 
-/// The lines of a text in large letters. They end where it pauses, and take in the next part as
-/// long as that makes them no longer than the longest part.
 pub fn verses(text: &str) -> Vec<&str> {
     let pause = |c: char| matches!(c, '，' | '。' | '！' | '？' | '；' | '：');
     let closes = |c: char| pause(c) || matches!(c, '」' | '』' | '）' | '》' | '〉' | '】' | '”' | '’' | '…' | '～');
@@ -101,7 +93,6 @@ pub fn verses(text: &str) -> Vec<&str> {
     verses
 }
 
-/// `1234567` becomes `1,234,567`.
 pub fn thousands(value: i64) -> String {
     let digits = value.unsigned_abs().to_string();
     let mut out = String::new();
@@ -114,7 +105,6 @@ pub fn thousands(value: i64) -> String {
     if value < 0 { format!("-{out}") } else { out }
 }
 
-/// Minutes and seconds of a song.
 pub fn clock(seconds: f64) -> String {
     let seconds = if seconds.is_finite() { seconds.max(0.0) as u64 } else { 0 };
     format!("{}:{:02}", seconds / 60, seconds % 60)

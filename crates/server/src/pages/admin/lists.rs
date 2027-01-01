@@ -1,5 +1,3 @@
-//! Friends and songs: lists whose order matters.
-
 use super::{Tab, confirm, desk, megabytes, picture_field};
 use crate::db::content::{Friend, Track, upload_name};
 use crate::pages::layout::{Fetched, View, framed};
@@ -7,8 +5,6 @@ use baihu_core::limits;
 use baihu_core::text::clock;
 use maud::{Html, html};
 
-/// Buttons for moving a row, for keyboards and for browsers without scripts. `studio` adds a
-/// handle for dragging.
 fn movers(index: usize, count: usize) -> Html {
     html! {
         span.movers {
@@ -18,7 +14,6 @@ fn movers(index: usize, count: usize) -> Html {
     }
 }
 
-/// What was typed into the form of one friend and why it was not accepted.
 pub struct Refused {
     pub friend: Friend,
     pub problem: String,

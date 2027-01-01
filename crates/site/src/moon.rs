@@ -1,22 +1,16 @@
-//! The moon in the menu on phones is a switch without a sign: a touch changes the sky, and holding
-//! it opens the terminal. It dims for a moment and says what it did.
-
 use crate::sky;
 use baihu_dom::web_sys::{Element, Event, MouseEvent, PointerEvent};
 use baihu_dom::{Ext, How, Timer, after, document, find, listen, on, within};
 use std::cell::{Cell, RefCell};
 
-/// Milliseconds until a touch counts as holding, and for how long the moon says something.
 const HOLD: i32 = 500;
 const TELL: i32 = 1_100;
-/// How far a finger that holds still may move.
 const SLIP: i32 = 12;
 
 thread_local! {
     static HOLDING: RefCell<Option<Timer>> = const { RefCell::new(None) };
     static TELLING: RefCell<Option<Timer>> = const { RefCell::new(None) };
     static FROM: Cell<(i32, i32)> = const { Cell::new((0, 0)) };
-    /// It was held for long enough. The click that some browsers send afterwards means nothing.
     static HELD: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -39,7 +33,6 @@ pub fn start() {
         }
     })
     .forever();
-    // Phones show their keyboard only for what happens when the finger leaves.
     on(&document(), "pointerup", |_: PointerEvent| {
         HOLDING.set(None);
         if HELD.get() {
@@ -48,7 +41,6 @@ pub fn start() {
         }
     })
     .forever();
-    // Otherwise the touch would become a click, which takes the cursor out of the terminal.
     on(&document(), "touchend", |event: Event| {
         if HELD.get() {
             event.prevent_default();
@@ -78,7 +70,6 @@ pub fn start() {
     .forever();
 }
 
-/// The moon is round, but its button is not. A key press has no place.
 fn touched(event: &MouseEvent) -> Option<Element> {
     let disc = within(event, "#menu .disc")?;
     let place = disc.get_bounding_client_rect();

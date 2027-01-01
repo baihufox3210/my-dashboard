@@ -1,5 +1,3 @@
-//! Civil time in Taiwan (UTC+8, no daylight saving). Instants are milliseconds since the Unix epoch.
-
 pub const MINUTE: i64 = 60_000;
 pub const HOUR: i64 = 60 * MINUTE;
 pub const DAY: i64 = 24 * HOUR;
@@ -13,11 +11,9 @@ pub struct Civil {
     pub hour: u32,
     pub minute: u32,
     pub second: u32,
-    /// 0 is Sunday.
     pub weekday: u32,
 }
 
-/// Days since 1970-01-01 for a Gregorian date (Howard Hinnant's algorithm).
 pub fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
     let y = if month <= 2 { year - 1 } else { year };
     let era = y.div_euclid(400);
@@ -39,12 +35,10 @@ pub fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (yoe + era * 400 + i64::from(month <= 2), month, day)
 }
 
-/// The Taiwanese calendar day an instant falls on, counted from 1970-01-01.
 pub fn local_day(ms: i64) -> i64 {
     (ms + OFFSET).div_euclid(DAY)
 }
 
-/// The instant a Taiwanese calendar day starts.
 pub fn day_start(day: i64) -> i64 {
     day * DAY - OFFSET
 }
@@ -68,7 +62,6 @@ pub fn taipei(ms: i64) -> Civil {
     split(ms + OFFSET)
 }
 
-/// `2026-12-22` for a day number.
 pub fn day_key(day: i64) -> String {
     let (y, m, d) = civil_from_days(day);
     format!("{y:04}-{m:02}-{d:02}")
@@ -82,13 +75,11 @@ pub fn parse_day_key(key: &str) -> Option<i64> {
     ((1..=12).contains(&month) && (1..=31).contains(&day)).then(|| days_from_civil(year, month, day))
 }
 
-/// RFC 3339 / ISO 8601 in UTC, the format browsers print and the old JSON files used.
 pub fn to_iso(ms: i64) -> String {
     let c = split(ms);
     format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z", c.year, c.month, c.day, c.hour, c.minute, c.second, ms.rem_euclid(1000))
 }
 
-/// Accepts a date on its own, or a date and time with an optional fraction and offset.
 pub fn parse_iso(text: &str) -> Option<i64> {
     let text = text.trim();
     let date = parse_day_key(text.get(..10)?)?;
@@ -114,7 +105,6 @@ pub fn parse_iso(text: &str) -> Option<i64> {
         .then(|| date * DAY + hour * HOUR + minute * MINUTE + (second * 1000.0).round() as i64 - offset)
 }
 
-/// The date format of RSS feeds and HTTP headers.
 pub fn http_date(ms: i64) -> String {
     const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -123,7 +113,6 @@ pub fn http_date(ms: i64) -> String {
     format!("{weekday}, {:02} {month} {:04} {:02}:{:02}:{:02} GMT", c.day, c.year, c.hour, c.minute, c.second)
 }
 
-/// `11 月 15 日`, with the year in front unless it is this year.
 pub fn date_label(ms: i64, now: i64) -> String {
     let c = taipei(ms);
     let label = format!("{} 月 {} 日", c.month, c.day);
@@ -135,7 +124,6 @@ pub fn full_date(ms: i64) -> String {
     format!("{} 年 {} 月 {} 日", c.year, c.month, c.day)
 }
 
-/// `晚上 10:41`
 pub fn clock_label(ms: i64) -> String {
     let c = taipei(ms);
     let part = match c.hour {
@@ -149,7 +137,6 @@ pub fn clock_label(ms: i64) -> String {
     format!("{part} {hour}:{:02}", c.minute)
 }
 
-/// `3 天 4 小時`, never more than two parts.
 pub fn duration(ms: i64) -> String {
     let (days, hours, minutes) = (ms / DAY, ms % DAY / HOUR, ms % HOUR / MINUTE);
     match (days, hours) {
@@ -221,7 +208,6 @@ mod tests {
         assert_eq!(http_date(ms), "Tue, 22 Dec 2026 14:41:05 GMT");
         assert_eq!(clock_label(parse_iso("2026-12-22T16:05:00Z").unwrap()), "凌晨 12:05");
         assert_eq!(clock_label(parse_iso("2026-12-22T04:05:00Z").unwrap()), "中午 12:05");
-        // The day changes at midnight in Taiwan, which is 16:00 UTC.
         assert_eq!(day_key(local_day(parse_iso("2026-12-22T15:59:59Z").unwrap())), "2026-12-22");
         assert_eq!(day_key(local_day(parse_iso("2026-12-22T16:00:00Z").unwrap())), "2026-12-23");
     }

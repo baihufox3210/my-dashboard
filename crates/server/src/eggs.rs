@@ -1,6 +1,3 @@
-//! Surprises that need the server. Input is only compared with patterns; nothing here ever
-//! reaches a database or runs anything.
-
 use regex::RegexSet;
 use std::path::Path;
 use std::sync::OnceLock;
@@ -39,7 +36,6 @@ pub fn on_sign_in(username: &str, password: &str) -> Option<Egg> {
     suspicious.then_some(Egg::Injection)
 }
 
-/// The optional prize in `data/security-flags.json`.
 pub fn flag(data: &Path) -> Option<String> {
     let text = std::fs::read_to_string(data.join("security-flags.json")).ok()?;
     let settings: serde_json::Value = serde_json::from_str(&text).ok()?;
@@ -48,7 +44,6 @@ pub fn flag(data: &Path) -> Option<String> {
     (challenge["enabled"].as_bool()? && !flag.is_empty() && flag.len() <= 128).then(|| flag.to_owned())
 }
 
-/// Paths that scanners ask for on every site.
 pub fn scanner_path(path: &str) -> bool {
     const KNOWN: [&str; 12] = [
         "/wp-admin",

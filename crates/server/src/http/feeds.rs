@@ -1,5 +1,3 @@
-//! What machines read: the sitemap, the feed and robots.txt.
-
 use super::visitor::Visitor;
 use crate::app::App;
 use crate::assets;
@@ -44,7 +42,6 @@ pub async fn sitemap(State(app): State<Arc<App>>, visitor: Visitor) -> Response 
     text("application/xml; charset=utf-8", out)
 }
 
-/// The newest articles. Only the beginning of each, so the text stays on the site.
 pub async fn feed(State(app): State<Arc<App>>, visitor: Visitor) -> Response {
     let library = app.library();
     let (site, base) = (&library.site, &visitor.base);

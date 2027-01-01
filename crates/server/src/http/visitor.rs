@@ -1,38 +1,29 @@
-//! Who is asking: their address, what they chose, and the public address of the site.
-
 use crate::app::App;
 use crate::config::Config;
 use crate::error::Error;
 use crate::geo::Hints;
+use crate::hash::sha256;
 use axum::extract::{ConnectInfo, FromRequestParts, Request};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, header};
 use baihu_core::sky::Sky;
-use sha2::{Digest, Sha256};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 pub const SESSION_COOKIE: &str = "admin_session";
-/// Visitors signed in with GitHub, kept apart from the owner's session.
 pub const GUEST_COOKIE: &str = "guest_session";
 pub const SKY_COOKIE: &str = "sky";
 
 #[derive(Clone, Debug)]
 pub struct Visitor {
     pub ip: IpAddr,
-    /// Such as `https://example.com`, without a slash at the end.
     pub base: String,
-    /// The sky the visitor picked, if they did.
     pub sky: Option<Sky>,
-    /// Hash of the session cookie. Whether it is a valid session is up to the database.
     pub token: Option<String>,
-    /// Hash of the cookie of a visitor signed in with GitHub.
     pub guest: Option<String>,
     pub agent: String,
     pub hints: Hints,
-    /// Path and query, to come back to after signing in.
     pub address: String,
     pub wants_page: bool,
-    /// Whether they come from somewhere else or load the page again, as far as the browser says.
     pub arrives: bool,
     pub accepts_brotli: bool,
 }
@@ -41,7 +32,6 @@ fn text<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers.get(name)?.to_str().ok().map(str::trim).filter(|value| !value.is_empty())
 }
 
-/// Header values are Latin-1 to HTTP, but Cloudflare puts UTF-8 city names in them.
 fn utf8(headers: &HeaderMap, name: &str) -> Option<String> {
     let bytes = headers.get(name)?.as_bytes();
     std::str::from_utf8(bytes).ok().map(|value| value.trim().to_owned()).filter(|value| !value.is_empty())
@@ -65,8 +55,6 @@ fn private(address: IpAddr) -> bool {
     }
 }
 
-/// Only a trusted proxy may say who the visitor is. nginx in a container sees Docker's gateway
-/// instead of the visitor, so a private address from it gives way to the one Cloudflare sends.
 fn address(peer: IpAddr, headers: &HeaderMap, config: &Config) -> IpAddr {
     if !config.trusts(peer) {
         return peer.to_canonical();
@@ -86,7 +74,7 @@ fn arrives(headers: &HeaderMap) -> bool {
 }
 
 pub fn hash_token(token: &str) -> String {
-    Sha256::digest(token).iter().map(|byte| format!("{byte:02x}")).collect()
+    sha256(token, 32)
 }
 
 impl Visitor {
@@ -141,7 +129,6 @@ impl<S: Sync> FromRequestParts<S> for Visitor {
     }
 }
 
-/// Browser, operating system and kind of device, as far as the user agent says.
 pub fn describe_agent(agent: &str) -> (&'static str, &'static str, &'static str) {
     let lower = agent.to_lowercase();
     let has = |words: &[&str]| words.iter().any(|word| lower.contains(word));

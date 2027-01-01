@@ -1,5 +1,3 @@
-//! Keeps the sky and the sentence about it up to date.
-
 use crate::motion::transition;
 use baihu_core::sky::{Sky, moon_day, tonight};
 use baihu_dom::js_sys::Reflect;
@@ -12,14 +10,12 @@ use std::cell::Cell;
 const YEAR: i64 = 31_536_000;
 
 thread_local! {
-    /// The sky the page has, or is about to have, and the one that was chosen. The colours go by both.
     static SHOWN: Cell<[Option<Sky>; 2]> = const { Cell::new([None; 2]) };
 }
 
 pub fn start() {
     SHOWN.set(["data-sky", "data-choice"].map(|name| Sky::from_key(&root().attr(name)?)));
     every(20_000, refresh).forever();
-    // A tab that was asleep can be hours behind.
     on(&document(), "visibilitychange", |_: Event| refresh()).forever();
     on(&document(), "submit", |event: SubmitEvent| {
         if within(&event, "form.sky").is_none() {
@@ -43,8 +39,6 @@ pub fn choose(choice: &str) {
     show(chosen);
 }
 
-/// The next choice, for a switch with only one button. The first is one that looks different from
-/// what the time of day gives, so that it can be seen to do something. Returns what it is called.
 pub fn turn() -> &'static str {
     const DAY: (&str, &str) = ("day", "昼");
     const NIGHT: (&str, &str) = ("night", "夜");
@@ -80,7 +74,6 @@ fn show(chosen: Option<Sky>) {
     page.class("turning", true);
     spawn(async move {
         let turned = transition(move || {
-            // Together, because one without the other has colours that belong to neither of the skies.
             root().set("data-sky", sky.key());
             root().set("data-choice", chosen.map_or("auto", Sky::key));
             frame(sky);
@@ -88,14 +81,12 @@ fn show(chosen: Option<Sky>) {
         if let Some(over) = turned.await {
             let _ = JsFuture::from(over).await;
         }
-        // Unless the next one has begun already.
         if SHOWN.get() == next {
             page.class("turning", false);
         }
     });
 }
 
-/// Gives the bars of the browser the colour of the bar at the top.
 fn frame(sky: Sky) {
     let probe = make("i", "");
     probe.set("data-sky", sky.key());

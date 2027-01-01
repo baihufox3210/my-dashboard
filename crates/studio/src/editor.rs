@@ -1,5 +1,3 @@
-//! Writing a post: the preview, saving while writing, and publishing.
-
 use crate::forms::explain;
 use crate::pictures;
 use crate::preview::Desk;
@@ -17,13 +15,10 @@ use baihu_dom::{Ext, Reply, Store, Timer, after, document, find, make, member, n
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-/// Saved this long after the last change, and at least this often while someone keeps typing.
 const PAUSE: i32 = 1_400;
 const LONGEST: i64 = 12_000;
 const AGAIN: i32 = 15_000;
 
-/// The fields that are also kept in the browser, and their names there. The names are the ones
-/// the site has always used, so what an older version kept is still found.
 const KEPT: [(&str, &str); 7] = [
     ("title", "title"),
     ("summary", "summary"),
@@ -40,10 +35,8 @@ struct Editor {
     source: Rc<Source>,
     state: Element,
     problem: Element,
-    /// When the first change since the last save was made.
     changed: Cell<Option<i64>>,
     saving: Cell<bool>,
-    /// The other side has something newer, so nothing is sent until someone decides.
     stopped: Cell<bool>,
     failed: Cell<bool>,
     leaving: Cell<bool>,
@@ -78,7 +71,6 @@ pub fn start() {
     });
     editor.offer_copy();
     editor.listen();
-    // Nothing to read yet, so start writing.
     if let Some(title) = editor.form.one("[name=title]").filter(|title| title.value().is_empty() && !baihu_dom::media("(pointer: coarse)"))
     {
         title.focus();
@@ -108,7 +100,6 @@ impl Editor {
         .forever();
         let editor = self.clone();
         on(&self.form, "keydown", move |event: KeyboardEvent| {
-            // Titles have no line breaks, so Enter goes on to the next field.
             let next = match within(&event, "[name=title],[name=summary]").and_then(|field| field.attr("name")).as_deref() {
                 Some("title") => "[name=summary]",
                 Some("summary") => "[name=body]",
@@ -145,7 +136,6 @@ impl Editor {
             if editor.leaving.get() || (editor.changed.get().is_none() && !pictures::busy()) {
                 return;
             }
-            // Short texts can still be sent while the page closes. Longer ones stay in this browser.
             let sent = !pictures::busy() && !editor.stopped.get() && !editor.failed.get() && editor.send_last();
             if !sent {
                 editor.copy();
@@ -153,7 +143,6 @@ impl Editor {
             }
         })
         .forever();
-        // Going back can bring this page out of memory, with an old text and an old version.
         on(&window(), "pageshow", |event: PageTransitionEvent| {
             if event.persisted() {
                 let _ = window().location().reload();
@@ -161,8 +150,6 @@ impl Editor {
         })
         .forever();
     }
-
-    // Saving.
 
     fn touched(self: &Rc<Self>) {
         let first = self.changed.get().unwrap_or_else(now);
@@ -181,7 +168,6 @@ impl Editor {
         self.timer.replace(Some(after(pause, move || spawn(editor.save()))));
     }
 
-    /// Keeps the text in this browser until the server has it.
     fn copy(&self) {
         let copy = Object::new();
         for (name, kept) in KEPT {
@@ -205,7 +191,6 @@ impl Editor {
         }
         self.timer.take();
         if pictures::busy() {
-            // The text still has names in it where the addresses of pictures will be.
             self.save_after(500);
             return;
         }
@@ -256,7 +241,6 @@ impl Editor {
             Ok(reply) if reply.status == 409 => self.ask_which(),
             reply => {
                 explain(&self.problem, &reply);
-                // The server will not like the same text any better later on.
                 if reply.is_ok_and(|reply| reply.status != 401 && reply.status < 500) {
                     return;
                 }
@@ -265,7 +249,6 @@ impl Editor {
         }
     }
 
-    /// Two people, or two tabs, changed the same text.
     fn ask_which(self: &Rc<Self>) {
         self.stopped.set(true);
         self.problem.say("這篇在別的分頁或裝置上改過了，要留哪一份？");
@@ -304,8 +287,6 @@ impl Editor {
         window().navigator().send_beacon_with_opt_form_data(&self.form.action(), Some(&data)).unwrap_or(false)
     }
 
-    // Publishing and the other buttons.
-
     fn submitted(self: &Rc<Self>, event: &SubmitEvent) {
         let button = event.submitter();
         let what = button.as_ref().and_then(|button| button.attr("value")).unwrap_or_default();
@@ -339,7 +320,6 @@ impl Editor {
         }
     }
 
-    /// Waits until nothing is being sent any more.
     async fn quiet(&self) {
         while self.saving.get() || pictures::busy() {
             sleep(80).await;
@@ -379,13 +359,9 @@ impl Editor {
         }
     }
 
-    // What stayed in the browser.
-
-    /// Offers a text that never reached the server.
     fn offer_copy(self: &Rc<Self>) {
         let empty = KEPT.iter().all(|(name, _)| self.form.one(&format!("[name={name}]")).is_none_or(|field| field.value().is_empty()));
         let article = self.form.one("[name=kind]").is_some_and(|kind| kind.value() == "article");
-        // New articles used to have no number of their own yet.
         let new = (empty && article).then(|| "article-draft:new".to_owned());
         for key in [Some(self.key.clone()), new].into_iter().flatten() {
             let Some(copy) = Store::Local.get(&key) else { continue };
@@ -394,7 +370,6 @@ impl Editor {
             if text("content").is_none() && text("title").is_none() {
                 continue;
             }
-            // Tags are written with other commas now, which is no difference.
             let same = |name: &str, kept: &str| {
                 let tidy = |text: String| if name == "tags" { text.replace([' ', ',', '，', '、'], "") } else { text.trim().to_owned() };
                 let here = self.form.one(&format!("[name={name}]")).map(|field| field.value()).unwrap_or_default();

@@ -1,5 +1,3 @@
-//! Messages, friends, songs, the profile and the wallpaper.
-
 use super::super::form::{Sent, SentFile};
 use super::super::site::view;
 use super::super::visitor::Visitor;
@@ -10,6 +8,7 @@ use crate::db::guestbook as messages;
 use crate::db::posts::{split_tags, too_long};
 use crate::db::record;
 use crate::error::{Error, Result};
+use crate::hash::sha256;
 use crate::jobs;
 use crate::media::audio;
 use crate::pages::admin::lists::{self, Refused};
@@ -18,13 +17,14 @@ use crate::uploads::{Expected, keep};
 use crate::wallpaper::{self, Device, Wallpaper};
 use axum::Json;
 use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use axum::routing::{MethodRouter, post};
 use baihu_core::crop::{CENTER, Crop};
 use baihu_core::limits;
 use maud::Html;
 use serde::Deserialize;
 use serde_json::json;
-use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -64,14 +64,9 @@ pub async fn answer(
         let key = if reply.is_empty() { "unreplied" } else { "replied" };
         (key, app.db.write(move |c| messages::answer(c, &id, &reply, crate::now())).await?)
     };
-    if found {
-        Ok(done(&visitor, &path, key))
-    } else {
-        Err(Error::new(axum::http::StatusCode::NOT_FOUND, "這則留言已經不在了。"))
-    }
+    if found { Ok(done(&visitor, &path, key)) } else { Err(Error::new(StatusCode::NOT_FOUND, "這則留言已經不在了。")) }
 }
 
-/// The address in a picture field: the new file, nothing when it was taken away, or what it was.
 async fn picture(app: &Arc<App>, sent: &mut Sent, name: &str) -> Result<String> {
     if let Some(file) = sent.take_file(&format!("{name}_file")) {
         let upload = keep(app, Expected::Picture, &file.name, file.bytes).await?;
@@ -80,7 +75,6 @@ async fn picture(app: &Arc<App>, sent: &mut Sent, name: &str) -> Result<String> 
     Ok(if sent.get(&format!("{name}_remove")) == Some("1") { String::new() } else { sent.text(name) })
 }
 
-/// The part of the picture that shows. A picture that came with the form starts in the middle.
 fn crop(sent: &Sent, name: &str) -> Crop {
     let new = sent.files.iter().any(|file| file.field == format!("{name}_file"));
     let number = |part: &str, other: f64| sent.get(&format!("{name}_{part}")).and_then(|value| value.parse().ok()).unwrap_or(other);
@@ -140,7 +134,7 @@ pub async fn add_friend(State(app): State<Arc<App>>, visitor: Visitor, sent: Sen
 pub async fn change_friend(State(app): State<Arc<App>>, visitor: Visitor, Path(id): Path<String>, sent: Sent) -> Result<Response> {
     let library = app.library();
     let friend = library.friends.iter().find(|friend| friend.id == id);
-    let friend = friend.ok_or_else(|| Error::new(axum::http::StatusCode::NOT_FOUND, "這位朋友已經不在名單上了。"))?;
+    let friend = friend.ok_or_else(|| Error::new(StatusCode::NOT_FOUND, "這位朋友已經不在名單上了。"))?;
     let ids = library.friends.iter().map(|friend| friend.id.clone()).collect();
     match sent.get("do") {
         Some("delete") => {
@@ -161,7 +155,6 @@ fn list_path(list: List) -> &'static str {
     }
 }
 
-/// Moves one row past its neighbour.
 async fn shift(app: &Arc<App>, visitor: &Visitor, list: List, mut ids: Vec<String>, id: &str, up: bool) -> Result<Response> {
     if let Some(at) = ids.iter().position(|other| other == id) {
         let other = if up { at.checked_sub(1) } else { Some(at + 1).filter(|next| *next < ids.len()) };
@@ -174,28 +167,21 @@ async fn shift(app: &Arc<App>, visitor: &Visitor, list: List, mut ids: Vec<Strin
     Ok(done(visitor, list_path(list), "moved"))
 }
 
-async fn order(app: Arc<App>, visitor: Visitor, list: List, sent: &Sent) -> Result<Response> {
-    let ids: Vec<String> = sent.text("ids").split(',').filter(|id| !id.is_empty()).map(str::to_owned).collect();
-    app.db.write(move |c| content::reorder(c, list, &ids)).await?;
-    app.refresh().await?;
-    Ok(done(&visitor, list_path(list), "moved"))
-}
-
-pub async fn order_friends(State(app): State<Arc<App>>, visitor: Visitor, sent: Sent) -> Result<Response> {
-    order(app, visitor, List::Friends, &sent).await
-}
-
-pub async fn order_songs(State(app): State<Arc<App>>, visitor: Visitor, sent: Sent) -> Result<Response> {
-    order(app, visitor, List::Tracks, &sent).await
+pub fn order(list: List) -> MethodRouter<Arc<App>> {
+    post(move |State(app): State<Arc<App>>, visitor: Visitor, sent: Sent| async move {
+        let ids: Vec<String> = sent.text("ids").split(',').filter(|id| !id.is_empty()).map(str::to_owned).collect();
+        app.db.write(move |c| content::reorder(c, list, &ids)).await?;
+        app.refresh().await?;
+        Ok::<_, Error>(done(&visitor, list_path(list), "moved"))
+    })
 }
 
 pub async fn music(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Html> {
     Ok(lists::music(&view(app, visitor).await?, ""))
 }
 
-/// Adds one song, unless it is there already.
 async fn add_song(app: &Arc<App>, file: SentFile) -> Result<Option<Track>> {
-    let fingerprint: String = Sha256::digest(&file.bytes).iter().map(|byte| format!("{byte:02x}")).collect();
+    let fingerprint = sha256(&file.bytes, 32);
     let known = fingerprint.clone();
     if app.db.read(move |c| Ok(content::tracks(c)?.iter().any(|track| track.fingerprint == known))).await? {
         return Ok(None);
@@ -249,7 +235,7 @@ pub async fn add_songs(State(app): State<Arc<App>>, visitor: Visitor, sent: Sent
 pub async fn change_song(State(app): State<Arc<App>>, visitor: Visitor, Path(id): Path<String>, sent: Sent) -> Result<Response> {
     let library = app.library();
     let track = library.tracks.iter().find(|track| track.id == id);
-    let track = track.ok_or_else(|| Error::new(axum::http::StatusCode::NOT_FOUND, "這首歌已經不在了。"))?;
+    let track = track.ok_or_else(|| Error::new(StatusCode::NOT_FOUND, "這首歌已經不在了。"))?;
     let ids = library.tracks.iter().map(|track| track.id.clone()).collect();
     match sent.get("do") {
         Some("delete") => {
@@ -277,7 +263,6 @@ pub async fn profile(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Ht
     Ok(profile_page::profile(&view(app, visitor).await?, &library.site, ""))
 }
 
-/// How long saving may wait for GitHub.
 const PATIENCE: Duration = Duration::from_secs(8);
 
 pub async fn save_profile(State(app): State<Arc<App>>, visitor: Visitor, mut sent: Sent) -> Result<Response> {
@@ -306,7 +291,6 @@ pub async fn save_profile(State(app): State<Arc<App>>, visitor: Visitor, mut sen
         Ok(site) => {
             app.db.write(move |c| content::save_site(c, &site, crate::now()).and_then(|()| record(c, "updated", "site", ""))).await?;
             app.refresh().await?;
-            // Somebody who wrote about another account would like to see it.
             let new = app.library().story.accounts.iter().any(|login| !app.library().accounts.contains_key(&login.to_ascii_lowercase()));
             let shared = app.clone();
             let numbers = tokio::spawn(async move { jobs::numbers(&shared).await });

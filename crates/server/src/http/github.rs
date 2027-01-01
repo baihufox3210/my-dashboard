@@ -1,6 +1,3 @@
-//! Signing in with GitHub on the guestbook, so a message carries the name of whoever wrote it.
-//! Visitors who do not sign in can still write, and their messages are anonymous.
-
 use super::site::view;
 use super::visitor::{GUEST_COOKIE, Visitor, cookie, hash_token};
 use crate::app::App;
@@ -22,16 +19,11 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 const LASTS: i64 = 30 * DAY;
-/// Proves that the visitor coming back from GitHub is the one who left from here.
 const STATE_COOKIE: &str = "github_state";
 const STATE_PATH: &str = "/guestbook/github";
-/// Seconds. Some have to look for their password first, or for the second factor.
 const STATE_LASTS: i64 = 3_600;
-/// In front of the state of those who had to start again, so that nobody goes round in circles.
 const AGAIN: &str = "again-";
-/// The pictures of people are a few thousand bytes.
 const PICTURE_BYTES: u64 = 1024 * 1024;
-/// How long somebody who signs in waits for their picture. After that it comes with a later page.
 const PATIENCE: Duration = Duration::from_secs(1);
 
 fn set_cookie(visitor: &Visitor, name: &str, value: &str, path: &str, seconds: i64) -> (header::HeaderName, String) {
@@ -47,7 +39,6 @@ fn configured(app: &App) -> Result<GitHub> {
     app.config.github.clone().ok_or_else(Error::not_found)
 }
 
-/// Who is signed in with GitHub, if anyone.
 pub async fn guest(app: &App, visitor: &Visitor) -> Result<Option<Guest>> {
     let Some(token) = visitor.guest.clone() else { return Ok(None) };
     if app.config.github.is_none() {
@@ -78,11 +69,8 @@ pub struct Back {
     state: Option<String>,
 }
 
-/// GitHub sends the visitor here. Not every browser sends the cookies of this site on a way that
-/// began on another one, so nothing is checked yet: a page of this site leads on to `sign_in`.
 pub async fn back(State(app): State<Arc<App>>, visitor: Visitor, Query(back): Query<Back>) -> Result<Response> {
     configured(&app)?;
-    // Turned down on GitHub, or came here some other way.
     let Some(code) = back.code.filter(|code| !code.is_empty()) else {
         let forget_state = set_cookie(&visitor, STATE_COOKIE, "", STATE_PATH, 0);
         return Ok((AppendHeaders([forget_state]), Redirect::to("/guestbook")).into_response());
@@ -97,7 +85,6 @@ pub async fn sign_in(State(app): State<Arc<App>>, visitor: Visitor, headers: Hea
     let expected = cookie(&headers, STATE_COOKIE).unwrap_or_default();
     if expected.is_empty() || state != expected {
         tracing::warn!(missing = expected.is_empty(), agent = visitor.agent, "somebody came back from GitHub without the right state");
-        // They may have left from a page without https, where the cookie cannot be kept. This time it can.
         if !state.starts_with(AGAIN) {
             return Ok(Redirect::to("/guestbook/github?again").into_response());
         }
@@ -128,8 +115,6 @@ pub async fn sign_out(State(app): State<Arc<App>>, visitor: Visitor) -> Result<R
     Ok((AppendHeaders([set_cookie(&visitor, GUEST_COOKIE, "", "/", 0)]), Redirect::to("/guestbook")).into_response())
 }
 
-// ring is deprecated only for lacking post-quantum key exchange. aws-lc-rs, which has it, needs a C
-// toolchain for the musl build, which is too much for a few short calls to GitHub.
 #[allow(deprecated)]
 fn agent() -> &'static ureq::Agent {
     static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
@@ -147,7 +132,6 @@ fn agent() -> &'static ureq::Agent {
     })
 }
 
-/// The picture behind an address of GitHub, or nothing when the account has none that can be used.
 pub fn picture(address: &str) -> std::result::Result<Option<Vec<u8>>, String> {
     if cfg!(test) && !address.starts_with("http://127.0.0.1") {
         return Err("tests ask nobody outside".into());
@@ -160,7 +144,6 @@ pub fn picture(address: &str) -> std::result::Result<Option<Vec<u8>>, String> {
     }
 }
 
-/// Without a picture they are signed in all the same, and the hourly job tries again.
 fn fetch_face(app: &App, id: i64, login: &str) {
     let found = picture(&format!("https://avatars.githubusercontent.com/u/{id}?s={}", faces::WIDTH));
     let kept = found.map(|found| found.map(|bytes| app.faces.keep(login, &bytes, crate::now())));
@@ -171,7 +154,6 @@ fn fetch_face(app: &App, id: i64, login: &str) {
     }
 }
 
-/// Trades the code GitHub gave the visitor for their account. Only public details are asked for.
 fn ask_github(github: &GitHub, code: &str, back: &str) -> std::result::Result<(i64, Guest), String> {
     let answer: Value = agent()
         .post("https://github.com/login/oauth/access_token")
@@ -196,7 +178,6 @@ fn ask_github(github: &GitHub, code: &str, back: &str) -> std::result::Result<(i
     account(&user).ok_or_else(|| "GitHub did not say who it is".into())
 }
 
-/// The account in GitHub's answer, with a name short enough for the guestbook.
 fn account(user: &Value) -> Option<(i64, Guest)> {
     let id = user["id"].as_i64()?;
     let login = user["login"].as_str().filter(|login| !login.is_empty() && login.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))?;
@@ -220,7 +201,6 @@ mod tests {
         assert!(account(&json!({ "login": "octocat" })).is_none());
     }
 
-    /// Asks a stand-in for GitHub, where the address of an account leads on to its picture.
     #[test]
     fn fetches_pictures() {
         use std::io::{BufRead, BufReader, Write};

@@ -1,10 +1,5 @@
-//! What the keys and menus of the editor do to a text. Nothing here touches the page.
-//! Positions are byte offsets.
-
 use std::ops::Range;
 
-/// Puts `text` in place of `range`. `select` is what is selected afterwards, counted from the
-/// start of the new text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Edit {
     pub range: Range<usize>,
@@ -49,8 +44,6 @@ impl Mark {
         }
     }
 
-    /// Whether a text that borders on this many of the mark's characters has the mark. One star
-    /// is italic, two are bold and three are both.
     fn has(self, run: usize) -> bool {
         match self {
             Self::Bold => run >= 2,
@@ -87,8 +80,6 @@ pub enum Command {
     GitHub,
 }
 
-/// What the `/` menu offers: the name, the Markdown it stands for, and other words that find it.
-/// The last ones only mean something in the introduction.
 pub const COMMANDS: [(Command, &str, &str, &str); 19] = [
     (Command::Picture, "圖片", "", "image img picture photo tupian 照片"),
     (Command::Block(Block::Text), "內文", "", "text paragraph 文字 段落"),
@@ -112,7 +103,6 @@ pub const COMMANDS: [(Command, &str, &str, &str); 19] = [
 ];
 const FOR_ALL: usize = 14;
 
-/// The commands that a word finds, in the order of the menu.
 pub fn matching(word: &str, introduction: bool) -> Vec<usize> {
     let word = word.to_lowercase();
     let found = |(_, name, sign, others): &(Command, &str, &str, &str)| {
@@ -134,11 +124,9 @@ fn indent(line: &str) -> usize {
     line.len() - line.trim_start_matches([' ', '\t']).len()
 }
 
-/// The part at the start of a line that makes it a heading, list item or quote.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Lead {
     block: Block,
-    /// How long it is, without the indentation in front of it.
     length: usize,
     number: usize,
 }
@@ -177,16 +165,12 @@ fn written(block: Block, number: usize) -> String {
     }
 }
 
-/// What the line at a position is.
 pub fn block_at(text: &str, at: usize) -> Block {
     lead(&text[line_start(text, at)..line_end(text, at)]).map_or(Block::Text, |lead| lead.block)
 }
 
-/// Makes the selected lines something else. Choosing what they already are turns them back into
-/// plain text. The same words stay selected.
 pub fn set_block(text: &str, selected: Range<usize>, block: Block) -> Edit {
     let start = line_start(text, selected.start);
-    // A selection that ends at the start of a line does not mean that line.
     let last = if selected.end > selected.start { selected.end - usize::from(text[..selected.end].ends_with('\n')) } else { selected.end };
     let end = line_end(text, last.max(start));
     let lines: Vec<&str> = text[start..end].split('\n').collect();
@@ -219,7 +203,6 @@ pub fn set_block(text: &str, selected: Range<usize>, block: Block) -> Edit {
     Edit { range: start..end, select: from..to.max(from), text: out }
 }
 
-/// Characters of a mark directly before and after a place.
 fn run_around(text: &str, inside: &Range<usize>, mark: Mark) -> usize {
     let c = mark.text().as_bytes()[0];
     let before = text.as_bytes()[..inside.start].iter().rev().take_while(|byte| **byte == c).count();
@@ -235,16 +218,12 @@ fn run_within(text: &str, inside: &Range<usize>, mark: Mark) -> usize {
     if before == part.len() { 0 } else { before.min(after) }
 }
 
-/// The selection without the white space around it, because Markdown needs the marks to touch
-/// the words.
 fn trimmed(text: &str, range: Range<usize>) -> Range<usize> {
     let part = &text[range.clone()];
     let start = range.start + part.len() - part.trim_start().len();
     start..(start + part.trim().len())
 }
 
-/// The parts of a selection that each get their own marks. Marks cannot reach over the start of
-/// a list item or over an empty line.
 fn pieces(text: &str, selected: Range<usize>, mark: Mark) -> Vec<Range<usize>> {
     let part = &text[selected.clone()];
     let first = line_start(text, selected.start);
@@ -268,13 +247,11 @@ fn pieces(text: &str, selected: Range<usize>, mark: Mark) -> Vec<Range<usize>> {
     pieces
 }
 
-/// Whether the selected words have a mark.
 pub fn marked(text: &str, selected: Range<usize>, mark: Mark) -> bool {
     let pieces = pieces(text, selected, mark);
     !pieces.is_empty() && pieces.iter().all(|piece| mark.has(run_around(text, piece, mark)) || mark.has(run_within(text, piece, mark)))
 }
 
-/// Adds a mark to the selected words, or takes it off when they have it.
 pub fn toggle(text: &str, selected: Range<usize>, mark: Mark) -> Edit {
     let sign = mark.text();
     let pieces = pieces(text, selected.clone(), mark);
@@ -320,7 +297,6 @@ fn is_address(text: &str) -> bool {
     (text.starts_with("https://") || text.starts_with("http://")) && !text.contains(char::is_whitespace)
 }
 
-/// Makes a link of the selected words. An address that is selected becomes the target.
 pub fn link(text: &str, selected: Range<usize>, target: Option<&str>) -> Edit {
     let selected = if text[selected.clone()].contains('\n') { selected.start..selected.start } else { trimmed(text, selected) };
     let part = &text[selected.clone()];
@@ -333,7 +309,6 @@ pub fn link(text: &str, selected: Range<usize>, target: Option<&str>) -> Edit {
     Edit { text: format!("[{words}]({target})"), select: start..start + target.len(), range: selected }
 }
 
-/// Pasting an address over some words turns them into a link.
 pub fn paste_over(text: &str, selected: Range<usize>, pasted: &str) -> Option<Edit> {
     let words = text[selected.clone()].trim();
     let pasted = pasted.trim();
@@ -344,7 +319,6 @@ pub fn paste_over(text: &str, selected: Range<usize>, pasted: &str) -> Option<Ed
     })
 }
 
-/// Does what a command of the `/` menu says. Pictures need a file first, so they are not here.
 pub fn run(text: &str, selected: Range<usize>, command: Command) -> Edit {
     let on_own_line = if selected.start == line_start(text, selected.start) { "" } else { "\n" };
     let n = on_own_line.len();
@@ -372,7 +346,6 @@ pub fn run(text: &str, selected: Range<usize>, command: Command) -> Edit {
     }
 }
 
-/// Something to write over, which is between the brackets.
 fn example(before: &str, text: &str, range: Range<usize>) -> Edit {
     let text = format!("{before}{text}");
     let from = text.find('⟦').unwrap_or_default();
@@ -381,10 +354,8 @@ fn example(before: &str, text: &str, range: Range<usize>) -> Edit {
     Edit { range, text: text.replacen('⟧', "", 1), select: from..to }
 }
 
-/// The word behind a `/` at the caret, when it asks for the menu.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Slash {
-    /// Where the `/` is.
     pub at: usize,
     pub word: String,
 }
@@ -400,12 +371,10 @@ pub fn slash(text: &str, caret: usize) -> Option<Slash> {
     (word.chars().count() <= 14 && !in_code(text, start)).then(|| Slash { at: start + at, word: word.to_owned() })
 }
 
-/// Whether a line is part of a code block.
 pub fn in_code(text: &str, line_start: usize) -> bool {
     text[..line_start].lines().filter(|line| line.trim_start().starts_with("```")).count() % 2 == 1
 }
 
-/// Takes the `/word` out and runs the command there, in one step that can be undone at once.
 pub fn choose(text: &str, slash: &Slash, caret: usize, command: Command) -> Edit {
     let at = slash.at;
     let rest = format!("{}{}", &text[..at], &text[caret..]);
@@ -417,7 +386,6 @@ pub fn choose(text: &str, slash: &Slash, caret: usize, command: Command) -> Edit
     Edit { range: start..end + (caret - at), text: new, select }
 }
 
-/// The cells of a table row, without the bars and the spaces next to them.
 fn cells(text: &str, start: usize, end: usize) -> Vec<Range<usize>> {
     let line = &text[start..end];
     let mut bars: Vec<usize> = Vec::new();
@@ -450,15 +418,11 @@ fn empty_row(cells: usize) -> String {
     format!("|{}", "  |".repeat(cells))
 }
 
-/// Leaves a list, a quote or a table. Text right below would still be part of it, so an empty
-/// line stays in between.
 fn leave(text: &str, start: usize, end: usize) -> Edit {
     let apart = if start == 0 || text[..start].ends_with("\n\n") { "" } else { "\n" };
     Edit { range: start..end, text: apart.to_owned(), select: apart.len()..apart.len() }
 }
 
-/// Enter at the end of a list item, quote or table row starts the next one; on an empty one it
-/// ends the list. The first row becomes the heading of a table, unless rows need none.
 pub fn enter(text: &str, caret: usize, headless: bool) -> Option<Edit> {
     let (start, end) = (line_start(text, caret), line_end(text, caret));
     if in_code(text, start) {
@@ -483,14 +447,11 @@ pub fn enter(text: &str, caret: usize, headless: bool) -> Option<Edit> {
         return None;
     }
     if line[inner + lead.length..].trim().is_empty() {
-        // Out of an inner list first.
         return if inner > 0 { tab(text, caret..caret, true) } else { Some(leave(text, start, end)) };
     }
     Some(Edit::typed(caret, format!("\n{}{}", &line[..inner], written(lead.block, lead.number + 1))))
 }
 
-/// Tab goes to the next cell of a table, adding a row after the last one, and moves list items
-/// to the right; with Shift it goes the other way. Elsewhere Tab leaves the field as usual.
 pub fn tab(text: &str, selected: Range<usize>, back: bool) -> Option<Edit> {
     let (start, end) = (line_start(text, selected.start), line_end(text, selected.start));
     let line = &text[start..end];
@@ -562,8 +523,6 @@ fn step(text: &str, caret: usize, start: usize, end: usize, back: bool) -> Optio
     Some(Edit { range: at..at, text: new, select: 3..3 })
 }
 
-/// Room for pictures at the caret, each on a line of its own. A name marks each of them until
-/// its address is known.
 pub fn pictures(text: &str, selected: Range<usize>, names: &[String]) -> Edit {
     let (before, after) = (&text[..selected.start], &text[selected.end..]);
     let lead = match before {
@@ -582,7 +541,6 @@ pub fn pictures(text: &str, selected: Range<usize>, names: &[String]) -> Edit {
     Edit { select: text.len()..text.len(), text, range: selected }
 }
 
-/// Puts the address in the place of the name, or takes the picture out again.
 pub fn settle(text: &str, name: &str, address: Option<&str>) -> Option<Edit> {
     let target = format!("]({name})");
     let at = text.find(&target)?;
@@ -595,7 +553,6 @@ pub fn settle(text: &str, name: &str, address: Option<&str>) -> Option<Edit> {
     Some(Edit { range: start..end, text: String::new(), select: 0..0 })
 }
 
-/// Where a position ends up when a text around it is exchanged.
 pub fn shifted(at: usize, edit: &Edit) -> usize {
     if at <= edit.range.start {
         at
@@ -606,18 +563,15 @@ pub fn shifted(at: usize, edit: &Edit) -> usize {
     }
 }
 
-/// What a line is part of.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Around {
     #[default]
     Text,
     Code,
-    /// Nobody will see this on the page.
     Comment,
 }
 
 impl Around {
-    /// What the next line is part of.
     pub fn after(self, line: &str) -> Self {
         match self {
             Self::Comment if !line.contains("-->") => Self::Comment,
@@ -635,7 +589,6 @@ impl Around {
     }
 }
 
-/// The signs of Markdown in a line, which are drawn softer than the words.
 pub fn signs(line: &str, around: Around) -> Vec<Range<usize>> {
     if around == Around::Comment {
         return std::iter::once(0..line.len()).filter(|all| !all.is_empty()).collect();
@@ -708,7 +661,6 @@ pub fn signs(line: &str, around: Around) -> Vec<Range<usize>> {
     signs
 }
 
-/// How long the HTML at the start of a text is.
 fn tag(text: &str) -> Option<usize> {
     if text.starts_with("<!--") {
         return Some(text.find("-->").map_or(text.len(), |end| end + 3));
@@ -723,7 +675,6 @@ fn tag(text: &str) -> Option<usize> {
 mod tests {
     use super::*;
 
-    /// Text with `[` and `]` around the selection, or `|` at the caret, written as ⟦ ⟧ and ‸.
     fn read(shown: &str) -> (String, Range<usize>) {
         if let Some(at) = shown.find('‸') {
             return (shown.replace('‸', ""), at..at);

@@ -1,5 +1,3 @@
-//! Opens links in place: fetches the next page and swaps the parts that differ.
-
 use crate::menu;
 use crate::motion::transition;
 use baihu_dom::js_sys::{Object, Promise, Reflect};
@@ -16,29 +14,18 @@ use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
-/// What the front page and the page about its owner have in common, and the class that gives it a
-/// name. It goes to its new place if it can be seen on both.
 const SHARED: [(&str, &str); 2] = [(".portrait", "same-owner"), (".statement", "same-words")];
 
-/// A page fetched because the pointer rested on its link is used for this long.
 const FRESH: i64 = 10_000;
-/// For this long, and so many of them, pages are kept for people who go back to them.
 const KEPT: (i64, usize) = (300_000, 12);
 
 #[derive(Clone, Copy, PartialEq)]
 enum Move {
     Forward,
-    /// The address bar has already changed. After a swipe the browser may have shown the page as
-    /// well.
-    Back {
-        entry: u32,
-        shown: bool,
-    },
-    /// The same page with other content, such as search results.
+    Back { entry: u32, shown: bool },
     Refresh,
 }
 
-/// How far the window is scrolled, and the wide plane on pages that fit the screen.
 #[derive(Clone, Copy, Default)]
 struct Place {
     window: f64,
@@ -71,7 +58,6 @@ struct Kept {
 }
 
 thread_local! {
-    /// Counts what was asked for, so that a slow answer cannot replace a newer one.
     static ASKED: Cell<u32> = const { Cell::new(0) };
     static ENTRY: Cell<u32> = const { Cell::new(0) };
     static LAST_ENTRY: Cell<u32> = const { Cell::new(0) };
@@ -89,7 +75,6 @@ pub fn start() {
     }
     let history = window().history().expect("a page has a history");
     let _ = history.set_scroll_restoration(ScrollRestoration::Manual);
-    // When the page is loaded again the browser does know best where it was.
     on(&window(), "pagehide", move |_: Event| {
         let _ = history.set_scroll_restoration(ScrollRestoration::Auto);
     })
@@ -118,7 +103,6 @@ pub fn start() {
         }
     })
     .forever();
-    // The window does not scroll on pages that fit the screen, so these keys go to the wide plane.
     on(&document(), "keydown", |event: KeyboardEvent| {
         if matches!(event.key().as_str(), " " | "PageDown" | "PageUp" | "ArrowDown" | "ArrowUp" | "Home" | "End")
             && document().active_element().is_none_or(|at| matches!(at.tag_name().as_str(), "BODY" | "MAIN"))
@@ -133,7 +117,6 @@ pub fn start() {
         RESTING.set(target.map(|url| after(70, move || prefetch(&url))));
     })
     .forever();
-    // A finger does not rest on a link first, but it takes a moment until it is lifted again.
     on(&document(), "pointerdown", |event: PointerEvent| {
         if let Some(url) = link(&event).filter(|_| event.button() == 0) {
             prefetch(&url);
@@ -150,7 +133,6 @@ pub fn start() {
         let entry = member(&event.state(), "entry").as_f64().unwrap_or(0.0) as u32;
         SCROLLED.with_borrow_mut(|scrolled| scrolled.insert(ENTRY.get(), Place::now()));
         if SHOWN.with_borrow(|shown| *shown == address()) {
-            // Only the part after `#` changed.
             if let Some(menu) = find("#menu:popover-open") {
                 let _ = menu.html().hide_popover();
             }
@@ -165,7 +147,6 @@ pub fn start() {
     .forever();
 }
 
-/// Shows the results for what was typed so far without filling the history.
 pub fn refresh_search(form: &HtmlFormElement) {
     go(search_address(form), Move::Refresh);
 }
@@ -178,7 +159,6 @@ fn search_address(form: &HtmlFormElement) -> String {
     format!("{}{}{query}", window().location().origin().unwrap_or_default(), form.attr("action").unwrap_or_default())
 }
 
-/// The page without the part after `#`.
 fn address() -> String {
     window().location().href().unwrap_or_default().split('#').next().unwrap_or_default().to_owned()
 }
@@ -187,7 +167,6 @@ fn plain(document: &Document) -> bool {
     document.body().is_none_or(|body| body.has_attribute("data-plain"))
 }
 
-/// The address behind a link, when it is a page of this site that can be opened in place.
 fn link(event: &Event) -> Option<String> {
     let link: HtmlAnchorElement = within(event, "a[href]")?.dyn_into().ok()?;
     if !link.target().is_empty()
@@ -203,7 +182,6 @@ fn link(event: &Event) -> Option<String> {
         section,
         "" | "blog" | "b" | "c" | "projects" | "p" | "friends" | "about" | "guestbook" | "search" | "colophon" | "certificate"
     ) && !matches!(path.as_str(), "/blog/new");
-    // The browser scrolls to a place on the same page by itself.
     let here = !link.hash().is_empty() && SHOWN.with_borrow(|shown| link.href().split('#').next() == Some(shown.as_str()));
     (page && !here).then(|| link.href())
 }
@@ -271,7 +249,6 @@ fn go(url: String, how: Move) {
                 let hash = url.split_once('#').map(|(_, hash)| hash.to_owned()).unwrap_or_default();
                 let left = SHOWN.with_borrow(Clone::clone);
                 show(page, landed, hash, how).await;
-                // The way back is short when the page is here already.
                 if how != Move::Refresh
                     && kept(&left).is_none()
                     && let Ok(reply) = get(&left).await
@@ -280,7 +257,6 @@ fn go(url: String, how: Move) {
                     keep(&left, &reply.text);
                 }
             }
-            // Not a page, no connection, or a new version of the site: let the browser do it.
             _ => drop(window().location().set_href(&url)),
         }
     });
@@ -300,7 +276,6 @@ fn kept(url: &str) -> Option<String> {
     PAGES.with_borrow(|pages| pages.iter().find(|page| page.url == url && now() - page.at < KEPT.0).map(|page| page.text.clone()))
 }
 
-/// Somebody wrote or changed something, so the pages that were kept are no longer true.
 pub fn forget() {
     PAGES.take();
 }
@@ -310,8 +285,6 @@ fn read(html: &str) -> Option<Document> {
     (!plain(&page) && page.query_selector("#main").ok()?.is_some()).then_some(page)
 }
 
-/// Whether everything around the pages is still the same: what the site is made of, and the picture
-/// behind it.
 fn same_version(page: &Document) -> bool {
     let around = |document: &Document| {
         [
@@ -343,7 +316,6 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
         shared
     });
     let swap = move || {
-        // Read before the content changes, because a shorter page moves it.
         let left = Place::now();
         let before = part();
         if how == Move::Refresh {
@@ -354,7 +326,6 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
             if !behind_menu || !menu::follow(&page) {
                 swap(&page, "header.top");
             }
-            // Now, because the browser looks where things have moved to right after this.
             crate::reveal();
             if let Some((address, in_list)) = &cover {
                 stand_in(address, if *in_list { find(".reading>.cover") } else { cover_in_list(&leaving) });
@@ -403,7 +374,6 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
     if how == Move::Refresh {
         return;
     }
-    // Behind the menu the page comes in as the menu closes.
     let fades = phone && !still && !behind_menu;
     let to_plane = fades && on_plane();
     if let Some(frame) = find("#frame").filter(|_| fades) {
@@ -412,7 +382,6 @@ async fn show(page: Document, landed: String, hash: String, how: Move) {
     }
     root().class("off-plane", fades && from_plane && !to_plane);
     if let Some(main) = find("#main") {
-        // People who listen to the page start reading at the new content.
         main.focus();
     }
     crate::opened();
@@ -426,7 +395,6 @@ fn swap(page: &Document, selector: &str) {
     }
 }
 
-/// Which link in the bar the page belongs to. The front page comes before all of them.
 fn part() -> Option<usize> {
     find_all(".top nav a").iter().position(|link| link.has_attribute("aria-current"))
 }
@@ -436,8 +404,6 @@ fn in_view(part: &str) -> bool {
     place.is_some_and(|place| place.bottom() > 0.0 && place.top() < f64::from(root().client_height()))
 }
 
-/// The words of another part of the site come from the side the line in the bar goes to. What has a
-/// name finds its own way.
 fn glide(from: Ordering) {
     let Some(frame) = find("#frame").filter(|_| from != Ordering::Equal) else { return };
     frame.css("--side", if from == Ordering::Less { "1" } else { "-1" });
@@ -447,8 +413,6 @@ fn glide(from: Ordering) {
         let around = plane.get_bounding_client_rect();
         let (top, bottom) = (around.top().max(bar), around.bottom().min(f64::from(high)));
         for part in plane.all(":scope>:not(.shelf,.cover,.progress,.moonlight,.bottom)") {
-            // Firefox draws the page anew for every step of something much larger than the window,
-            // and of something that cannot be seen. Of a long list, what can be seen moves.
             let pieces = if part.client_height() > high { part.all(":scope>*") } else { vec![part] };
             parts.extend(pieces.into_iter().filter(|piece| {
                 let place = piece.get_bounding_client_rect();
@@ -463,7 +427,6 @@ fn glide(from: Ordering) {
     after(600, move || parts.iter().for_each(|part| part.class("gliding", false))).forever();
 }
 
-/// Another letter often finds the same, and then nothing moves.
 fn swap_results(page: &Document) {
     const PLACE: &str = "[data-results]";
     if let (Some(old), Ok(Some(new))) = (find(PLACE), page.query_selector(PLACE)) {
@@ -475,7 +438,6 @@ fn swap_results(page: &Document) {
     }
 }
 
-/// A new post can bring letters the title font did not have yet, and with them a new style sheet.
 async fn follow_style(page: &Document) {
     let Some(old) = find("link[rel=stylesheet]") else { return };
     let Some(address) = page.query_selector("link[rel=stylesheet]").ok().flatten().and_then(|link| link.attr("href")) else { return };
@@ -489,7 +451,6 @@ async fn follow_style(page: &Document) {
         on(&new, "load", {
             let (old, done) = (old.clone(), done.clone());
             move |_: Event| {
-                // However long that takes, because the page has no style at all without one of them.
                 old.remove();
                 let _ = done.call0(&JsValue::NULL);
             }
@@ -501,16 +462,12 @@ async fn follow_style(page: &Document) {
     let _ = JsFuture::from(loaded).await;
 }
 
-/// Whether the middle of the screen is on a plane, and not on the sky itself. The owner stands on
-/// neither.
 fn on_plane() -> bool {
     let middle = f64::from(root().client_height()) / 2.0;
     let planes = find_all("#main :is(.side:not(.person),.stage:not(.story),.more)");
     planes.iter().map(Element::get_bounding_client_rect).any(|place| place.top() < middle && middle < place.bottom())
 }
 
-/// The cover in a list and the cover above the article are the same picture, so one becomes
-/// the other.
 fn name_cover(path: &str) {
     if let Some(cover) = cover_in_list(path) {
         cover.css("view-transition-name", "cover");
@@ -522,8 +479,6 @@ fn cover_in_list(path: &str) -> Option<Element> {
     if path.contains(['"', '\\']) { None } else { find(&format!("article.post:has(h3 a[href=\"{path}\"]) .cover")) }
 }
 
-/// The address of the picture that this page and the next one have in common, and whether it is in
-/// a list here.
 fn shared_cover(path: &str) -> Option<(String, bool)> {
     let listed = cover_in_list(path);
     let in_list = listed.is_some();
@@ -531,7 +486,6 @@ fn shared_cover(path: &str) -> Option<(String, bool)> {
     (picture.complete() && picture.natural_width() > 0).then(|| (picture.current_src(), in_list))
 }
 
-/// Shows the picture in the size that is here already until the other one has come.
 fn stand_in(address: &str, cover: Option<Element>) {
     if let Some(cover) = cover.filter(|cover| cover.one("img.coming").is_some() && !cover.has_class("night")) {
         cover.css("background", &format!("url(\"{address}\") center/100% 100%"));

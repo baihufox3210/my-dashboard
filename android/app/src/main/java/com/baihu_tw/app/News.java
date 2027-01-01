@@ -26,7 +26,6 @@ import java.util.Set;
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
 
-/** Looks into the feed of the site a few times a day, and tells about articles that are new. */
 public final class News extends JobService {
     private static final int JOB = 1;
     private static final long HOUR = 60 * 60 * 1000;
@@ -98,7 +97,6 @@ public final class News extends JobService {
         return articles;
     }
 
-    /** The first look only remembers what is there. */
     private void tell(List<Article> articles) {
         SharedPreferences kept = getSharedPreferences("news", MODE_PRIVATE);
         Set<String> known = kept.getStringSet("known", null);

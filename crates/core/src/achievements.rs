@@ -1,16 +1,11 @@
-//! What visitors can find on the site. Which ones someone has found is only known to their own
-//! browser, under names that have been in use since the first version of the site.
-
 pub struct Achievement {
     pub id: &'static str,
     pub emoji: &'static str,
     pub title: &'static str,
     pub how: &'static str,
-    /// Depends on luck or the clock, so the certificate does not ask for it.
     pub bonus: bool,
 }
 
-/// The one for having all the others.
 pub const COMPLETE: &str = "completionist";
 
 const fn find(id: &'static str, emoji: &'static str, title: &'static str, how: &'static str) -> Achievement {
@@ -65,12 +60,10 @@ pub const ACHIEVEMENTS: [Achievement; 41] = [
     find(COMPLETE, "🏆", "全成就達成", "找到了其他所有成就（加分的除外）"),
 ];
 
-/// What someone needs for the certificate.
 pub fn required() -> impl Iterator<Item = &'static Achievement> {
     ACHIEVEMENTS.iter().filter(|achievement| !achievement.bonus && achievement.id != COMPLETE)
 }
 
-/// Words the easter eggs show in the title font, which only has the characters it is told about.
 pub const BIG_WORDS: &str = "新年快樂恭喜你發財精彩全成就達通關證書茲明神秘的訪客找到了網站所有蛋個農曆正二三四五六七八九十廿初閏baihu0123456789狐狸跑酷沒路連線詐騙集團後台長這樣証，月日";
 
 #[cfg(test)]

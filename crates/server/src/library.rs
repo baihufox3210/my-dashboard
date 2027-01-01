@@ -1,17 +1,16 @@
-//! Everything public, kept in memory and rebuilt after each change in the admin, so pages are
-//! made without touching the database.
-
 use crate::config::Config;
 use crate::db::Db;
 use crate::db::content::{self, Friend, Site, Track, Upload, upload_name};
 use crate::db::posts::{self, Kind, Post};
 use crate::error::Result;
 use crate::figures;
+use crate::hash;
 use crate::media::font::Subset;
+use crate::media::pictures;
 use crate::media::pictures::Variant;
-use crate::media::{font, pictures};
 use crate::pages::figures::draw;
 use crate::wallpaper::{self, Wall, Wallpaper};
+use axum::body::Bytes;
 use baihu_core::achievements::BIG_WORDS;
 use baihu_core::crop::{COVER_RATIO, Crop};
 use baihu_core::markdown::{self, Heading, Options, Picture};
@@ -23,10 +22,8 @@ use std::sync::Arc;
 
 const INLINE_WIDTHS: [u32; 3] = [640, 1280, 1920];
 const COVER_WIDTHS: [u32; 4] = [640, 1280, 1920, 2560];
-/// How much of the introduction the front page shows; the rest is one link away.
 const STATEMENT: usize = 120;
 
-/// Titles that are part of the pages themselves; their characters go into the title font.
 const FIXED_TITLES: &str = "自動昼夜端末文章作品朋友關於留言近況搜尋登入管理全部篇件位則找不到這一頁現在興趣網站怎麼做的隱私出處年月日總覽流量音樂個人資料系統草稿新增編輯設定會記錄用最造訪看目呢，。？！、：「」（）…與還沒寫完回兩週瀏半來發布了什舊版本刪掉和中裝置備份程式客紀面地區從哪裡源器業加其他標籤簡單介紹我點問題桌畫事だちわたし伝板検索達成証明書閉じるメニュー放進";
 
 pub struct Entry {
@@ -35,7 +32,7 @@ pub struct Entry {
     pub headings: Vec<Heading>,
     pub excerpt: String,
     pub stats: Stats,
-    /// Lower-case text for searching.
+    plain: String,
     haystack: String,
 }
 
@@ -48,13 +45,11 @@ impl Entry {
         Some(self.post.fields.cover.as_str()).filter(|cover| !cover.is_empty())
     }
 
-    /// First eight digits of the id, which short share links start with.
     pub fn short_id(&self) -> String {
         self.post.id.chars().filter(|c| *c != '-').take(8).collect::<String>().to_lowercase()
     }
 }
 
-/// A picture cut to a frame. `style` is set when the browser has to do the cutting.
 #[derive(Clone, Debug, Default)]
 pub struct Framed {
     pub src: String,
@@ -62,7 +57,6 @@ pub struct Framed {
     pub style: String,
 }
 
-/// Adds a proof to picture addresses, so nobody can make the server draw arbitrary sizes.
 #[derive(Clone)]
 pub struct Signer(Arc<str>);
 
@@ -73,7 +67,7 @@ impl Signer {
 
     fn sign(&self, file: &str, name: &str) -> String {
         let inner = Sha256::digest(format!("{}|{file}|{name}", self.0));
-        Sha256::digest([self.0.as_bytes(), &inner[..]].concat()).iter().take(6).map(|byte| format!("{byte:02x}")).collect()
+        hash::short([self.0.as_bytes(), &inner[..]].concat())
     }
 
     pub fn address(&self, upload: &Upload, variant: Variant) -> String {
@@ -81,7 +75,6 @@ impl Signer {
         format!("/img/{}/{}-{name}", upload.name, self.sign(&upload.name, &name))
     }
 
-    /// Reads the last part of a picture's address back, if it was made here.
     pub fn check(&self, file: &str, name: &str) -> Option<Variant> {
         let (signature, name) = name.split_once('-')?;
         let (key, _) = name.rsplit_once('.').filter(|_| self.sign(file, name) == signature)?;
@@ -97,19 +90,14 @@ pub struct Library {
     pub friends: Vec<Friend>,
     pub tracks: Vec<Track>,
     pub uploads: HashMap<String, Upload>,
-    /// The introduction as it stands on the front page, in large letters, and what is new.
     pub statement: String,
     pub update: String,
-    /// The page about the owner.
     pub story: Story,
-    /// What there is to show about accounts on GitHub, by their names in small letters.
     pub accounts: BTreeMap<String, String>,
     pub wallpaper: Option<Wallpaper>,
-    /// How pages show the wallpaper.
     pub wall: Option<Wall>,
     pub font: Subset,
-    /// The style sheet, compressed, and the hash that is part of its address.
-    pub styles: (String, Vec<u8>),
+    pub styles: (String, Bytes),
     pub signer: Signer,
 }
 
@@ -143,6 +131,7 @@ impl Library {
                 haystack: [&f.title, &f.category, &f.tags.join(" "), &f.summary, &f.seo_title, &plain]
                     .map(|part| part.to_lowercase())
                     .join("\n"),
+                plain: text::squeeze(&plain),
                 html: page.html,
                 headings: page.headings,
                 post,
@@ -167,7 +156,7 @@ impl Library {
         titles.extend(friends.iter().map(|friend| friend.name.as_str()));
         let font = Subset::new(titles.into_iter().map(str::to_owned))?;
         let css = stylesheet(&font.hash, wallpaper.as_ref());
-        let styles = (font::hash(css.as_bytes()), crate::assets::pack(css.as_bytes(), 9));
+        let styles = (hash::short(&css), crate::assets::pack(css.as_bytes(), 9, 22).into());
         let wall = wallpaper.as_ref().map(|wallpaper| wallpaper::wall(wallpaper, &uploads, signer));
         Ok(Self {
             articles,
@@ -201,12 +190,10 @@ impl Library {
         }
     }
 
-    /// The published articles in a collection, in the order of the owner.
     pub fn members(&self, collection: &Entry) -> Vec<&Entry> {
         collection.post.fields.members.iter().filter_map(|id| self.find(Kind::Article, id)).collect()
     }
 
-    /// The collections an article is in.
     pub fn collected_in(&self, id: &str) -> impl Iterator<Item = &Entry> {
         self.collections.iter().filter(move |entry| entry.post.fields.members.iter().any(|member| member == id))
     }
@@ -215,8 +202,6 @@ impl Library {
         self.list(kind).iter().find(|entry| entry.post.id == id)
     }
 
-    /// Short links are the first eight digits of the id and up to eight more characters that
-    /// change with every copy, so chat apps fetch a fresh preview.
     pub fn find_short(&self, kind: Kind, code: &str) -> Option<&Entry> {
         let valid = (8..=16).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_alphanumeric());
         let key = code.get(..8).filter(|_| valid)?.to_lowercase();
@@ -227,12 +212,10 @@ impl Library {
         inline(&self.uploads, &self.signer, url)
     }
 
-    /// Renders text that is not published, the way it will look when it is.
     pub fn render(&self, source: &str, site_url: &str) -> markdown::Page {
         markdown::render(source, &Options { site: site_url, picture: &|url| self.inline(url) })
     }
 
-    /// The same for the introduction. Accounts that nothing is known about say so here.
     pub fn introduction(&self, source: &str, site_url: &str) -> Story {
         let github = |login: &str| Some(figures_of(&self.accounts, login).unwrap_or_else(|| story::unknown(login)));
         Story::read(source, &story::Options { page: Options { site: site_url, picture: &|url| self.inline(url) }, github: &github })
@@ -263,14 +246,12 @@ impl Library {
         }
     }
 
-    /// The preview picture of a post. The version changes with everything that is in the picture.
     pub fn card_address(&self, entry: &Entry) -> String {
         let f = &entry.post.fields;
         let parts = format!("{}|{}|{}|{}|{}", f.title, f.cover, f.cover_x, f.cover_y, self.site.site_name);
-        format!("/card/{}/{}.jpg", entry.post.id, font::hash(parts.as_bytes()))
+        format!("/card/{}/{}.jpg", entry.post.id, hash::short(parts))
     }
 
-    /// Posts that contain every word of the query, best matches first.
     pub fn search(&self, query: &str) -> Vec<Hit<'_>> {
         let words: Vec<String> = query.to_lowercase().split_whitespace().take(8).map(Into::into).collect();
         if words.is_empty() {
@@ -289,7 +270,7 @@ impl Library {
                 (
                     score,
                     entry.post.published_at,
-                    Hit { entry, snippet: snippet(&f.body, &words).unwrap_or_else(|| text::shorten(&entry.excerpt, 70)) },
+                    Hit { entry, snippet: snippet(&entry.plain, &words).unwrap_or_else(|| text::shorten(&entry.excerpt, 70)) },
                 )
             })
             .collect();
@@ -297,7 +278,6 @@ impl Library {
         hits.into_iter().map(|(.., hit)| hit).collect()
     }
 
-    /// How often each category is used, most used first.
     pub fn categories(&self, kind: Kind) -> Vec<(&str, usize)> {
         count(self.list(kind).iter().map(|entry| entry.post.fields.category.as_str()))
     }
@@ -306,7 +286,6 @@ impl Library {
         count(self.list(kind).iter().flat_map(|entry| entry.post.fields.tags.iter().map(String::as_str)))
     }
 
-    /// When anything public last changed.
     pub fn changed(&self) -> Option<i64> {
         self.entries().map(|entry| entry.post.updated_at).max()
     }
@@ -343,19 +322,15 @@ fn inline(uploads: &HashMap<String, Upload>, signer: &Signer, url: &str) -> Opti
     Some(picture)
 }
 
-/// The words around the first match in the text. Spoilers stay hidden.
-fn snippet(body: &str, words: &[String]) -> Option<String> {
-    let plain = text::squeeze(&markdown::plain(body));
+fn snippet(plain: &str, words: &[String]) -> Option<String> {
     let lower = plain.to_lowercase();
     let at = words.iter().filter_map(|word| lower.find(word.as_str())).min()?;
-    // Lower-casing keeps the number of characters the same for the scripts used here.
     let start = lower[..at].chars().count().saturating_sub(18);
     let part: String = plain.chars().skip(start).take(80).collect();
     let more = plain.chars().count() > start + 80;
     Some(format!("{}{}{}", if start > 0 { "…" } else { "" }, part.trim(), if more { "…" } else { "" }))
 }
 
-/// The style sheet with the four skies and the current title font filled in.
 fn stylesheet(font: &str, wallpaper: Option<&Wallpaper>) -> String {
     let mut css = format!("@font-face{{font-family:Title;src:url(/font/{font}.ttf) format(\"truetype\");font-display:swap}}\n");
     css.push_str(&wallpaper::styles(wallpaper));

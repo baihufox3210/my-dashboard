@@ -1,7 +1,3 @@
-//! Requests that are answered before all of them has arrived, such as a large upload from someone
-//! who is not signed in any more. Closing the connection at that point makes nginx report a
-//! failure and drop the answer, so the rest is read first, by nobody.
-
 use axum::Error;
 use axum::body::{Body, Bytes, HttpBody};
 use axum::extract::Request;
@@ -68,7 +64,6 @@ mod tests {
              Content-Type: multipart/form-data; boundary=x\r\nContent-Length: {}\r\n\r\n",
             body.len()
         );
-        // Like nginx, this writes everything before it looks for the answer.
         stream.write_all(head.as_bytes()).await.unwrap();
         stream.write_all(&body).await.unwrap();
         let mut answer = String::new();

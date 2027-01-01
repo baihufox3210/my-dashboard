@@ -1,5 +1,3 @@
-//! Sorting rows by dragging them, and sending songs one after the other.
-
 use baihu_dom::wasm_bindgen::JsCast;
 use baihu_dom::web_sys::{
     DomParser, Element, Event, EventInit, FocusOptions, FormData, HtmlElement, HtmlInputElement, KeyboardEvent, MouseEvent, PointerEvent,
@@ -29,7 +27,6 @@ pub fn start() {
 
 struct Order {
     list: Element,
-    /// The order the server knows.
     saved: RefCell<String>,
     held: RefCell<Option<Held>>,
     timer: RefCell<Option<Timer>>,
@@ -37,7 +34,6 @@ struct Order {
 
 struct Held {
     row: Element,
-    /// How far down the page the pointer took the row, corrected whenever the row changes places.
     from: f64,
     y: f64,
     was_open: bool,
@@ -52,7 +48,6 @@ fn sort(list: Element) {
     watch(list);
 }
 
-/// Lets the rows of a list be moved by their grips.
 fn watch(list: Element) {
     list.class("sortable", true);
     let order = Rc::new(Order { saved: RefCell::new(String::new()), held: RefCell::default(), timer: RefCell::default(), list });
@@ -60,8 +55,6 @@ fn watch(list: Element) {
     order.listen();
 }
 
-/// The articles of a collection: ticking one moves it from the plane on the right to the end of
-/// the chosen ones, which can be sorted.
 fn pick(picker: &Element) {
     let (Some(chosen), Some(others)) = (picker.one(".chosen"), picker.one(".others")) else { return };
     add_grips(&picker.all(".row-item"));
@@ -70,7 +63,6 @@ fn pick(picker: &Element) {
         let Some(tick) = within(&event, "[name=members]").and_then(|tick| tick.dyn_into::<HtmlInputElement>().ok()) else { return };
         let Some(row) = tick.closest(".row-item").ok().flatten() else { return };
         let _ = if tick.checked() { chosen.append_with_node_1(&row) } else { others.prepend_with_node_1(&row) };
-        // Moving it took the focus away.
         Ext::focus(tick.unchecked_ref::<Element>());
     })
     .forever();
@@ -93,7 +85,6 @@ impl Order {
     }
 
     fn listen(self: &Rc<Self>) {
-        // A grip sits in a summary, which would open.
         on(&self.list, "click", |event: MouseEvent| {
             if baihu_dom::within(&event, ".grip").is_some() {
                 event.prevent_default();
@@ -105,7 +96,6 @@ impl Order {
             let Some(grip) = baihu_dom::within(&event, ".grip").filter(|_| event.button() == 0) else { return };
             let Some(row) = grip.closest(".row-item").ok().flatten() else { return };
             event.prevent_default();
-            // A ring is for people with a keyboard, but browsers also draw it around what a program focuses.
             let quietly = FocusOptions::new();
             quietly.set_prevent_scroll(true);
             quietly.set_focus_visible(false);
@@ -141,7 +131,7 @@ impl Order {
                 _ => return,
             };
             event.prevent_default();
-            if order.step(&row, down).is_some() {
+            if Self::step(&row, down).is_some() {
                 grip.focus();
                 let rows = order.list.all(".row-item");
                 let at = rows.iter().position(|other| other.is_same_node(Some(&row))).unwrap_or_default();
@@ -153,8 +143,7 @@ impl Order {
         .forever();
     }
 
-    /// Moves a row past its neighbour and says how far that was.
-    fn step(&self, row: &Element, down: bool) -> Option<f64> {
+    fn step(row: &Element, down: bool) -> Option<f64> {
         let other =
             if down { row.next_element_sibling() } else { row.previous_element_sibling() }.filter(|other| other.has_class("row-item"))?;
         let before = other.get_bounding_client_rect().top();
@@ -162,13 +151,11 @@ impl Order {
         let moved = other.get_bounding_client_rect().top() - before;
         let height = other.get_bounding_client_rect().height();
         if !calm() {
-            // The neighbour starts where it was and slides to its new place.
             other.css("transition", "none");
             other.css("translate", &format!("0 {:.1}px", -moved));
             let _ = other.html().offset_height();
             other.css("transition", "translate .16s ease-out");
             other.css("translate", "0 0");
-            let other = other.clone();
             after(180, move || {
                 other.css("transition", "");
                 other.css("translate", "");
@@ -189,13 +176,12 @@ impl Order {
             if way.abs() < next.get_bounding_client_rect().height() / 2.0 {
                 break;
             }
-            let Some(moved) = self.step(&held.row, way > 0.0) else { break };
+            let Some(moved) = Self::step(&held.row, way > 0.0) else { break };
             held.from += moved;
         }
         held.row.css("translate", &format!("0 {:.1}px", at - held.from));
     }
 
-    /// The nearer to the edge, the faster, however often the screen is drawn.
     fn scroll_at_edges(self: Rc<Self>) {
         let (mut before, mut rest) = (None, 0.0);
         frames(move |at| {
@@ -203,7 +189,6 @@ impl Order {
             let passed = (at - before.replace(at).unwrap_or(at)).min(50.0);
             let height = window().inner_height().ok().and_then(|height| height.as_f64()).unwrap_or(800.0);
             rest += passed * if y < 70.0 { y - 70.0 } else { (y - height + 70.0).max(0.0) } / 100.0;
-            // Browsers forget parts of a pixel.
             let way = rest.trunc();
             if way != 0.0 {
                 rest -= way;
@@ -231,7 +216,6 @@ impl Order {
         }
         self.saved.replace(ids.clone());
         let Some(address) = self.list.attr("data-order") else {
-            // Part of a form, which goes to the server as a whole.
             let how = EventInit::new();
             how.set_bubbles(true);
             if let Ok(event) = Event::new_with_event_init_dict("change", &how) {
@@ -313,7 +297,6 @@ fn send_songs(form: Element) {
     .forever();
 }
 
-/// Shows the new songs in the list.
 async fn refresh() {
     let Ok(reply) = get("/admin/music").await else { return };
     let page = DomParser::new().and_then(|parser| parser.parse_from_string(&reply.text, SupportedType::TextHtml));

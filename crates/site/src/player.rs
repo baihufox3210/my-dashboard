@@ -1,8 +1,3 @@
-//! Music. A note in the corner opens the controls. It belongs to the frame, which stays while the
-//! pages change, so a song goes on. The last part of the front page has controls of its own if
-//! there is room for them, and the note is gone there. Songs start only when someone asks for
-//! them, and repeat until told otherwise.
-
 use baihu_core::text::clock;
 use baihu_dom::wasm_bindgen::{JsCast, JsValue};
 use baihu_dom::web_sys::{CustomEvent, Element, Event, HtmlAudioElement, KeyboardEvent, MouseEvent, PointerEvent};
@@ -18,7 +13,6 @@ struct Player {
     audio: HtmlAudioElement,
     tracks: Vec<Track>,
     current: usize,
-    /// The time shown stays under the finger while it is being dragged.
     dragging: bool,
 }
 
@@ -61,11 +55,9 @@ pub fn start() {
         })
         .forever();
     }
-    // The terminal can do this too.
     on(&document(), "baihu-music", |event: CustomEvent| control(&event.detail().as_string().unwrap_or_default())).forever();
 }
 
-/// The controls of a new page do not know yet what is playing.
 pub fn opened() {
     show();
 }
@@ -146,7 +138,6 @@ fn load(index: usize) {
     show();
 }
 
-/// Browsers answer with a promise that fails when the song is changed too quickly.
 fn play(player: &Player) {
     if let Ok(started) = player.audio.play() {
         spawn(async move { drop(baihu_dom::wasm_bindgen_futures::JsFuture::from(started).await) });
@@ -163,7 +154,6 @@ fn skip(by: isize) {
     }
 }
 
-/// Moving the slider before anything plays starts the song there.
 fn drag(slider: &Element, dragging: bool) {
     let at = slider.value().parse().unwrap_or(0.0);
     let moved = with(|player| {
@@ -225,7 +215,6 @@ fn show_time(at: f64, whole: f64) {
     }
 }
 
-/// What phones show on the lock screen.
 fn describe(title: &str) {
     use baihu_dom::js_sys::{Array, Function, Object, Reflect};
     let global = window();

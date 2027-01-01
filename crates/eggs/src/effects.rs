@@ -1,6 +1,3 @@
-//! Things that happen to the whole page. Layers sit above it and take no clicks; the parts of
-//! the page itself are moved with styles that are taken back at the end.
-
 use crate::achievements::unlock;
 use crate::pixels::{GALLOP, strip};
 use crate::{fountain, life, runner, zerg};
@@ -36,7 +33,6 @@ pub enum Effect {
     Fireworks,
 }
 
-/// The parts of a page that can go their own way.
 const THINGS: &str = ".mark,.top nav a,.moon,.above p,.portrait,h1,.quote,.lead,.words,.places a,.label,.lines,.player,.post,.friend,\
     .message,.prose>*,.filters a,.back,.facts,.toc,.progress,.side .meta,.reading>.cover,.actions,.reactions,.share,.around a,\
     .write label,.moods,.write .button,.search,.links,.numbers,.sky,.finds li,.way";
@@ -46,8 +42,6 @@ pub fn start() {
     on(&window(), "offline", |_: Event| runner::open(true)).forever();
 }
 
-/// Plays an effect and remembers that it was found, even for people who asked their system for
-/// less movement: they get a sentence instead.
 pub fn play(effect: Effect) {
     let id = match effect {
         Effect::BarrelRoll => "barrel-roll",
@@ -64,7 +58,6 @@ pub fn play(effect: Effect) {
         Effect::Padoru => "padoru",
         Effect::NewYear => "lunar-new-year",
         Effect::Petals => "konami",
-        // The rush has to be won first.
         Effect::Zerg | Effect::Askew | Effect::TableFlip | Effect::Blink | Effect::Fireworks => "",
     };
     unlock(id);
@@ -97,7 +90,6 @@ pub fn play(effect: Effect) {
     }
 }
 
-/// Puts a layer above the page for some time. The same one is not shown twice at once.
 fn show(html: &str, milliseconds: i32) {
     let Some(layer) = from_html(html) else { return };
     if let Some(old) = find(&format!(".{}", layer.class_name().trim().replace(' ', "."))) {
@@ -107,7 +99,6 @@ fn show(html: &str, milliseconds: i32) {
     after(milliseconds, move || layer.remove()).forever();
 }
 
-/// The colours of the page as they are right now.
 pub struct Colours {
     pub sky: String,
     pub ink: String,
@@ -125,7 +116,6 @@ pub fn screen() -> (f64, f64) {
     (size(window().inner_width()), size(window().inner_height()))
 }
 
-/// A canvas that is sharp on every screen. Its size and everything drawn are in CSS pixels.
 pub fn canvas(width: f64, height: f64) -> Option<(HtmlCanvasElement, CanvasRenderingContext2d)> {
     let canvas: HtmlCanvasElement = make("canvas", "").dyn_into().ok()?;
     let density = window().device_pixel_ratio().clamp(1.0, 2.0);
@@ -136,7 +126,6 @@ pub fn canvas(width: f64, height: f64) -> Option<(HtmlCanvasElement, CanvasRende
     Some((canvas, pen))
 }
 
-/// What is on the screen right now, in pieces that are never inside each other.
 pub fn things() -> Vec<Element> {
     let (_, height) = screen();
     find_all(THINGS)
@@ -149,8 +138,6 @@ pub fn things() -> Vec<Element> {
         .collect()
 }
 
-/// Turns the page around the middle of the screen. The header, the text and the footer are
-/// moved separately, around the same point, so that the music strip stays where it is.
 fn move_page(how: &'static str, milliseconds: i32) {
     let (width, height) = screen();
     let parts = find_all(PAGE);
@@ -165,7 +152,6 @@ fn move_page(how: &'static str, milliseconds: i32) {
         for part in &parts {
             part.class(how, false);
         }
-        // Some of these take a moment to swing back.
         after(650, move || {
             for part in &parts {
                 part.css("transform-origin", "");
@@ -177,7 +163,6 @@ fn move_page(how: &'static str, milliseconds: i32) {
     .forever();
 }
 
-/// Half of everything turns to dust, exactly, and comes back later.
 fn snap() {
     const CLOUDS: usize = 3;
     let mut things = things();
@@ -270,7 +255,6 @@ fn rain(what: &[&str]) {
 
 fn new_year() {
     const ANIMALS: [&str; 12] = ["🐀", "🐂", "🐅", "🐇", "🐉", "🐍", "🐎", "🐐", "🐒", "🐓", "🐕", "🐖"];
-    // Close enough to the lunar year for the weeks in which this plays by itself.
     let animal = ANIMALS[(taipei(now()).year - 4).rem_euclid(12) as usize];
     if !calm() {
         rain(&["🧧", "🧧", "🧨", "🍊", "✨", animal]);
@@ -340,8 +324,6 @@ fn matrix() {
     });
 }
 
-/// `rm -rf /`: the whole page goes black, as if the machine had died. Nothing is stored, so
-/// loading the page again brings everything back.
 pub fn crash() {
     let page = root();
     if page.has_class("crashed") {
@@ -349,15 +331,12 @@ pub fn crash() {
     }
     music("pause");
     if let Some(screen) = from_html(r#"<div class="dead" role="alert"><i></i><p>（重新整理頁面即可復原）</p></div>"#) {
-        // Outside of <body>, which is hidden from now on.
         page.add(&screen);
         page.class("crashed", true);
     }
-    // Nothing on the page may react any more; the browser's own keys still do.
     listen(&window(), "keydown", How { capture: true, active: false }, |event: KeyboardEvent| event.stop_immediate_propagation()).forever();
 }
 
-/// Tells the player, which belongs to another program, what to do.
 pub fn music(what: &str) {
     let details = CustomEventInit::new();
     details.set_detail(&what.into());

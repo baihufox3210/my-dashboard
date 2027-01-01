@@ -1,11 +1,6 @@
-//! Drawings made of squares, after the dinosaur that browsers show when there is no connection.
-//! `#` is the colour of the text and `+` a fainter one. The background shows through the rest;
-//! an `o` is a hole that still belongs to the drawing, such as an eye.
-
 use baihu_dom::web_sys::CanvasRenderingContext2d;
 use std::fmt::Write;
 
-/// How strong the fainter colour is.
 const FAINT: f64 = 0.56;
 
 pub struct Drawing(&'static str);
@@ -23,7 +18,6 @@ impl Drawing {
         self.rows().count()
     }
 
-    /// Where a mark is: the column, the row and how many there are next to each other.
     fn runs(&self, mark: u8) -> Vec<(usize, usize, usize)> {
         let mut runs = Vec::new();
         for (y, row) in self.rows().enumerate() {
@@ -45,7 +39,6 @@ impl Drawing {
         }
     }
 
-    /// Puts it on a canvas in the colour of the pen, with its lower left corner at a point.
     pub fn paint(&self, pen: &CanvasRenderingContext2d, at: (f64, f64), size: f64) {
         self.fill(pen, b'#', at, size);
         pen.set_global_alpha(FAINT);
@@ -53,8 +46,6 @@ impl Drawing {
         pen.set_global_alpha(1.0);
     }
 
-    /// Clears the place it will be painted on, with a narrow border, so that it can be told apart
-    /// from what it stands in front of.
     pub fn cover(&self, pen: &CanvasRenderingContext2d, (x, y): (f64, f64), size: f64) {
         let top = y - self.height() as f64 * size;
         for mark in *b"#+o" {
@@ -70,11 +61,8 @@ impl Drawing {
     }
 }
 
-/// How far apart the drawings of a strip are; `.strip` in eggs.css moves it by four times as much.
 const STEP: usize = 39;
 
-/// A strip of drawings for a page, of which `.strip` shows one after the other. They have a
-/// border in the colour of the sky, to be told apart from the text they pass.
 pub fn strip(drawings: &[&Drawing], size: usize) -> String {
     let path = |marks: &[u8]| {
         let mut path = String::new();
@@ -98,8 +86,6 @@ pub fn strip(drawings: &[&Drawing], size: usize) -> String {
 
 pub static GALLOP: [&Drawing; 4] = [&PUSH, &STRETCH, &LAND, &GATHER];
 
-/// The four moments of a gallop: off the hind legs, stretched out in the air, down on the
-/// front legs, and gathered in the air again.
 pub static PUSH: Drawing = Drawing(
     "
 .........................#....#......
@@ -196,7 +182,6 @@ pub static GATHER: Drawing = Drawing(
 .....................................",
 );
 
-/// Ran into something.
 pub static BUMPED: Drawing = Drawing(
     "
 ..###....................#....#......
@@ -221,7 +206,6 @@ pub static BUMPED: Drawing = Drawing(
 .......####.++++.........####...+++..",
 );
 
-/// Waits for the game to begin.
 pub static SITTING: Drawing = Drawing(
     "
 ...........#....#.....

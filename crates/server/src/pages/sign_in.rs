@@ -1,5 +1,3 @@
-//! The sign-in page, and what people see who try to get past it.
-
 use super::layout::{Head, Section, View, page};
 use super::public::moonlight;
 use maud::{Html, html};
@@ -25,7 +23,6 @@ pub fn form(view: &View, username: &str, problem: &str, next: &str) -> Html {
     )
 }
 
-/// The answer to an injection attempt: what the statement would have been, and why it did nothing.
 pub fn injection(view: &View, username: &str, password: &str, flag: Option<&str>) -> Html {
     let head = Head::hidden(view, "Bobby Tables 來了", Section::Other);
     page(

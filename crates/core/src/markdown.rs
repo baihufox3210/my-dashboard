@@ -1,13 +1,9 @@
-//! Markdown for articles and the editor's preview: GitHub's flavour plus `||spoilers||`,
-//! single line breaks kept, bare links made clickable and raw HTML left out.
-
 use crate::highlight::highlight;
 use crate::html::{Piece, pieces};
 use crate::text::{escape, escape_into, is_cjk_punctuation, shorten, squeeze};
 use pulldown_cmark::{Alignment, BlockQuoteKind, CodeBlockKind, Event, Options as Extensions, Parser, Tag};
 use std::borrow::Cow;
 
-/// Size and smaller versions of an uploaded picture, when the caller knows them.
 #[derive(Clone, Debug, Default)]
 pub struct Picture {
     pub src: String,
@@ -17,7 +13,6 @@ pub struct Picture {
 }
 
 pub struct Options<'a> {
-    /// Address of this site; links to it open in the same tab.
     pub site: &'a str,
     pub picture: &'a dyn Fn(&str) -> Option<Picture>,
 }
@@ -41,10 +36,8 @@ pub struct Page {
     pub headings: Vec<Heading>,
 }
 
-/// One top-level element of a page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Block {
-    /// The line of the source it starts on, counted from 0.
     pub line: usize,
     pub html: String,
 }
@@ -53,7 +46,6 @@ pub struct Block {
 pub(crate) enum Node<'a> {
     Text(String),
     Code(String),
-    /// HTML between the Markdown, which only `story` asks for.
     Raw(String),
     Break,
     Rule,
@@ -65,7 +57,6 @@ pub(crate) enum Node<'a> {
 
 const SPOILER: &str = "||";
 const MASK: &str = "▒▒▒";
-/// Counts as white space to the parser and is taken out again afterwards; see `ease_emphasis`.
 const SENTINEL: char = '\u{205f}';
 
 pub fn render(source: &str, options: &Options) -> Page {
@@ -77,8 +68,6 @@ pub fn render(source: &str, options: &Options) -> Page {
     writer.page
 }
 
-/// The same HTML in pieces, so that an editor can exchange only what changed and knows which
-/// line belongs to which piece.
 pub fn blocks(source: &str, options: &Options) -> Vec<Block> {
     let eased = ease_emphasis(source);
     let (nodes, starts) = parse_with_starts(&eased, false);
@@ -97,7 +86,6 @@ pub fn blocks(source: &str, options: &Options) -> Vec<Block> {
     blocks
 }
 
-/// The text without formatting, one line per block, spoilers masked and code blocks left out.
 pub fn plain(source: &str) -> String {
     let eased = ease_emphasis(source);
     let mut out = String::new();
@@ -105,8 +93,6 @@ pub fn plain(source: &str) -> String {
     out.lines().map(squeeze).filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
-/// The beginning of the running text. Headings, lists and tables are left out, because they make
-/// no sense away from their place.
 pub fn excerpt(source: &str, limit: usize) -> String {
     let eased = ease_emphasis(source);
     let mut text = String::new();
@@ -122,7 +108,6 @@ pub fn excerpt(source: &str, limit: usize) -> String {
     shorten(&squeeze(&text), limit)
 }
 
-/// Names of the uploaded files a text refers to.
 pub fn uploads(source: &str) -> Vec<&str> {
     source
         .match_indices("/uploads/")
@@ -134,8 +119,6 @@ pub fn uploads(source: &str) -> Vec<&str> {
         .collect()
 }
 
-/// CommonMark does not close `**重點：**內容`, because punctuation comes before the stars and a
-/// letter after them. Chinese has no space there, so an invisible one is put in for the parser.
 pub(crate) fn ease_emphasis(source: &str) -> Cow<'_, str> {
     if !source.contains("**") && !source.contains("~~") {
         return Cow::Borrowed(source);
@@ -215,7 +198,6 @@ fn parse(source: &str) -> Vec<Node<'_>> {
     parse_with_starts(source, false).0
 }
 
-/// Also says where each of the top-level nodes starts. HTML is left out unless it is `wanted`.
 pub(crate) fn parse_with_starts(source: &str, wanted: bool) -> (Vec<Node<'_>>, Vec<usize>) {
     let extensions = Extensions::ENABLE_TABLES
         | Extensions::ENABLE_STRIKETHROUGH
@@ -267,8 +249,6 @@ pub(crate) fn parse_with_starts(source: &str, wanted: bool) -> (Vec<Node<'_>>, V
     (stack.pop().map(|(_, nodes)| nodes).unwrap_or_default(), starts)
 }
 
-/// Turns `||…||` into spoilers. The two markers may have formatting or line breaks between
-/// them, as long as both are in the same paragraph, list item or table cell.
 fn pair_spoilers(children: Vec<Node>) -> Vec<Node> {
     fn push<'a>(target: &mut Vec<Node<'a>>, node: Node<'a>) {
         match (target.last_mut(), node) {
@@ -305,7 +285,6 @@ fn pair_spoilers(children: Vec<Node>) -> Vec<Node> {
             }
         }
     }
-    // A marker without a partner is ordinary text.
     if let Some(rest) = open {
         push(&mut done, Node::Text(SPOILER.into()));
         rest.into_iter().for_each(|node| push(&mut done, node));
@@ -337,7 +316,6 @@ pub(crate) fn plain_into(out: &mut String, nodes: &[Node]) {
     }
 }
 
-/// Only addresses that cannot run scripts.
 pub(crate) fn safe_url(url: &str) -> bool {
     let scheme = url.split(['/', '?', '#']).next().unwrap_or("");
     match scheme.split_once(':') {
@@ -346,7 +324,6 @@ pub(crate) fn safe_url(url: &str) -> bool {
     }
 }
 
-/// Finds the next bare link in a text: where it starts and ends, and whether `https://` is missing.
 fn next_link(text: &str) -> Option<(usize, usize, bool)> {
     let mut from = 0;
     loop {
@@ -375,13 +352,9 @@ fn next_link(text: &str) -> Option<(usize, usize, bool)> {
 pub(crate) struct Writer<'a> {
     options: &'a Options<'a>,
     pub page: Page,
-    /// Labels of footnotes, in the order they are first mentioned.
     notes: Vec<String>,
     in_link: bool,
-    /// The highest heading level in this text.
     top: u8,
-    /// Elements of hand-written HTML that have not been closed yet, and how many of them belong to
-    /// what is around the present place, which cannot be closed from here.
     open: Vec<String>,
     around: usize,
 }
@@ -391,7 +364,6 @@ impl<'a> Writer<'a> {
         Self::below(options, top_heading(nodes).unwrap_or(1))
     }
 
-    /// For a text whose highest heading is of this level.
     pub fn below(options: &'a Options<'a>, top: u8) -> Self {
         Self { options, page: Page::default(), notes: Vec::new(), in_link: false, top, open: Vec::new(), around: 0 }
     }
@@ -400,12 +372,10 @@ impl<'a> Writer<'a> {
         self.page.html.push_str(html);
     }
 
-    /// Whether the present place is inside of hand-written HTML.
     pub fn inside(&self) -> bool {
         !self.open.is_empty()
     }
 
-    /// Ends the hand-written elements that are still open, except for the first few.
     pub fn close(&mut self, except: usize) {
         while self.open.len() > except {
             let name = self.open.pop().unwrap_or_default();
@@ -621,14 +591,11 @@ impl<'a> Writer<'a> {
                 plain_into(&mut alt, children);
                 self.picture(dest_url, alt.trim());
             }
-            // Printed at the end, by `footnotes`.
             Tag::FootnoteDefinition(_) => {}
             _ => self.blocks(children),
         }
     }
 
-    /// The page title is the only `h1`, so the highest heading of a text becomes `h2`, whether
-    /// it was written with one `#` or with three.
     pub fn heading(&mut self, level: u8, children: &[Node]) {
         let mut text = String::new();
         plain_into(&mut text, children);
@@ -696,7 +663,6 @@ impl<'a> Writer<'a> {
         }
         self.push("<section class=\"notes\" aria-label=\"註腳\"><ol>");
         let mut index = 0;
-        // A footnote can mention another one, so the list may grow while it is printed.
         while index < self.notes.len() {
             let label = self.notes[index].clone();
             index += 1;

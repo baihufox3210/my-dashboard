@@ -1,5 +1,3 @@
-//! Statistics and the list of single visits.
-
 use super::super::site::view;
 use super::super::visitor::Visitor;
 use crate::app::App;

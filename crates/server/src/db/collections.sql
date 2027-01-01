@@ -1,4 +1,3 @@
--- Collections: several articles under one cover. SQLite cannot change a CHECK, so both tables are made anew.
 CREATE TABLE new_posts (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN ('article', 'project', 'collection')),
@@ -18,7 +17,6 @@ CREATE TABLE new_posts (
   seo_description TEXT NOT NULL DEFAULT '',
   published_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
-  -- Ids of the articles in a collection, in their order.
   members TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(members))
 ) STRICT, WITHOUT ROWID;
 INSERT INTO new_posts (id, kind, title, summary, body, category, tags, cover, cover_x, cover_y, cover_scale, link, document,

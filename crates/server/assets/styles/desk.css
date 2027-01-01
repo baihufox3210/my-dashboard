@@ -1,10 +1,7 @@
-/* The owner's pages: the same planes, with tighter rows because there is more to see. */
-
 body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Songti TC",PMingLiU,serif}
 
 .side .filters{gap:3px}
 .heading .filters{flex-flow:row wrap;gap:2px 22px;margin-top:10px}
-/* The list of pages can be folded, but only phones do that. */
 @media (min-width:760px){
   .side.tabs{inset:var(--bar) auto auto;width:auto;margin:0 0 calc(-1*var(--foot));border:0;background:none;color:inherit}
 }
@@ -47,7 +44,6 @@ body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Son
 .confirm>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-top:10px}
 .answerable .confirm summary{padding:8px 0}
 
-/* Charts: one ink, thin marks, numbers under the pointer and in a table. */
 .chart,.bars{margin:22px 0 0}
 .chart figcaption,.bars figcaption{color:var(--soft);font-size:15px}
 .plot{position:relative;height:176px;margin:26px 0 0 44px;border-bottom:1px solid var(--line)}
@@ -167,8 +163,6 @@ body[data-plain]{--title:Title,TitleAll,"Noto Serif TC","Noto Serif CJK TC","Son
 .pair{display:grid;grid-template-columns:minmax(90px,30%) minmax(0,1fr);gap:8px}
 .write .pair input{margin:0}
 
-/* The editor: settings on the left, writing in the middle, reading on the right. Every plane
-   reaches the bottom of the screen and scrolls by itself. */
 .editor{display:contents}
 body:has(.editor) .bottom{display:none}
 .editor .side{height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));margin-bottom:0;padding-bottom:0;overflow:hidden;background:var(--pale)}
@@ -223,7 +217,6 @@ body:has(.editor) .bottom{display:none}
 .source.lined textarea::selection{background:color-mix(in srgb,var(--ink) 24%,transparent);color:transparent}
 .source.lined:focus-within{box-shadow:0 0 0 1px var(--line)}
 .source{--numbers:58px}
-/* The plane is the paper, and the numbers stand in its margin. */
 .editor .source{--numbers:var(--edge);background:none;border-radius:0;margin:20px calc(-1*var(--edge)) 0}
 .editor .source.lined{flex:1 0 auto;min-height:50vh}
 .editor .source.lined :where(textarea,.lines>div){padding-right:var(--edge)}
@@ -251,7 +244,6 @@ body:has(.editor) .bottom{display:none}
 .format i{width:1px;margin:6px 4px;background:color-mix(in srgb,var(--sky) 35%,var(--ink))}
 .format .veil{filter:blur(2px)}
 
-/* A collection: what is in it stands in the middle, and what could be on the right, like a shelf. */
 .collects h2{font-size:23px}
 .collects .row-item{--gap:14px;display:flex;align-items:center;border:1px solid var(--frame);border-radius:3px;background:var(--sky);transition:border-color .2s}
 .collects .row-item+.row-item{margin-top:10px}
@@ -260,7 +252,6 @@ body:has(.editor) .bottom{display:none}
 .row-words{flex:1;min-width:0;display:grid;gap:2px}
 .collects .row-name{font-size:18px;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .collects .row-words .meta{font-size:14px;line-height:1.6}
-/* The tick is a button that puts an article in, or takes it out again. */
 .collects .row-item input{appearance:none;flex:none;position:relative;width:30px;height:30px;margin:0;padding:0;border:0;border-radius:50%;background:var(--wash);color:var(--ink);cursor:pointer;transition:background-color .2s,color .2s}
 .collects .row-item input::before,.collects .row-item input::after{content:"";position:absolute;inset:calc(50% - .75px) 9px;height:1.5px;background:currentColor}
 .collects .row-item input::after{rotate:90deg}
@@ -290,7 +281,6 @@ body:has(.editor) .bottom{display:none}
 .foreword{margin-top:18px;padding-left:16px;border-left:2px solid var(--line)}
 .foreword:empty{display:none}
 
-/* Framing a picture. */
 .framing{display:none}
 .moving .framing{display:flex;align-items:center}
 .moving .picture-tools:not(.framing){display:none}
@@ -333,7 +323,6 @@ body:has(.editor) .bottom{display:none}
     .tabs:popover-open .filters{transform:translateY(-10px)}
   }
   .tabs .filters a{padding:min(8px,1.1svh) 0 min(5px,.7svh);border-bottom:2px solid transparent;color:var(--ink);text-decoration:none!important}
-  /* The same line as in the menu of the site. */
   .tabs a[aria-current]{border-image:var(--rainbow) 1}
   .leave{display:flex;align-self:stretch;justify-content:space-between;margin-top:auto;padding-top:16px;border-top:1px solid var(--rim)}
   .leave a{color:var(--ink)}
@@ -352,7 +341,6 @@ body:has(.editor) .bottom{display:none}
   .format button{min-width:44px;height:40px;line-height:40px;flex:1}
   .format i{width:100%;height:1px;margin:4px 6px}
 
-  /* What is needed while writing stays at the top; the settings come after the text. */
   html:has(.editor){background:var(--pale)}
   body:has(.editor) .top{position:static}
   main:has(>.editor){display:block}

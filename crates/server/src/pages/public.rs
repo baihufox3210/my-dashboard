@@ -1,5 +1,3 @@
-//! The pages everyone can see.
-
 use super::layout::{Fetched, Head, Preview, Raw, Section, View, controls, create_buttons, face, footer, framed, moon_glyph, page};
 use super::season;
 use crate::assets::WHOLE_FONT;
@@ -19,31 +17,23 @@ use baihu_core::time::{DAY, date_label, duration, full_date, relative, taipei, t
 use maud::{DOCTYPE, Html, html};
 use serde_json::json;
 
-/// How wide a cover is on the screen, and the moon on a cover without a picture. The moon is a
-/// little wider than it says here, so that phones get by with the small picture of it.
 struct Sizes {
     cover: &'static str,
     moon: &'static str,
 }
 
-/// On the front page.
 const HOME: Sizes = Sizes {
     cover: "(min-width: 2178px) 30vw, (min-width: 1080px) 52vw, (min-width: 760px) 72vw, 100vw",
     moon: "(min-width: 2178px) 13vw, (min-width: 1080px) 22vw, 36vw",
 };
-/// Next to the articles there.
 const WORKS: Sizes = Sizes { cover: "(min-width: 1080px) 21vw, (min-width: 760px) 27vw, 100vw", moon: "(min-width: 760px) 10vw, 36vw" };
-/// In the list of articles and projects.
 const LIST: Sizes = Sizes {
     cover: "(min-width: 2800px) 23vw, (min-width: 2208px) 28vw, (min-width: 1524px) 38vw, (min-width: 760px) 74vw, calc(100vw - 34px)",
     moon: "(min-width: 2208px) 12vw, (min-width: 1524px) 17vw, (min-width: 760px) 33vw, 36vw",
 };
-/// In a row of the editor, which shows only the middle of it.
 const THUMB: Sizes = Sizes { cover: "260px", moon: "116px" };
-/// From one side of the wide plane to the other.
 const WIDE: Sizes = Sizes { cover: "(min-width: 760px) 80vw, 100vw", moon: "36vw" };
 
-/// Shapes of the places people can be found at, on a grid of 24.
 const PLACES: [(&str, &str); 4] = [
     (
         "instagram",
@@ -63,12 +53,10 @@ const PLACES: [(&str, &str); 4] = [
     ),
 ];
 
-/// The way from a page that fills the screen to the next one.
 fn onward(to: &str) -> Html {
     html! { a.down href=(to) aria-label="往下看" { svg viewBox="0 0 30 16" aria-hidden="true" { path d="M2 2l13 11L28 2" {} } } }
 }
 
-/// Whose site this is: the first page of the front page, and what the page about them begins with.
 fn person(view: &View) -> Html {
     let site = &view.library.site;
     html! {
@@ -183,7 +171,6 @@ fn meta(view: &View, entry: &Entry) -> Html {
     }
 }
 
-/// The cover of a post, or the moon as it was on the day it came out.
 fn cover(view: &View, entry: &Entry, class: &str, sizes: &Sizes, when: Fetched) -> Html {
     match view.library.cover(entry) {
         Some(picture) => framed(&picture, class, sizes.cover, "", when),
@@ -198,12 +185,10 @@ fn cover(view: &View, entry: &Entry, class: &str, sizes: &Sizes, when: Fetched) 
     }
 }
 
-/// The same, small enough for a row in the admin pages.
 pub fn thumbnail(view: &View, entry: &Entry) -> Html {
     cover(view, entry, "cover thumb", &THUMB, Fetched::Near)
 }
 
-/// One post in a list. The link covers all of it.
 fn post(view: &View, entry: &Entry, sizes: &Sizes, when: Fetched) -> Html {
     html! {
         article.post.collection[entry.post.kind == Kind::Collection] {
@@ -228,7 +213,6 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
         Kind::Collection => (Section::Articles, format!("{} 整理在一起的文章。", library.site.name)),
     };
     let title = kind.label();
-    // Collections stand before the articles, and share their categories and tags.
     let first: &[Entry] = if kind == Kind::Article { &library.collections } else { &[] };
     let labels = if kind == Kind::Collection { Kind::Article } else { kind };
     let path = labels.list_path();
@@ -295,7 +279,6 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
     )
 }
 
-/// Percent-encodes a value for a query.
 pub fn encode(value: &str) -> String {
     let mut out = String::with_capacity(value.len() * 3);
     for byte in value.bytes() {
@@ -308,7 +291,6 @@ pub fn encode(value: &str) -> String {
     out
 }
 
-/// Describes an article without quoting it, so a chat does not give the text away.
 fn describe(entry: &Entry) -> String {
     let f = &entry.post.fields;
     let date = taipei(entry.post.published_at);
@@ -416,7 +398,6 @@ pub fn reading(view: &View, entry: &Entry, reactions: &Reactions) -> Html {
     )
 }
 
-/// Several articles under one cover, with a few words before them if there are any.
 pub fn collection(view: &View, entry: &Entry, reactions: &Reactions) -> Html {
     let library = &view.library;
     let (post, f) = (&entry.post, &entry.post.fields);
@@ -544,7 +525,6 @@ pub fn about(view: &View) -> Html {
     )
 }
 
-/// What a visitor typed when the server did not accept it.
 #[derive(Default)]
 pub struct Typed {
     pub message: String,
@@ -614,7 +594,6 @@ pub fn guestbook(
     )
 }
 
-/// What people see for a moment while the server asks GitHub who they are.
 pub fn passage(view: &View, to: &str) -> Html {
     html! {
         (DOCTYPE)
@@ -682,7 +661,6 @@ pub fn search(view: &View, query: &str, hits: &[Hit]) -> Html {
     )
 }
 
-/// Highlights the words of the query.
 fn mark(text: &str, query: &str) -> Html {
     let words: Vec<Vec<char>> = query.to_lowercase().split_whitespace().map(|word| word.chars().collect()).collect();
     let chars: Vec<char> = text.chars().collect();
@@ -774,14 +752,11 @@ pub fn problem(view: &View, status: u16, message: &str, suggestion: Option<(&str
     )
 }
 
-/// For pages with nothing to say on the wide plane: the picture behind it, or else the moon of
-/// tonight, as large as it gets.
 pub fn moonlight(view: &View) -> Html {
     let moon = view.library.wall.is_none().then(|| moon_picture(moon_phase(view.now)));
     html! { div.stage.moonlight { @if let Some(moon) = moon { img.moon src=(moon) width="960" height="960" alt=""; } } }
 }
 
-/// What someone who asks for the settings file gets to read.
 const SETTINGS: &str = "\
 DB_HOST=localhost
 DB_USER=root
@@ -789,7 +764,6 @@ DB_PASSWORD=你以為這裡真的有密碼嗎
 SECRET_KEY=never-gonna-give-you-up
 FLAG=flag{再努力一點，真的那個不在這裡}";
 
-/// For scanners that ask for WordPress and the like, and for the curious.
 pub fn trap(view: &View, path: &str) -> Html {
     let head = Head::hidden(view, "你在找什麼呢", Section::Other);
     let settings = path.contains(".env");
@@ -814,8 +788,6 @@ pub fn trap(view: &View, path: &str) -> Html {
     )
 }
 
-/// The certificate for having found everything. Only the visitor's own browser knows what they
-/// found, so that fills in the rest.
 pub fn certificate(view: &View) -> Html {
     let head = Head::hidden(view, "達成証明書", Section::Other);
     page(
@@ -836,8 +808,6 @@ pub fn certificate(view: &View) -> Html {
     )
 }
 
-/// What `admin` with the oldest password in the world signs in to: a satirical copy of the
-/// office of a phishing gang, drawn in the browser. Nothing on it is real.
 pub fn panel(view: &View) -> Html {
     let head = Head::hidden(view, "实时动态 记录管理", Section::Bare);
     page(

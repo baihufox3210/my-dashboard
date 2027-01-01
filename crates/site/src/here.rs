@@ -1,5 +1,3 @@
-//! Tells the server that a page was opened, and now and then that it still is.
-
 use baihu_dom::web_sys::{Event, VisibilityState};
 use baihu_dom::{Body, Ext, Store, document, every, fetch, find, member, now, on, parse, random_code, spawn, window};
 use std::cell::Cell;
@@ -21,7 +19,6 @@ pub fn start() {
     .forever();
 }
 
-/// Counts as one view of the page.
 pub fn opened() {
     let location = window().location();
     let path = location.pathname().unwrap_or_default();
@@ -35,7 +32,6 @@ fn still_here() {
     }
 }
 
-/// Host name of the site with the link that brought the visitor here.
 fn came_from(own: &str) -> String {
     let referrer = document().referrer();
     let host = referrer.split("://").nth(1).unwrap_or_default().split(['/', '?', '#']).next().unwrap_or_default();
@@ -46,7 +42,6 @@ fn came_from(own: &str) -> String {
     }
 }
 
-/// One tab, for as long as it is open.
 fn session() -> String {
     Store::Session.get("tab").filter(|id| id.len() == 24).unwrap_or_else(|| {
         let id = random_code(24);

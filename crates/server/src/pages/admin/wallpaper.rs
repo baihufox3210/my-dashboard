@@ -1,5 +1,3 @@
-//! The pictures behind the pages, one for computers and one for phones, in the same place.
-
 use super::{Tab, desk, picture_field};
 use crate::pages::layout::View;
 use crate::wallpaper::{Device, Wallpaper};
@@ -7,7 +5,6 @@ use baihu_core::crop::CENTER;
 use baihu_core::sky::Sky;
 use maud::{Html, html};
 
-/// `shown` is the one to begin with; a switch shows the other. That works without a script.
 pub fn wallpaper(view: &View, shown: Device, problem: &str) -> Html {
     let wallpaper = view.library.wallpaper.as_ref();
     let names = [(Device::Computer, "電腦"), (Device::Phone, "手機")];
@@ -42,8 +39,6 @@ pub fn wallpaper(view: &View, shown: Device, problem: &str) -> Html {
     )
 }
 
-/// The front page in small, once for every sky, because the owner cannot wait for the night to
-/// see how a picture looks then.
 fn samples(wallpaper: &Wallpaper, device: Device) -> Html {
     let screen = wallpaper.on(device);
     html! {

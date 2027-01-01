@@ -1,5 +1,3 @@
-//! Settings come from the environment, with a `.env` file filling in what is not set.
-
 use baihu_core::time::parse_iso;
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
@@ -11,26 +9,21 @@ pub struct Config {
     pub data: PathBuf,
     pub uploads: PathBuf,
     pub geoip: Option<PathBuf>,
-    /// Public address without a trailing slash; empty when it has to be taken from each request.
     pub site_url: String,
     pub started: i64,
     pub username: String,
     pub password: String,
-    /// For signing in with GitHub on the guestbook. Without it every message is anonymous.
     pub github: Option<GitHub>,
     pub trusted: Vec<Network>,
-    /// How long single visits, with their IP addresses, are kept.
     pub visit_days: i64,
 }
 
-/// An OAuth App or a GitHub App: https://github.com/settings/developers
 #[derive(Clone, Debug)]
 pub struct GitHub {
     pub client_id: String,
     pub client_secret: String,
 }
 
-/// An address or a CIDR range.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Network {
     address: IpAddr,
@@ -70,7 +63,6 @@ fn read_env_file(file: &Path) -> HashMap<String, String> {
         .collect()
 }
 
-/// The project directory: where `data/` and `.env` are. The program may be started from anywhere.
 fn project_root() -> PathBuf {
     let looks_right = |directory: &Path| directory.join(".env").exists() || directory.join("data").is_dir();
     let current = std::env::current_dir().unwrap_or_default();
@@ -122,7 +114,6 @@ impl Config {
         })
     }
 
-    /// Refuses to serve with a missing or well-known password.
     pub fn check_admin(&self) -> Result<(), String> {
         let weak =
             self.username.is_empty() || self.username == "admin" || self.password.chars().count() < 8 || self.password == "change-me";

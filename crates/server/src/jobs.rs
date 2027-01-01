@@ -1,6 +1,3 @@
-//! Work done once a day, and shortly after the start: backups and cleaning up. The pictures of
-//! guests, and the numbers that GitHub has about the owner, are looked after every hour.
-
 use crate::app::App;
 use crate::config::Config;
 use crate::db::{content, guestbook, meta, posts, set_meta, visits};
@@ -21,7 +18,6 @@ const LAST_RUN: &str = "cleaned_on";
 
 pub async fn run(app: Arc<App>) {
     moons(&app).await;
-    // Give the first visitors after a restart the whole machine.
     tokio::time::sleep(Duration::from_secs(20)).await;
     loop {
         moons(&app).await;
@@ -32,8 +28,6 @@ pub async fn run(app: Arc<App>) {
     }
 }
 
-/// Makes the moons of the next hours, and those of the posts that have no picture, before somebody
-/// asks for them.
 async fn moons(app: &App) {
     let now = crate::now();
     let soon = [now, now + HOUR, now + 2 * HOUR];
@@ -48,7 +42,6 @@ async fn moons(app: &App) {
     }
 }
 
-/// Also done when the introduction was saved, which may mention an account that is new here.
 pub async fn numbers(app: &Arc<App>) {
     work(app, "numbers from GitHub", |app, now| {
         if figures::renew(&app.db, &app.library().story.accounts, now, github::picture)? {
@@ -59,7 +52,6 @@ pub async fn numbers(app: &Arc<App>) {
     .await;
 }
 
-/// One that fails does not keep the others from their work.
 async fn work(app: &Arc<App>, name: &str, job: fn(&App, i64) -> Result<()>) {
     let shared = app.clone();
     match tokio::task::spawn_blocking(move || job(&shared, crate::now())).await {
@@ -69,13 +61,11 @@ async fn work(app: &Arc<App>, name: &str, job: fn(&App, i64) -> Result<()>) {
     }
 }
 
-/// `data/backups/2026-12-22-153012.db`
 pub fn backup_name(config: &Config, now: i64) -> PathBuf {
     let time = taipei(now);
     config.backups().join(format!("{}-{:02}{:02}{:02}.db", day_key(local_day(now)), time.hour, time.minute, time.second))
 }
 
-/// Whether a file name is one of ours.
 pub fn is_backup(name: &str) -> bool {
     name.strip_suffix(".db").is_some_and(|name| {
         let (day, time) = (name.get(..10), name.get(10..));
@@ -85,7 +75,6 @@ pub fn is_backup(name: &str) -> bool {
     })
 }
 
-/// Messages from before there were pictures get theirs here, too.
 fn faces(app: &App, now: i64) -> Result<()> {
     if app.config.github.is_none() {
         return Ok(());
@@ -119,7 +108,6 @@ fn daily(app: &App, now: i64) -> Result<()> {
     Ok(())
 }
 
-/// Deletes the oldest backups. Names sort by date. Files with other names are left alone.
 fn keep_newest(directory: &Path, most: usize) -> Result<()> {
     let mut backups: Vec<PathBuf> = std::fs::read_dir(directory)?
         .filter_map(|entry| Some(entry.ok()?.path()))
@@ -137,7 +125,6 @@ fn trash(config: &Config) -> PathBuf {
     config.data.join("trash")
 }
 
-/// Uploads that nothing has used for a week move to the trash, in a directory for the day.
 fn move_unused(app: &App, now: i64) -> Result<usize> {
     let unused = app.db.read_now(|c| content::unused_uploads(c, now - 7 * DAY))?;
     let directory = trash(&app.config).join(day_key(local_day(now)));
@@ -163,8 +150,6 @@ fn empty_trash(directory: &Path, today: i64) -> Result<()> {
     Ok(())
 }
 
-/// Everything in the cache can be made again, so pictures of files that are gone are dropped, and
-/// those that an earlier version of this program made.
 fn clean_cache(app: &App) -> Result<()> {
     let library = app.library();
     let old_moons = app.config.cache().join("moon");

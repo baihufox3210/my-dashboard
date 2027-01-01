@@ -1,5 +1,3 @@
-//! Writing, publishing and taking back articles, projects and collections.
-
 use super::super::form::Sent;
 use super::super::site::view;
 use super::super::visitor::Visitor;
@@ -26,7 +24,6 @@ pub async fn list(State(app): State<Arc<App>>, visitor: Visitor) -> Result<Html>
     Ok(pages::list(&view(app, visitor).await?, &drafts, &views))
 }
 
-/// Every new post has its address from the start, so reloading the page keeps the draft.
 pub async fn new(Path(kind): Path<String>) -> Result<Redirect> {
     let kind = Kind::from_key(&kind).ok_or_else(Error::not_found)?;
     Ok(Redirect::to(&format!("/admin/edit/{}?new={}", uuid::Uuid::new_v4(), kind.key())))
@@ -36,7 +33,6 @@ pub async fn old_address(Path(id): Path<String>) -> Redirect {
     Redirect::permanent(&format!("/admin/edit/{}", crate::pages::public::encode(&id)))
 }
 
-/// What is known about a post: the published version and the draft.
 struct Known {
     post: Option<Post>,
     draft: Option<Draft>,
@@ -53,7 +49,6 @@ impl Known {
             .await
     }
 
-    /// See `Editing::version`.
     fn version(&self) -> String {
         let (draft, post) = (self.draft.as_ref().map_or(0, |d| d.saved_at), self.post.as_ref().map_or(0, |p| p.updated_at));
         format!("{draft}-{post}")
@@ -94,7 +89,6 @@ pub async fn edit(State(app): State<Arc<App>>, visitor: Visitor, Path(id): Path<
     Ok(editor(&view(app, visitor).await?, &Editing { choices, ..known.editing(id, kind, fields) }))
 }
 
-/// The articles a collection can have: first the ones in it, in their order, then the others.
 async fn choices(app: &App, kind: Kind, members: &[String]) -> Result<Vec<Choice>> {
     if kind != Kind::Collection {
         return Ok(Vec::new());
@@ -137,7 +131,6 @@ fn read_fields(sent: &Sent, kind: Kind) -> Fields {
     }
 }
 
-/// Files that came with the form, from browsers without scripts.
 async fn keep_files(app: &Arc<App>, sent: &mut Sent, fields: &mut Fields) -> Result<()> {
     if let Some(file) = sent.take_file("cover_file") {
         fields.cover = format!("/uploads/{}", keep(app, Expected::Picture, &file.name, file.bytes).await?.name);
@@ -247,7 +240,6 @@ pub async fn old_version(State(app): State<Arc<App>>, visitor: Visitor, Path((id
     Ok(pages::old_version(&view(app, visitor).await?, &revision))
 }
 
-/// Makes an earlier version the draft. The draft that was there becomes a version itself.
 pub async fn revive(State(app): State<Arc<App>>, Path((id, revision)): Path<(String, i64)>) -> Result<Response> {
     let post_id = id.clone();
     let revived = app.db.write(move |c| posts::revive(c, &post_id, revision, crate::now())).await?;

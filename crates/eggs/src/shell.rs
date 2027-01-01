@@ -1,6 +1,3 @@
-//! The backdoor on the scammers' server. Nothing is sent or executed: the files are the list
-//! below, and the uploaded one is only ever shown as text.
-
 use crate::console::{Console, Tone};
 use std::cell::{Cell, RefCell};
 
@@ -66,7 +63,6 @@ impl State {
         FILES.into_iter().chain([uploaded]).filter(|(path, _)| !(self.wiped && path.starts_with(HOME)))
     }
 
-    /// What is directly inside a directory.
     fn list(&self, directory: &str) -> Vec<String> {
         let start = format!("{}/", directory.trim_end_matches('/'));
         let mut names: Vec<String> = Vec::new();

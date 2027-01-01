@@ -1,10 +1,8 @@
-//! Page views, reactions and sign-ins: the rows visitors cause.
-
 use super::{meta, set_meta};
+use crate::hash::sha256;
 use baihu_core::limits::REACTIONS;
 use baihu_core::time::{DAY, day_key, day_start, local_day};
 use rusqlite::{Connection, OptionalExtension, Row};
-use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 
 const TOTAL: &str = "lifetime_views";
@@ -29,7 +27,6 @@ pub struct Visit {
     pub user_agent: String,
 }
 
-/// Every view counts, repeats included.
 pub fn record(connection: &Connection, visit: &Visit) -> rusqlite::Result<()> {
     let day = day_key(local_day(visit.at));
     connection
@@ -50,7 +47,6 @@ pub fn record(connection: &Connection, visit: &Visit) -> rusqlite::Result<()> {
     set_meta(connection, TOTAL, &(total(connection)? + 1).to_string())
 }
 
-/// Adds the row only, without counting it.
 pub fn insert(connection: &Connection, visit: &Visit) -> rusqlite::Result<()> {
     connection
         .prepare_cached(
@@ -92,7 +88,6 @@ pub fn today(connection: &Connection, now: i64) -> rusqlite::Result<i64> {
         .query_row([day_key(local_day(now))], |row| row.get(0))
 }
 
-/// Views of every post since counting began.
 pub fn views_of_posts(connection: &Connection) -> rusqlite::Result<HashMap<String, i64>> {
     connection
         .prepare("SELECT post_id, SUM(views) FROM daily_views WHERE post_id <> '' GROUP BY 1")?
@@ -135,7 +130,6 @@ pub struct Report {
     pub top: Vec<Visitor>,
 }
 
-/// `臺灣 新北市 新莊區`, leaving out what is unknown.
 pub fn place(country: &str, region: &str, city: &str) -> String {
     [country, region, city].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" ")
 }
@@ -205,7 +199,6 @@ pub fn report(connection: &Connection, now: i64, days: i64) -> rusqlite::Result<
                 Ok((place(&country, &region, &city), row.get(3)?, row.get(4)?))
             })?
             .collect::<rusqlite::Result<_>>()?,
-        // The columns that are not aggregated come from the row with MAX(at): the latest visit.
         top: connection
             .prepare(
                 "SELECT ip, COUNT(*) AS n, COUNT(DISTINCT day), MIN(at), MAX(at), country, region, city, browser, os, device
@@ -229,7 +222,6 @@ pub fn report(connection: &Connection, now: i64, days: i64) -> rusqlite::Result<
     })
 }
 
-/// Newest first, continuing below `before` when it is given.
 pub fn list(connection: &Connection, ip: Option<&str>, before: Option<i64>, limit: i64) -> rusqlite::Result<Vec<Visit>> {
     let read = |row: &Row| {
         Ok(Visit {
@@ -257,7 +249,6 @@ pub fn list(connection: &Connection, ip: Option<&str>, before: Option<i64>, limi
         .collect()
 }
 
-/// Drops single visits after `visit_days`, and daily totals after 400 days.
 pub fn prune(connection: &Connection, now: i64, visit_days: i64) -> rusqlite::Result<usize> {
     let today = local_day(now);
     let old = connection.execute("DELETE FROM visits WHERE at < ?1", [day_start(today) - visit_days * DAY])?;
@@ -274,9 +265,8 @@ pub struct Reactions {
     pub mine: [bool; REACTIONS.len()],
 }
 
-/// Tells visitors apart without keeping their address.
 pub fn voter(secret: &str, ip: &str) -> String {
-    Sha256::digest(format!("{secret}|reaction|{ip}")).iter().take(16).map(|byte| format!("{byte:02x}")).collect()
+    sha256(format!("{secret}|reaction|{ip}"), 16)
 }
 
 pub fn reactions(connection: &Connection, post_id: &str, voter: &str) -> rusqlite::Result<Reactions> {
@@ -319,7 +309,6 @@ pub fn add_session(connection: &Connection, session: &Session) -> rusqlite::Resu
         .map(drop)
 }
 
-/// When a session ends, or `None` when there is no such session any more.
 pub fn session_until(connection: &Connection, token: &str, now: i64) -> rusqlite::Result<Option<i64>> {
     connection
         .prepare_cached("SELECT expires_at FROM sessions WHERE token = ?1 AND expires_at > ?2")?

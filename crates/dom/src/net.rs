@@ -1,5 +1,3 @@
-//! Requests to the server.
-
 use crate::{on, window};
 use js_sys::{JSON, Promise, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
@@ -9,14 +7,12 @@ use web_sys::{FormData, HtmlFormElement, ProgressEvent, RequestInit, Response, U
 pub struct Reply {
     pub ok: bool,
     pub status: u16,
-    /// Where the answer came from, after redirects.
     pub url: String,
     pub html: bool,
     pub text: String,
 }
 
 impl Reply {
-    /// What went wrong, in words for people.
     pub fn problem(&self) -> String {
         member(&parse(&self.text), "error").as_string().unwrap_or_else(|| format!("伺服器沒有接受這個要求（{}）。", self.status))
     }
@@ -26,13 +22,11 @@ pub enum Body {
     None,
     Json(String),
     Form(UrlSearchParams),
-    /// With files.
     Files(FormData),
 }
 
 const UNREACHABLE: &str = "連不上伺服器，請確認網路後再試一次。";
 
-/// Asks for a whole page.
 pub async fn get(url: &str) -> Result<Reply, String> {
     fetch("GET", url, "text/html", Body::None).await
 }
@@ -64,7 +58,6 @@ pub async fn fetch(method: &str, url: &str, accept: &str, body: Body) -> Result<
     })
 }
 
-/// Sends files and says how much of them has arrived, from 0 to 1.
 pub async fn send_files(url: &str, form: &FormData, mut progress: impl FnMut(f64) + 'static) -> Result<Reply, String> {
     let failed = |_| UNREACHABLE.to_owned();
     let request = XmlHttpRequest::new().map_err(failed)?;
@@ -86,8 +79,6 @@ pub async fn send_files(url: &str, form: &FormData, mut progress: impl FnMut(f64
     Ok(Reply { ok: (200..300).contains(&status), status, url: request.response_url(), html: false, text })
 }
 
-/// Sends a form in the background, the way the browser would have. Which button was pressed is
-/// not part of a form's data, so it is given separately.
 pub async fn submit(form: &HtmlFormElement, pressed: Option<(&str, &str)>) -> Result<Reply, String> {
     let data = FormData::new_with_form(form).map_err(|_| "表單讀不到。".to_owned())?;
     if let Some((name, value)) = pressed {
@@ -101,12 +92,10 @@ pub async fn submit(form: &HtmlFormElement, pressed: Option<(&str, &str)>) -> Re
     fetch("POST", &form.action(), "*/*", body).await
 }
 
-/// `undefined` when it is not JSON.
 pub fn parse(text: &str) -> JsValue {
     JSON::parse(text).unwrap_or(JsValue::UNDEFINED)
 }
 
-/// A member of an object or an item of a list; `undefined` when there is none.
 pub fn member(value: &JsValue, name: &str) -> JsValue {
     if value.is_object() { Reflect::get(value, &name.into()).unwrap_or(JsValue::UNDEFINED) } else { JsValue::UNDEFINED }
 }

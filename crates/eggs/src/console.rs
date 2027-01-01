@@ -1,6 +1,3 @@
-//! A console that drops down from the top of the window, the way it does in games. Lines come
-//! out, commands go in; what they do is up to whoever opens it.
-
 use baihu_dom::wasm_bindgen::JsCast;
 use baihu_dom::web_sys::{Element, Event, HtmlDialogElement, HtmlInputElement, KeyboardEvent, MouseEvent};
 use baihu_dom::{Ext, body, from_html, make, on, window, within};
@@ -12,12 +9,10 @@ pub enum Tone {
     Quiet,
     Strong,
     Bad,
-    /// What was typed.
     Input,
 }
 
 pub type Run = fn(&'static Console, &str);
-/// What the typed text could become: whole lines.
 pub type Complete = fn(&str) -> Vec<String>;
 
 pub struct Console {
@@ -28,7 +23,6 @@ pub struct Console {
     input: HtmlInputElement,
     past: RefCell<Vec<String>>,
     at: Cell<usize>,
-    /// Esc does not close it, as in vim or during a game.
     stuck: Cell<bool>,
     run: Run,
 }
@@ -36,7 +30,6 @@ pub struct Console {
 const CROSS: &str = "M3.4 2.3 8 6.9l4.6-4.6 1.1 1.1L9.1 8l4.6 4.6-1.1 1.1L8 9.1l-4.6 4.6-1.1-1.1L6.9 8 2.3 3.4z";
 
 impl Console {
-    /// There are two of these, made when they are first needed and kept for as long as the page.
     pub fn new(label: &str, run: Run, complete: Complete) -> Option<&'static Self> {
         let dialog = from_html(&format!(
             r#"<dialog class="console" aria-label="{label}"><div class="lines"><div role="log"></div><label class="ask"><span aria-hidden="true"></span><input aria-label="輸入指令" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></label></div><button type="button" class="leave" aria-label="關閉{label}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="{CROSS}"/></svg></button></dialog>"#
@@ -54,7 +47,6 @@ impl Console {
         }));
         on(&console.dialog, "keydown", move |event: KeyboardEvent| console.press(&event, complete)).forever();
         on(&console.dialog, "click", move |event: MouseEvent| {
-            // A click beside a dialog is a click on it, only outside of its box.
             let outside = f64::from(event.client_y()) > console.dialog.get_bounding_client_rect().bottom();
             if outside || within(&event, ".leave, a").is_some() {
                 console.close();
@@ -63,7 +55,6 @@ impl Console {
             }
         })
         .forever();
-        // On a phone the keyboard covers the lower part of the page, and with it the prompt.
         if let Some(visible) = window().visual_viewport() {
             let fit = move || {
                 if let Some(visible) = window().visual_viewport() {
@@ -94,7 +85,6 @@ impl Console {
         self.dialog.close();
     }
 
-    /// Changes what stands in front of the line, and whether Esc still leaves.
     pub fn ask(&self, prompt: &str, stuck: bool) {
         self.prompt.say(prompt);
         self.stuck.set(stuck);
@@ -116,7 +106,6 @@ impl Console {
         self.scroll();
     }
 
-    /// A line that is also a link, for people without a keyboard.
     pub fn print_link(&self, text: &str, address: &str) {
         let (line, link) = (make("p", ""), make("a", ""));
         link.set("href", address);
@@ -134,12 +123,10 @@ impl Console {
         self.past.borrow().clone()
     }
 
-    /// Puts a game where the prompt was.
     pub fn stage(&self, game: &Element) {
         self.stuck.set(true);
         self.ask.show(false);
         let _ = self.ask.after_with_node_1(game);
-        // Keys have to land somewhere that is not a text field.
         self.dialog.set("tabindex", "-1");
         Ext::focus(&**self.dialog);
         self.scroll();
@@ -162,7 +149,6 @@ impl Console {
     }
 
     fn press(&'static self, event: &KeyboardEvent, complete: Complete) {
-        // While Chinese is being put together, Enter and the arrows belong to that.
         if event.is_composing() {
             return;
         }
@@ -230,7 +216,6 @@ impl Console {
     }
 }
 
-/// How far all of them are the same.
 fn shared_start(lines: &[String]) -> String {
     let Some((first, rest)) = lines.split_first() else { return String::new() };
     let mut shared = first.as_str();

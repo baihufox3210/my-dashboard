@@ -1,6 +1,3 @@
-//! Keeping uploaded files: checked by content, renamed, and written so that a crash cannot
-//! leave half a file.
-
 use crate::app::App;
 use crate::db::content::{self, Upload};
 use crate::error::{Error, Result};

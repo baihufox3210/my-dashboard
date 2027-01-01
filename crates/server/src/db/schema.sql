@@ -3,14 +3,12 @@ CREATE TABLE meta (
   value TEXT NOT NULL
 ) STRICT, WITHOUT ROWID;
 
--- One JSON document per key: `site`, and `legacy-site` with settings only the old version used.
 CREATE TABLE settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL CHECK (json_valid(value)),
   saved_at INTEGER NOT NULL
 ) STRICT, WITHOUT ROWID;
 
--- Published articles and projects. Unpublished work lives in `drafts`, so no public query can leak it.
 CREATE TABLE posts (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN ('article', 'project')),
@@ -33,7 +31,6 @@ CREATE TABLE posts (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX posts_newest ON posts (kind, published_at DESC);
 
--- A draft of a published post has the post's id; a new one becomes a post with the same id.
 CREATE TABLE drafts (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN ('article', 'project')),
@@ -92,7 +89,6 @@ CREATE TABLE reactions (
   PRIMARY KEY (post_id, kind, voter)
 ) STRICT, WITHOUT ROWID;
 
--- Files the site knows about. `legacy` files were there before this version and are never cleaned up.
 CREATE TABLE uploads (
   name TEXT PRIMARY KEY,
   mime TEXT NOT NULL,
@@ -121,7 +117,6 @@ CREATE TABLE activity (
   title TEXT NOT NULL DEFAULT ''
 ) STRICT;
 
--- Totals outlive single visits. Days are Taiwanese calendar days.
 CREATE TABLE daily_views (
   day TEXT NOT NULL,
   page TEXT NOT NULL,

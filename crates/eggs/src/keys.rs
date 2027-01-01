@@ -1,5 +1,3 @@
-//! Things typed or clicked outside of forms.
-
 use crate::achievements::unlock;
 use crate::effects::{Effect, play};
 use crate::terminal;
@@ -15,7 +13,6 @@ const TAPS_WANTED: u32 = 7;
 thread_local! {
     static TYPED: RefCell<String> = RefCell::default();
     static KONAMI_AT: Cell<usize> = const { Cell::new(0) };
-    /// Clicks on the name of the site in a row, and when the last one was.
     static TAPS: Cell<(u32, i64)> = const { Cell::new((0, 0)) };
 }
 
@@ -64,7 +61,6 @@ fn follow(key: &str) {
     let at = if key == KONAMI[at] {
         at + 1
     } else if at == 2 && key == KONAMI[0] {
-        // A third ↑ is still two of them in a row.
         2
     } else {
         usize::from(key == KONAMI[0])
@@ -75,7 +71,6 @@ fn follow(key: &str) {
     }
 }
 
-/// The way to the developer options of a phone.
 fn tap() {
     let (count, last) = TAPS.get();
     let count = if now() - last < 1_500 { count + 1 } else { 1 };

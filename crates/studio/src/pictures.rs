@@ -1,5 +1,3 @@
-//! Choosing, sending and framing pictures, and attaching a PDF.
-
 use baihu_core::crop::{CENTER, Crop, MAX_SCALE};
 use baihu_core::markdown::Picture;
 use baihu_dom::js_sys::{Promise, Reflect};
@@ -15,18 +13,14 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-/// Larger pictures than this are made smaller by the server anyway.
 const LONGEST_SIDE: f64 = 2560.0;
-/// Files up to this size are sent as they are.
 const SMALL: f64 = 1_048_576.0;
 
 thread_local! {
     static SENDING: Cell<u32> = const { Cell::new(0) };
-    /// What is known about the pictures of the text, by the address in the text.
     static KNOWN: RefCell<HashMap<String, Picture>> = RefCell::default();
 }
 
-/// Whether some file is still on its way.
 pub fn busy() -> bool {
     SENDING.get() > 0
 }
@@ -54,13 +48,11 @@ pub fn remember(address: &str, picture: Picture) {
     KNOWN.with_borrow_mut(|known| known.insert(address.to_owned(), picture));
 }
 
-/// An address for a file that has not been sent yet.
 pub fn local_address(file: &Blob) -> String {
     Url::create_object_url_with_blob(file).unwrap_or_default()
 }
 
 pub fn is_picture(file: &File) -> bool {
-    // Some browsers do not know the type of photos from an iPhone.
     let name = file.name().to_lowercase();
     file.type_().starts_with("image/") || [".heic", ".heif", ".avif"].iter().any(|end| name.ends_with(end))
 }
@@ -70,7 +62,6 @@ pub fn files_of(data: Option<DataTransfer>) -> Vec<File> {
     (0..files.length()).filter_map(|index| files.get(index)).collect()
 }
 
-/// Whether files are being dragged, as opposed to text.
 pub fn drags_files(event: &DragEvent) -> bool {
     event.data_transfer().is_some_and(|data| data.types().iter().any(|kind| kind.as_string().as_deref() == Some("Files")))
 }
@@ -99,8 +90,6 @@ pub async fn upload(file: &File) -> Result<Uploaded, String> {
     send("picture", &file, &name).await
 }
 
-/// Large photos are sent smaller, and formats only this browser can read as WebP. `None` when
-/// the file is fine as it is or cannot be opened; the server then says what is wrong with it.
 async fn smaller(file: &File) -> Option<(Blob, String)> {
     let kind = file.type_();
     if kind == "image/gif" || matches!(kind.as_str(), "image/jpeg" | "image/png" | "image/webp") && file.size() <= SMALL {
@@ -126,14 +115,12 @@ async fn smaller(file: &File) -> Option<(Blob, String)> {
     if let Some(webp) = encode(&canvas, "image/webp").await {
         return Some((webp, format!("{name}.webp")));
     }
-    // JPEG has no transparency, so there has to be something behind the picture.
     let _ = context.set_global_composite_operation("destination-over");
     context.set_fill_style_str("#fff");
     context.fill_rect(0.0, 0.0, width, height);
     encode(&canvas, "image/jpeg").await.map(|jpeg| (jpeg, format!("{name}.jpg")))
 }
 
-/// `None` when the browser cannot write this format; it would make a PNG instead.
 async fn encode(canvas: &HtmlCanvasElement, kind: &str) -> Option<Blob> {
     let done = Promise::new(&mut |done, _| {
         let ready = Closure::once_into_js(move |blob: JsValue| drop(done.call1(&JsValue::NULL, &blob)));
@@ -143,7 +130,6 @@ async fn encode(canvas: &HtmlCanvasElement, kind: &str) -> Option<Blob> {
     (blob.type_() == kind).then_some(blob)
 }
 
-/// Lets the form know that a hidden field changed.
 fn changed(field: &Element) {
     let bubbles = EventInit::new();
     bubbles.set_bubbles(true);
@@ -163,14 +149,12 @@ pub fn start() {
     }
 }
 
-/// One picture of a form, such as a cover.
 struct Field {
     root: Element,
     name: String,
     frame: Element,
     note: Element,
     crop: Cell<Crop>,
-    /// Pointers that are down, and where they were last.
     fingers: RefCell<Vec<(i32, f64, f64)>>,
     zoom: Option<Element>,
 }
@@ -208,7 +192,6 @@ impl Field {
         if let Some(file) = self.part("_file").and_then(|file| file.dyn_into::<HtmlInputElement>().ok()) {
             let field = self.clone();
             on(&file.clone(), "change", move |event: Event| {
-                // The form would send the file again.
                 event.stop_propagation();
                 let chosen = file.files().and_then(|files| files.get(0));
                 file.set_value("");
@@ -262,7 +245,6 @@ impl Field {
         self.frame.one("img")?.dyn_into().ok()
     }
 
-    /// Shows a picture, or that there is none.
     fn show(&self, address: &str) {
         let there = !address.is_empty();
         if there && self.picture().is_none_or(|picture| picture.attr("src").as_deref() != Some(address)) {
@@ -308,8 +290,6 @@ impl Field {
         }
     }
 
-    // Moving the picture inside its frame.
-
     fn place(&self, crop: Crop) {
         self.crop.set(crop);
         if self.zoom.is_none() {
@@ -348,7 +328,6 @@ impl Field {
         }
     }
 
-    /// The sizes of the picture and of its frame, once the picture is there.
     fn sizes(&self) -> Option<((f64, f64), (f64, f64))> {
         let picture = self.picture()?;
         let size = (f64::from(picture.natural_width()), f64::from(picture.natural_height()));
@@ -468,7 +447,6 @@ impl Field {
         let share = fingers.len() as f64;
         let other = fingers.iter().enumerate().find(|(other, _)| *other != index).map(|(_, finger)| (finger.1, finger.2));
         drop(fingers);
-        // With two fingers each of them moves the picture half of the way.
         self.drag((x - old_x) / share, (y - old_y) / share);
         if let Some((other_x, other_y)) = other {
             let apart = |x: f64, y: f64| (x - other_x).hypot(y - other_y).max(1.0);
@@ -479,7 +457,6 @@ impl Field {
     }
 }
 
-/// The PDF of a post.
 fn attach(root: Element) {
     let Some(file) = root.one("[type=file]").and_then(|file| file.dyn_into::<HtmlInputElement>().ok()) else { return };
     let note = make("p", "meta");

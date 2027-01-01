@@ -1,6 +1,3 @@
-//! Writing, uploading and sorting in the browser. Without it the admin pages are plain forms
-//! that do the same.
-
 mod edit;
 mod editor;
 mod forms;

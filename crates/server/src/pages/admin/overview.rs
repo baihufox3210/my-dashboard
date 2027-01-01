@@ -1,5 +1,3 @@
-//! What is going on, at a glance.
-
 use super::charts::{Column, columns};
 use super::posts::draft_item;
 use super::{Tab, ago, desk, log_link, moment};
@@ -24,7 +22,6 @@ pub struct Facts {
 
 const WEEKDAYS: [&str; 7] = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
 
-/// `12 月 3 日 週四` and `12/3` for a day of the statistics.
 pub fn day_names(key: &str) -> (String, String) {
     let Some(day) = parse_day_key(key) else { return (key.to_owned(), key.to_owned()) };
     let (_, month, date) = civil_from_days(day);
@@ -45,7 +42,6 @@ pub fn daily_columns(report: &Report) -> Vec<Column> {
         .collect()
 }
 
-/// How many posts came out and how many were changed later, for the last six months.
 fn months(view: &View) -> Vec<Column> {
     let now = taipei(view.now);
     let this = now.year * 12 + i64::from(now.month) - 1;

@@ -1,5 +1,3 @@
-//! Snake, played in the terminal with the arrow keys, WASD, or by swiping.
-
 use crate::achievements::unlock;
 use crate::console::{Console, Tone};
 use crate::effects::{canvas, colours};
@@ -16,7 +14,6 @@ const WANTED: u32 = 10;
 type Place = (i32, i32);
 
 pub struct Snake {
-    /// The head comes first.
     body: VecDeque<Place>,
     food: Place,
     way: Place,
@@ -29,14 +26,12 @@ impl Snake {
         Self { body: [(6, 6), (5, 6), (4, 6)].into(), food: (14, 6), way: (1, 0), next: (1, 0), score: 0 }
     }
 
-    /// Turning back into itself is not possible.
     pub fn turn(&mut self, way: Place) {
         if way != (-self.way.0, -self.way.1) {
             self.next = way;
         }
     }
 
-    /// One step, through the walls if need be. `false` when it bit itself.
     pub fn step(&mut self, mut random: impl FnMut(i32) -> i32) -> bool {
         self.way = self.next;
         let head = self.body[0];

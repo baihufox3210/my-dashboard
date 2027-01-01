@@ -36,7 +36,6 @@ jobs:
       - run: cargo test --locked -p baihu -p baihu-core -p baihu-studio -p baihu-eggs --no-fail-fast
       - run: shellcheck deploy/update.sh
 
-  # One file that runs on any x86-64 Linux, whatever is installed there.
   program:
     runs-on: ubuntu-latest
     env:
@@ -66,7 +65,6 @@ jobs:
           path: out
           retention-days: 7
 
-  # Where deploy/update.sh downloads it from.
   publish:
     needs: [check, program]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

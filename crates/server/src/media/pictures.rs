@@ -1,5 +1,3 @@
-//! Uploaded pictures: what they are, how they are stored, and the smaller versions pages use.
-
 use crate::error::{Error, Result};
 use baihu_core::crop::Crop;
 use image::codecs::{gif::GifDecoder, png::PngDecoder, webp::WebPDecoder};
@@ -10,17 +8,12 @@ use std::io::{Cursor, Read};
 use std::path::Path;
 
 const LONGEST_SIDE: u32 = 2560;
-/// How good a picture is as a JPEG and as a WebP. The two encoders count differently.
 type Quality = [u8; 2];
 const STORED: Quality = [92, 92];
 const SHOWN: Quality = [85, 90];
-/// Files under this size are kept as they are when they hold no camera metadata.
 const SMALL: usize = 500 * 1024;
-/// Begins the address of every smaller version. Browsers keep those for a year, so a change to
-/// how they are made needs another one.
 const MADE: &str = "v2";
 
-/// Recognises a file by its first bytes; names and declared types are not trusted.
 pub fn sniff(bytes: &[u8]) -> Option<&'static str> {
     let starts = |prefix: &[u8]| bytes.starts_with(prefix);
     Some(match bytes {
@@ -57,7 +50,7 @@ pub struct Shape {
 fn animated(bytes: &[u8], mime: &str) -> bool {
     match mime {
         "image/gif" => {
-            GifDecoder::new(Cursor::new(bytes)).is_ok_and(|decoder| decoder.into_frames().take(2).filter(|frame| frame.is_ok()).count() > 1)
+            GifDecoder::new(Cursor::new(bytes)).is_ok_and(|decoder| decoder.into_frames().take(2).filter(Result::is_ok).count() > 1)
         }
         "image/webp" => WebPDecoder::new(Cursor::new(bytes)).is_ok_and(|decoder| decoder.has_animation()),
         "image/png" => PngDecoder::new(Cursor::new(bytes)).is_ok_and(|decoder| decoder.is_apng().unwrap_or(false)),
@@ -65,7 +58,6 @@ fn animated(bytes: &[u8], mime: &str) -> bool {
     }
 }
 
-/// Size as shown, with the camera's rotation applied.
 pub fn shape(bytes: &[u8]) -> Option<Shape> {
     let mime = sniff(bytes).filter(|mime| mime.starts_with("image/"))?;
     let mut decoder = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?.into_decoder().ok()?;
@@ -78,8 +70,7 @@ pub fn shape(bytes: &[u8]) -> Option<Shape> {
     Some(Shape { width, height, animated: animated(bytes, mime) })
 }
 
-/// Decodes a picture upright. Refuses ones that would take unreasonable memory.
-fn decode(bytes: &[u8]) -> Result<DynamicImage> {
+pub fn decode(bytes: &[u8]) -> Result<DynamicImage> {
     let unreadable = |_| Error::invalid("讀不出這張圖片，檔案可能壞掉了。請用 JPEG、PNG、WebP 或 GIF。");
     let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
     let mut limits = Limits::default();
@@ -98,13 +89,10 @@ fn shines_through(picture: &DynamicImage) -> bool {
     picture.color().has_alpha() && picture.to_rgba8().pixels().any(|pixel| pixel.0[3] < 255)
 }
 
-/// JPEG keeps a sky much smoother than the WebP encoder here does, which is only for pictures
-/// that something shines through.
 fn encode(picture: &DynamicImage, [jpeg, webp]: Quality) -> Result<Vec<u8>> {
     if shines_through(picture) { encode_webp(picture, webp) } else { encode_jpeg(picture, jpeg) }
 }
 
-/// Whether the beginning of its file tells that nothing shines through a stored picture.
 pub fn opaque(path: &Path) -> bool {
     let mut start = Vec::new();
     let read = std::fs::File::open(path).and_then(|file| file.take(32).read_to_end(&mut start));
@@ -132,17 +120,12 @@ fn lossy(pixels: &[u8], width: u32, height: u32, colours: ColorType, quality: u8
     Ok(out)
 }
 
-/// WebP pictures consist of blocks of 16 × 16 pixels. The encoder leaves what is missing in the
-/// last ones empty, which is green and stains the edge, and with an odd size it even forgets the
-/// last pixels. So it gets whole blocks, filled up with the edge, and the size is put right
-/// afterwards.
 fn whole_blocks(picture: &RgbImage, quality: u8) -> Result<Vec<u8>> {
     let (width, height) = picture.dimensions();
     let filled = RgbImage::from_fn(width.next_multiple_of(16), height.next_multiple_of(16), |x, y| {
         *picture.get_pixel(x.min(width - 1), y.min(height - 1))
     });
     let mut file = lossy(filled.as_raw(), filled.width(), filled.height(), ColorType::Rgb8, quality)?;
-    // It stands behind the 12 bytes of the file, 8 of the chunk and 6 of the frame.
     for (at, size) in [(26, width), (28, height)] {
         file[at..at + 2].copy_from_slice(&(size as u16).to_le_bytes());
     }
@@ -154,7 +137,6 @@ pub fn encode_webp(picture: &DynamicImage, quality: u8) -> Result<Vec<u8>> {
     if !shines_through(picture) {
         return Ok(colours);
     }
-    // What can be seen through has a chunk of its own, in front of the one with the colours.
     let mut file = lossy(picture.to_rgba8().as_raw(), picture.width(), picture.height(), ColorType::Rgba8, quality)?;
     let mut at = 12;
     while file.get(at..at + 4).is_some_and(|name| name != b"VP8 ") {
@@ -168,8 +150,6 @@ pub fn encode_webp(picture: &DynamicImage, quality: u8) -> Result<Vec<u8>> {
     Ok(file)
 }
 
-/// Keeps every pixel as it is. For drawings with few colours this is a lot smaller than what the
-/// other encoder makes of them, and takes longer.
 pub fn exactly(picture: &RgbaImage) -> Result<Vec<u8>> {
     let mut params = webp::WebPConfig::new().map_err(|()| Error::internal("no settings for WebP"))?;
     (params.lossless, params.exact, params.quality, params.method) = (1, 1, 100.0, 6);
@@ -189,8 +169,6 @@ pub struct Stored {
     pub shape: Shape,
 }
 
-/// Prepares an upload for keeping: turned upright, shrunk to a sensible size and without the
-/// camera's metadata, which can include where a photo was taken. Animations are left alone.
 pub fn store(bytes: Vec<u8>) -> Result<Stored> {
     let mime = sniff(&bytes).filter(|mime| mime.starts_with("image/"));
     let mime = mime.ok_or_else(|| Error::invalid("這不是能用的圖片。請用 JPEG、PNG、WebP 或 GIF。"))?;
@@ -210,7 +188,6 @@ pub fn store(bytes: Vec<u8>) -> Result<Stored> {
     Ok(Stored { mime: sniff(&bytes).unwrap_or(mime), bytes, shape })
 }
 
-/// A smaller version of a stored picture, cut to a frame when `frame` has a crop and a ratio.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Variant {
     pub width: u32,
@@ -218,7 +195,6 @@ pub struct Variant {
 }
 
 impl Variant {
-    /// Part of the address of the picture, so every crop has its own.
     pub fn key(self) -> String {
         match self.frame {
             None => format!("{MADE}w{}", self.width),
@@ -251,17 +227,11 @@ impl Variant {
         };
         let [left, top, w, h] = crop.region(width.into(), height.into(), ratio);
         let part = picture.crop_imm(left.round() as u32, top.round() as u32, (w.round() as u32).max(1), (h.round() as u32).max(1));
-        // Never larger than the source: the browser scales up just as well.
         let target = self.width.min(part.width()).max(1);
         part.resize_exact(target, (f64::from(target) / ratio).round().max(1.0) as u32, FilterType::CatmullRom)
     }
 }
 
-pub fn open(bytes: &[u8]) -> Result<DynamicImage> {
-    decode(bytes)
-}
-
-/// Whether the format is one the server can make smaller versions of.
 pub fn resizable(mime: &str) -> bool {
     ImageFormat::from_mime_type(mime).is_some_and(|format| format.reading_enabled())
 }
@@ -315,7 +285,6 @@ mod tests {
         assert!(store(b"\x89PNG\r\n\x1a\nbroken".to_vec()).is_err());
     }
 
-    /// A JPEG whose metadata says "turn 90° clockwise" comes out upright.
     #[test]
     fn turns_photos_upright() {
         let plain = file(&picture(60, 20), ImageFormat::Jpeg);
@@ -368,7 +337,6 @@ mod tests {
         }
         let cut = cover.cut(&picture(1600, 900));
         assert_eq!((cut.width(), cut.height()), (480, 120));
-        // The bottom of the picture has the most green.
         assert!(cut.to_rgb8().get_pixel(10, 110).0[1] > 230);
         assert_eq!(cover.cut(&picture(100, 100)).width(), 100, "never larger than the source");
         assert_eq!(sniff(&cover.render(&file(&picture(800, 400), ImageFormat::Png)).unwrap()), Some("image/jpeg"));
