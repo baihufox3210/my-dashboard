@@ -196,6 +196,9 @@ async fn articles_and_their_short_links() {
     assert!(site.get("/sitemap.xml").await.text().contains(&id));
     let feed = site.get("/feed.xml").await;
     assert!(feed.text().contains("一篇文章") && feed.header("content-type").contains("charset=utf-8"));
+    for (path, links) in [("/blog", 2), ("/projects", 1), ("/", 1)] {
+        assert_eq!(site.get(path).await.text().matches("href=\"/feed.xml\" data-plain").count(), links, "{path}");
+    }
 }
 
 #[tokio::test]
