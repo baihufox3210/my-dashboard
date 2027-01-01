@@ -447,6 +447,10 @@ main>.story,.more.story{container:story/inline-size}
 .side p+p{margin-top:10px}
 .side .lead{font-size:17px}
 .filters{display:flex;flex-direction:column;gap:1px}
+.feed{color:var(--soft);text-decoration:none}
+.feed:hover{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.35em}
+.side>.feed{margin-top:clamp(16px,2.8vh,30px);font-size:15px}
+.copyright .feed{margin-left:14px}
 .filters a{text-decoration:none;color:var(--soft)}
 .filters a:hover,.filters a[aria-current]{color:var(--ink)}
 .filters a[aria-current]{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.35em}
@@ -806,6 +810,7 @@ details[open]>:not(summary){animation:unfold .26s var(--ease)}
   .bottom>:is(.views,.corner){display:none}
   .fps{bottom:calc(var(--foot) + 12px)}
   .copyright a:not(:hover){text-decoration:none}
+  .side>.feed{display:none}
   .player{right:16px;bottom:calc(var(--foot) + 12px);width:min(360px,100vw - 32px)}
   .bubble{max-width:min(300px,84vw)}
   .person.page{--from:26%;--to:calc(100% - 180px);padding:24px var(--edge) 96px}

@@ -264,6 +264,7 @@ pub fn posts(view: &View, kind: Kind, filter: &Filter) -> Html {
                         }
                     }
                 }
+                @if kind == Kind::Article { a.feed href="/feed.xml" data-plain title="用 RSS 訂閱文章" { "RSS 訂閱" } }
             }
             div.stage {
                 @if shown.is_empty() {

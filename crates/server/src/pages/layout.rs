@@ -288,7 +288,10 @@ pub(super) fn footer(view: &View, section: Section) -> Html {
     html! {
         footer.bottom role="contentinfo" {
             p.views { "今天 " span data-today { (thousands(today)) } " 次瀏覽" @if fools { "，今天寫的都是真的 🤥" } }
-            p.copyright { a href="/colophon" { "© " (taipei(view.now).year) " " (view.library.site.site_name) } }
+            p.copyright {
+                a href="/colophon" { "© " (taipei(view.now).year) " " (view.library.site.site_name) }
+                @if !admin { a.feed href="/feed.xml" data-plain title="用 RSS 訂閱文章" { "RSS" } }
+            }
             div.corner {
                 (sky_form(view))
                 @if !admin { button.terminal type="button" hidden aria-label="開啟終端機" title="終端機（按 ` 也可以）" { ">_" } }
